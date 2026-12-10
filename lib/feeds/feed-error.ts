@@ -100,27 +100,34 @@ export function classifyError(err: unknown): FeedError {
 export function humanMessage(code: FeedErrorCode, httpStatus?: number): string {
   switch (code) {
     case "network":
-      return "Network error — could not reach the server.";
+      return "网络错误，无法连接到订阅源服务器。";
     case "timeout":
-      return "The server took too long to respond.";
+      return "订阅源服务器响应超时。";
     case "http-4xx":
+      if (httpStatus === 404 || httpStatus === 410) {
+        return `订阅地址返回 ${httpStatus}，源可能已迁移或下线，请检查订阅地址。`;
+      }
+      if (httpStatus === 401 || httpStatus === 403) {
+        return `订阅源拒绝访问（${httpStatus}），可能需要登录或屏蔽了抓取。`;
+      }
+      if (httpStatus === 429) return "请求过于频繁（429），订阅源暂时限流。";
       return httpStatus
-        ? `The feed URL returned ${httpStatus} — it may have moved or been removed.`
-        : "The feed URL returned a client error — it may have moved or been removed.";
+        ? `订阅地址返回 ${httpStatus}，请检查订阅地址是否正确。`
+        : "订阅地址返回客户端错误，请检查订阅地址是否正确。";
     case "http-5xx":
       return httpStatus
-        ? `The feed server returned ${httpStatus} — try again later.`
-        : "The feed server returned a server error — try again later.";
+        ? `订阅源服务器出错（${httpStatus}），稍后会自动重试。`
+        : "订阅源服务器出错，稍后会自动重试。";
     case "not-feed":
-      return "That URL does not look like an RSS or Atom feed.";
+      return "该地址返回的不是 RSS、Atom 或 JSON Feed。";
     case "parse":
-      return "Could not parse the feed — the content may be malformed.";
+      return "无法解析订阅内容，源返回的数据可能有误。";
     case "blocked":
-      return "This URL points to a private or local network address and cannot be fetched.";
+      return "订阅地址解析到了内网或保留地址，已被安全策略拦截。";
     case "too-large":
-      return "The feed is too large to fetch.";
+      return "订阅内容过大，已停止抓取。";
     case "unknown":
-      return "Could not fetch the feed for an unexpected reason.";
+      return "抓取失败，原因未知。";
   }
 }
 

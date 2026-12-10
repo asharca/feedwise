@@ -3,6 +3,7 @@
 import { useEffect, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
+import { cancelManualRefresh, trackManualRefresh } from "@/lib/feeds/pending-refresh";
 import { apiFetch } from "@/lib/query/api";
 import { queryKeys } from "@/lib/query/keys";
 import {
@@ -141,13 +142,14 @@ export function useSidebarData(initialSubs: Subscription[], initialFolders: Fold
   const refreshFeed = useMutation({
     mutationFn: (sub: Subscription) =>
       apiFetch<unknown>(`/api/feeds/${sub.id}/refresh`, { method: "POST" }),
-    onSuccess: (_data, sub) => {
-      const label = sub.title || sub.feedTitle || sub.url;
-      toast.success(`正在刷新 ${label}…`);
+    onMutate: (sub) => {
+      trackManualRefresh(sub.feedId, sub.title || sub.feedTitle || sub.url);
+    },
+    onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.feeds.all });
     },
-    onError: (err) => {
-      toast.error(err instanceof Error ? err.message : "刷新失败");
+    onError: (err, sub) => {
+      cancelManualRefresh(sub.feedId, err instanceof Error ? err.message : "请稍后重试");
     },
   });
 

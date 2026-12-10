@@ -9,6 +9,7 @@ import { ArticleDrawer } from "@/components/article/article-drawer";
 import { useReaderShortcuts } from "@/components/article/article-list-controls";
 import { ArticleReader } from "@/components/article/article-reader";
 import { DatedArticleListPane } from "@/components/article/dated-article-list-pane";
+import { FeedFetchErrorBanner } from "@/components/article/feed-fetch-error-banner";
 import { ListReaderShell } from "@/components/article/list-reader-shell";
 import { ReaderSkeleton } from "@/components/article/reader-skeleton";
 import { NewsDashboard } from "@/components/dashboard/news-dashboard";
@@ -324,6 +325,7 @@ function ReaderContent() {
         <DatedArticleListPane
           title={viewTitle}
           headerActions={headerActions}
+          notice={feedId ? <FeedFetchErrorBanner feedId={feedId} /> : undefined}
           search={paneSearch}
           onSearchChange={setPaneSearch}
           searchPlaceholder="在当前视图中筛选…"
