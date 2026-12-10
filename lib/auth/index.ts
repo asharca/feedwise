@@ -93,6 +93,9 @@ export function getAuth() {
           // Google verifies the address, so a matching email links to the
           // existing Feedwise account on first Google sign-in.
           trustedProviders: ["google"],
+          // Binding from account settings is an explicit action by a signed-in
+          // user, so the Google address may differ from the Feedwise email.
+          allowDifferentEmails: true,
         },
       },
       session: {

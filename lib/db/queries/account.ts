@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { users } from "@/lib/db/schema";
+import { accounts, users } from "@/lib/db/schema";
 
 export interface AccountUpdate {
   name?: string;
@@ -30,6 +30,15 @@ export async function getAccount(userId: string) {
     .from(users)
     .where(eq(users.id, userId));
   return user ?? null;
+}
+
+/** Sign-in methods attached to the user, e.g. "credential" and "google". */
+export async function getLinkedProviders(userId: string): Promise<string[]> {
+  const rows = await db
+    .select({ providerId: accounts.providerId })
+    .from(accounts)
+    .where(eq(accounts.userId, userId));
+  return [...new Set(rows.map((r) => r.providerId))];
 }
 
 /**

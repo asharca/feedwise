@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { withAuth } from "@/lib/api/with-auth";
-import { getAccount, updateAccount } from "@/lib/db/queries/account";
+import { getAccount, getLinkedProviders, updateAccount } from "@/lib/db/queries/account";
+import { isGoogleLoginEnabled } from "@/lib/auth";
 
 const updateSchema = z.object({
   name: z.string().max(255).optional(),
@@ -9,8 +10,14 @@ const updateSchema = z.object({
 });
 
 export const GET = withAuth(async (_req, session) => {
-  const account = await getAccount(session.user.id);
-  return NextResponse.json({ success: true, data: account });
+  const [account, linkedProviders] = await Promise.all([
+    getAccount(session.user.id),
+    getLinkedProviders(session.user.id),
+  ]);
+  return NextResponse.json({
+    success: true,
+    data: account && { ...account, linkedProviders, googleLoginEnabled: isGoogleLoginEnabled() },
+  });
 });
 
 export const PUT = withAuth(async (req, session) => {
