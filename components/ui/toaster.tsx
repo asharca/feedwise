@@ -17,5 +17,15 @@ export function Toaster({ position = "bottom-right" }: { position?: ToastPositio
     return () => bindToaster(null);
   }, [showToast]);
 
-  return <AnimatedToastStack toasts={toasts} onDismiss={dismissToast} position={position} fixed />;
+  return (
+    <AnimatedToastStack
+      toasts={toasts}
+      onDismiss={dismissToast}
+      position={position}
+      fixed
+      // Above every overlay (modal, command palette, tooltip) so feedback from
+      // actions inside a dialog stays visible.
+      className="z-(--z-toast)"
+    />
+  );
 }

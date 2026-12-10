@@ -74,6 +74,10 @@ export interface UserAccount {
   name: string | null;
   image: string | null;
   createdAt: string;
+  /** Sign-in methods attached to the account, e.g. "credential", "google". */
+  linkedProviders?: string[];
+  /** Whether Google credentials are configured on this deployment. */
+  googleLoginEnabled?: boolean;
 }
 
 export interface LlmConfig {

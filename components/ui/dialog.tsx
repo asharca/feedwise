@@ -84,6 +84,13 @@ function DialogContent({
       dismissLabel="关闭对话框"
       initialFocus={initialFocus}
       radius={24}
+      // beUI's default drop-shadow filter on the panel wrapper plus a
+      // full-screen backdrop blur re-rasterize on every animated frame inside
+      // the dialog (measured ~45 of 50 frames over 50ms while switching
+      // settings tabs). The panel's border and a darker plain scrim separate
+      // it just as clearly and stay smooth.
+      shadow={false}
+      backdropClassName="bg-black/40 backdrop-blur-none"
       className={cn("grid gap-5 p-6 text-sm text-popover-foreground", className)}
     >
       {children}
