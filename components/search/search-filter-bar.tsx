@@ -135,7 +135,7 @@ export function SearchFilterBar({ filters, onSetFilter, onToggleFilter, onClearA
         type="button"
         onClick={() => onToggleFilter("unread")}
         className={cn(
-          "inline-flex h-11 items-center rounded-full border px-3 text-xs transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:h-10",
+          "inline-flex h-11 items-center rounded-full border px-3 text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-10",
           filters.unread
             ? "border-primary/30 bg-primary/10 text-primary"
             : "border-transparent bg-muted text-muted-foreground hover:border-border",
@@ -147,7 +147,7 @@ export function SearchFilterBar({ filters, onSetFilter, onToggleFilter, onClearA
         type="button"
         onClick={() => onToggleFilter("starred")}
         className={cn(
-          "inline-flex h-11 items-center rounded-full border px-3 text-xs transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:h-10",
+          "inline-flex h-11 items-center rounded-full border px-3 text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-10",
           filters.starred
             ? "border-primary/30 bg-primary/10 text-primary"
             : "border-transparent bg-muted text-muted-foreground hover:border-border",
@@ -159,7 +159,7 @@ export function SearchFilterBar({ filters, onSetFilter, onToggleFilter, onClearA
         <button
           type="button"
           onClick={onClearAll}
-          className="ml-auto inline-flex h-11 items-center px-2 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 md:h-10"
+          className="ml-auto inline-flex h-11 items-center px-2 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:h-10"
         >
           Clear
         </button>

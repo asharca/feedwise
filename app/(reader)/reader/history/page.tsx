@@ -8,7 +8,7 @@ import { ArticleReader } from "@/components/article/article-reader";
 import { DatedArticleListPane } from "@/components/article/dated-article-list-pane";
 import { ListReaderShell } from "@/components/article/list-reader-shell";
 import { ReaderSkeleton } from "@/components/article/reader-skeleton";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/motion/button";
 import { useArticleDetail } from "@/lib/hooks/use-article-detail";
 import { useAutoSummarize } from "@/lib/hooks/use-auto-summarize";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
@@ -154,7 +154,7 @@ function HistoryDetailError({
       role="alert"
       className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center"
     >
-      <div className="flex size-14 items-center justify-center rounded-lg bg-destructive/10">
+      <div className="flex size-14 items-center justify-center rounded-xl bg-destructive/10">
         <CircleAlert className="size-6 text-destructive" />
       </div>
       <div className="space-y-1">

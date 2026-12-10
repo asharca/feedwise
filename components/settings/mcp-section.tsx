@@ -3,8 +3,14 @@
 import { useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Bot, Terminal } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/motion/card";
+import { AnimatedBadge } from "@/components/motion/animated-badge";
 import { CopyButton } from "@/components/settings/section-state";
 import type { UserAccount } from "@/components/settings/types";
 import { apiFetch } from "@/lib/query/api";
@@ -59,12 +65,14 @@ export function McpSection() {
 
   return (
     <div className="space-y-4">
-      <Card className="rounded-lg">
+      <Card>
         <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
+          <CardTitle className="flex items-center gap-2">
             <Bot className="size-4" />
             MCP / AI 助手接入
-            <Badge variant="secondary">Streamable HTTP + OAuth 2.1</Badge>
+            <AnimatedBadge status="info" size="sm" showIcon={false}>
+              Streamable HTTP + OAuth 2.1
+            </AnimatedBadge>
           </CardTitle>
           <CardDescription>
             让 Claude、Cursor 等支持 Model Context Protocol 的 AI
@@ -82,7 +90,7 @@ export function McpSection() {
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <code className="flex-1 min-w-0 truncate rounded-md border border-border bg-muted/50 px-2.5 py-1.5 font-mono text-xs">
+              <code className="flex-1 min-w-0 truncate rounded-lg border border-border bg-muted/50 px-2.5 py-1.5 font-mono text-xs">
                 {mcpUrl}
               </code>
               <CopyButton value={mcpUrl} />
@@ -97,7 +105,7 @@ export function McpSection() {
               </span>
               <CopyButton value={remoteConfigSnippet} />
             </div>
-            <pre className="overflow-x-auto rounded-md border border-border bg-muted/50 p-3 font-mono text-xs leading-relaxed">
+            <pre className="overflow-x-auto rounded-lg border border-border bg-muted/50 p-3 font-mono text-xs leading-relaxed">
               <code>{remoteConfigSnippet}</code>
             </pre>
           </div>
@@ -105,9 +113,9 @@ export function McpSection() {
       </Card>
 
       {/* Local stdio */}
-      <Card className="rounded-lg">
+      <Card>
         <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
+          <CardTitle className="flex items-center gap-2">
             <Terminal className="size-4" />
             本地 stdio 模式（备选）
           </CardTitle>
@@ -120,7 +128,7 @@ export function McpSection() {
           <div className="space-y-1.5">
             <span className="text-xs text-muted-foreground block">命令行启动</span>
             <div className="flex items-center gap-2">
-              <code className="flex-1 min-w-0 truncate rounded-md border border-border bg-muted/50 px-2.5 py-1.5 font-mono text-xs">
+              <code className="flex-1 min-w-0 truncate rounded-lg border border-border bg-muted/50 px-2.5 py-1.5 font-mono text-xs">
                 {stdioCommand}
               </code>
               <CopyButton value={stdioCommand} />
@@ -134,7 +142,7 @@ export function McpSection() {
               </span>
               <CopyButton value={stdioConfigSnippet} />
             </div>
-            <pre className="overflow-x-auto rounded-md border border-border bg-muted/50 p-3 font-mono text-xs leading-relaxed">
+            <pre className="overflow-x-auto rounded-lg border border-border bg-muted/50 p-3 font-mono text-xs leading-relaxed">
               <code>{stdioConfigSnippet}</code>
             </pre>
           </div>

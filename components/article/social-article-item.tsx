@@ -54,7 +54,7 @@ export function SocialArticleItem({
       data-article-id={article.id}
       data-content-view="social"
       className={cn(
-        "group relative flex scroll-mt-8 flex-col gap-2 rounded-lg border bg-card p-3 text-left transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30",
+        "group relative flex scroll-mt-8 flex-col gap-2 rounded-xl border bg-card p-3 text-left transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30",
         active
           ? "border-primary bg-primary/10 ring-1 ring-primary/30"
           : "border-border hover:border-foreground/30",
@@ -67,7 +67,7 @@ export function SocialArticleItem({
         aria-current={active ? "true" : undefined}
         aria-label={`阅读：${article.title ?? displayAuthor}`}
         onClick={() => onSelect(article.id)}
-        className="absolute inset-0 z-10 rounded-lg outline-none"
+        className="absolute inset-0 z-10 rounded-xl outline-none"
       />
 
       <div className="flex items-center gap-2 pr-8">
@@ -138,7 +138,7 @@ export function SocialArticleItem({
                 })
               }
               className={cn(
-                "w-full rounded-md object-cover transform-gpu backface-hidden",
+                "w-full rounded-lg object-cover transform-gpu backface-hidden",
                 images.length === 1 ? "max-h-48" : "h-24",
               )}
             />
@@ -156,7 +156,7 @@ export function SocialArticleItem({
           aria-label={article.isStarred ? "取消收藏" : "收藏文章"}
           aria-pressed={Boolean(article.isStarred)}
           className={cn(
-            "absolute right-1.5 top-1.5 z-20 inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-yellow-500",
+            "absolute right-1.5 top-1.5 z-20 inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted/60 hover:text-yellow-500",
             article.isStarred && "text-yellow-500",
           )}
         >

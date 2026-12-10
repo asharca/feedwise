@@ -4,14 +4,14 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, CircleAlert, Inbox, RefreshCw, Tag as TagIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { ContentView } from "@/lib/db/schema-types";
 import { useReaderShortcuts } from "@/components/article/article-list-controls";
 import { ArticleReader } from "@/components/article/article-reader";
 import { DatedArticleListPane } from "@/components/article/dated-article-list-pane";
 import { ReaderSkeleton } from "@/components/article/reader-skeleton";
-import { Button } from "@/components/ui/button";
-import { SidebarTrigger } from "@/components/ui/sidebar";
+import { Button } from "@/components/motion/button";
+import { SidebarToggle } from "@/components/layout/sidebar-toggle";
 import { useArticleDetail } from "@/lib/hooks/use-article-detail";
 import { useAutoSummarize } from "@/lib/hooks/use-auto-summarize";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
@@ -174,7 +174,7 @@ function TagsPageInner() {
         )}
       >
         <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-3">
-          <SidebarTrigger className="md:hidden" />
+          <SidebarToggle className="md:hidden" />
           <TagIcon className="size-4" />
           <h2 className="truncate text-sm font-semibold tracking-tight">标签</h2>
           {!tagsQuery.isPending && (
@@ -188,7 +188,7 @@ function TagsPageInner() {
           {tagsQuery.isPending ? (
             <div className="space-y-1.5 p-2">
               {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="h-8 animate-pulse rounded bg-muted" />
+                <div key={i} className="h-8 animate-pulse rounded-md bg-muted" />
               ))}
             </div>
           ) : tags.length === 0 ? (
@@ -209,10 +209,10 @@ function TagsPageInner() {
                       type="button"
                       onClick={() => selectTag(tag.id)}
                       className={cn(
-                        "flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm transition-colors",
+                        "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition-colors",
                         isSelected
                           ? "bg-primary/10 font-medium text-primary"
-                          : "text-foreground hover:bg-accent/60",
+                          : "text-foreground hover:bg-muted/60/60",
                       )}
                     >
                       <TagIcon className="size-3.5 shrink-0 opacity-70" />
@@ -249,7 +249,7 @@ function TagsPageInner() {
                 <button
                   type="button"
                   onClick={clearTag}
-                  className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground xl:hidden"
+                  className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground xl:hidden"
                   aria-label="返回标签列表"
                 >
                   <ArrowLeft className="size-3.5" />
@@ -339,7 +339,7 @@ function ArticleDetailError({
       role="alert"
       className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center"
     >
-      <div className="flex size-14 items-center justify-center rounded-lg bg-destructive/10">
+      <div className="flex size-14 items-center justify-center rounded-xl bg-destructive/10">
         <CircleAlert className="size-6 text-destructive" />
       </div>
       <div className="space-y-1">

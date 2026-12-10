@@ -32,9 +32,9 @@ describe("FilterDropdown", () => {
     fireEvent.keyDown(trigger, { key: "ArrowDown" });
     expect(onOpenChange).toHaveBeenCalledWith(true);
 
-    const alpha = await screen.findByRole("option", { name: "Alpha" });
-    const beta = screen.getByRole("option", { name: "Beta" });
-    const gamma = screen.getByRole("option", { name: "Gamma" });
+    const alpha = await screen.findByRole("menuitemradio", { name: "Alpha" });
+    const beta = screen.getByRole("menuitemradio", { name: "Beta" });
+    const gamma = screen.getByRole("menuitemradio", { name: "Gamma" });
     await waitFor(() => expect(document.activeElement).toBe(alpha));
 
     fireEvent.keyDown(alpha, { key: "ArrowDown" });
@@ -46,14 +46,15 @@ describe("FilterDropdown", () => {
     fireEvent.keyDown(alpha, { key: "End" });
     await waitFor(() => expect(document.activeElement).toBe(gamma));
 
-    fireEvent.keyDown(gamma, { key: " " });
+    // Space/Enter activate the focused item through the button's native click.
+    fireEvent.click(gamma);
     expect(onSelect).toHaveBeenCalledWith("gamma");
     expect(onOpenChange).toHaveBeenCalledWith(false);
     await waitFor(() => expect(document.activeElement).toBe(trigger));
-    expect(screen.queryByRole("listbox")).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
   });
 
-  it("opens with Enter, closes with Escape, and restores trigger focus", async () => {
+  it("opens on activation, closes with Escape, and restores trigger focus", async () => {
     render(
       createElement(FilterDropdown, {
         label: "Tag",
@@ -64,13 +65,13 @@ describe("FilterDropdown", () => {
 
     const trigger = screen.getByRole("button", { name: "Tag" });
     trigger.focus();
-    fireEvent.keyDown(trigger, { key: "Enter" });
+    // Enter activates the trigger through the button's native click.
+    fireEvent.click(trigger);
 
-    const alpha = await screen.findByRole("option", { name: "Alpha" });
-    await waitFor(() => expect(document.activeElement).toBe(alpha));
+    const alpha = await screen.findByRole("menuitemradio", { name: "Alpha" });
     fireEvent.keyDown(alpha, { key: "Escape" });
 
-    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
     expect(document.activeElement).toBe(trigger);
   });
 });

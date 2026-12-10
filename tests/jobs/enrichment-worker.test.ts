@@ -48,7 +48,14 @@ const llm = {
 };
 
 function enrichable(id: string) {
-  return { id, title: `T-${id}`, summary: null, aiSummary: null, contentText: "x".repeat(900), contentHtml: null };
+  return {
+    id,
+    title: `T-${id}`,
+    summary: null,
+    aiSummary: null,
+    contentText: "x".repeat(900),
+    contentHtml: null,
+  };
 }
 
 beforeEach(() => {
@@ -79,7 +86,12 @@ describe("runAutoTagging", () => {
   it("delegates each user's untagged batch to tagUserArticles and sums counts", async () => {
     vi.mocked(getUsersWithAutoTagEnabled).mockResolvedValue(["u1", "u2"]);
     vi.mocked(getUntaggedArticlesForUser).mockResolvedValue([enrichable("a1")]);
-    vi.mocked(tagUserArticles).mockResolvedValue({ attempted: 1, tagged: 2, failed: 0, rateLimited: false });
+    vi.mocked(tagUserArticles).mockResolvedValue({
+      attempted: 1,
+      tagged: 2,
+      failed: 0,
+      rateLimited: false,
+    });
     expect(await runAutoTagging()).toEqual({ users: 2, tagged: 4 });
     expect(tagUserArticles).toHaveBeenCalledTimes(2);
   });
@@ -100,7 +112,10 @@ describe("runAutoSummarizing", () => {
 
   it("stops the user's batch on rate limit but does not throw", async () => {
     vi.mocked(getUsersWithAutoSummarizeEnabled).mockResolvedValue(["u1"]);
-    vi.mocked(getUnsummarizedArticlesForUser).mockResolvedValue([enrichable("a1"), enrichable("a2")]);
+    vi.mocked(getUnsummarizedArticlesForUser).mockResolvedValue([
+      enrichable("a1"),
+      enrichable("a2"),
+    ]);
     vi.mocked(generateArticleSummary).mockRejectedValueOnce(new LlmRateLimitError());
     expect(await runAutoSummarizing()).toEqual({ users: 1, summarized: 0 });
     expect(generateArticleSummary).toHaveBeenCalledTimes(1);
@@ -108,7 +123,10 @@ describe("runAutoSummarizing", () => {
 
   it("continues to the next article on a non-rate-limit error", async () => {
     vi.mocked(getUsersWithAutoSummarizeEnabled).mockResolvedValue(["u1"]);
-    vi.mocked(getUnsummarizedArticlesForUser).mockResolvedValue([enrichable("a1"), enrichable("a2")]);
+    vi.mocked(getUnsummarizedArticlesForUser).mockResolvedValue([
+      enrichable("a1"),
+      enrichable("a2"),
+    ]);
     vi.mocked(generateArticleSummary)
       .mockRejectedValueOnce(new Error("boom"))
       .mockResolvedValueOnce({ kind: "ok", result: { summary: "s2", importance: null } });

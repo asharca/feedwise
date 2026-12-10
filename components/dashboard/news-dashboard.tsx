@@ -69,7 +69,7 @@ function RecommendedArticle({
       type="button"
       onClick={() => onSelect(article.id)}
       aria-label={`阅读：${article.title ?? "无标题"}`}
-      className="group flex w-full items-center gap-4 rounded-lg border border-border bg-card p-4 text-left transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring sm:p-5"
+      className="group flex w-full items-center gap-4 rounded-xl border border-border bg-card p-4 text-left transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring sm:p-5"
     >
       <div className="min-w-0 flex-1">
         <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
@@ -126,7 +126,7 @@ function StatItem({
     <button
       type="button"
       onClick={() => onNav?.(href)}
-      className="inline-flex min-h-8 items-center gap-1.5 rounded px-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
+      className="inline-flex min-h-8 items-center gap-1.5 rounded-md px-1 text-xs text-muted-foreground hover:bg-muted/60 hover:text-foreground"
     >
       {content}
     </button>
@@ -151,7 +151,7 @@ function ResourceError({
   return (
     <div
       role="alert"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3"
     >
       <div className="flex min-w-0 items-start gap-2.5">
         <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
@@ -163,7 +163,7 @@ function ResourceError({
       <button
         type="button"
         onClick={onRetry}
-        className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-input bg-background px-3 text-sm font-medium outline-none transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-sm font-medium outline-none transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
       >
         <RefreshCw className="size-3.5" />
         {retryLabel}
@@ -310,7 +310,7 @@ export function NewsDashboard({ onSelectArticle }: NewsDashboardProps) {
         )}
         {!groupsLoading && !groupsError && groups.length === 0 && (
           <div className="flex min-h-48 flex-col items-center justify-center gap-4 p-8 text-muted-foreground">
-            <div className="flex size-14 items-center justify-center rounded-lg bg-muted">
+            <div className="flex size-14 items-center justify-center rounded-xl bg-muted">
               <Rss className="size-7 text-muted-foreground/30" />
             </div>
             <div className="space-y-1 text-center">

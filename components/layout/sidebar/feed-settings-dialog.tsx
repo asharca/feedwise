@@ -5,15 +5,15 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNowStrict } from "date-fns";
 import { zhCN } from "date-fns/locale";
 import { AlertTriangle } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { CONTENT_VIEWS, type ContentView } from "@/lib/db/schema-types";
 import { apiFetch } from "@/lib/query/api";
 import { queryKeys } from "@/lib/query/keys";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/motion/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { Input } from "@/components/motion/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
+import { Switch } from "@/components/motion/switch";
 import {
   CONTENT_VIEW_LABELS,
   formatFetchInterval,
@@ -21,6 +21,7 @@ import {
   getSourceTypeLabel,
 } from "./content-view-meta";
 import type { Folder, Subscription } from "./types";
+import { SelectField } from "@/components/ui/select";
 
 export interface FeedSettingsDialogProps {
   open: boolean;
@@ -115,7 +116,7 @@ export function FeedSettingsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg rounded-lg">
+      <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>订阅设置</DialogTitle>
         </DialogHeader>
@@ -126,16 +127,15 @@ export function FeedSettingsDialog({
               <Input
                 id="feed-settings-title"
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={(value) => setTitle(value)}
                 placeholder={target.feedTitle ?? "默认使用源标题"}
-                className="rounded-md"
               />
             </div>
 
             {isHtmlSource ? (
               <div className="space-y-1.5">
                 <Label>抓取页面</Label>
-                <p className="truncate rounded-md border border-border/60 bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                <p className="truncate rounded-lg border border-border/60 bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
                   {formatHtmlDisplayUrl(target.url, target.siteUrl)}
                 </p>
               </div>
@@ -147,9 +147,8 @@ export function FeedSettingsDialog({
                   type="url"
                   required
                   value={feedUrl}
-                  onChange={(e) => setFeedUrl(e.target.value)}
+                  onChange={(value) => setFeedUrl(value)}
                   placeholder="https://example.com/feed.xml"
-                  className="rounded-md"
                 />
               </div>
             )}
@@ -157,11 +156,11 @@ export function FeedSettingsDialog({
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="feed-settings-folder">文件夹</Label>
-                <select
+                <SelectField
                   id="feed-settings-folder"
                   value={folderId}
                   onChange={(e) => setFolderId(e.target.value)}
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="w-full"
                 >
                   <option value={NO_FOLDER}>未分类</option>
                   {folders.map((f) => (
@@ -169,16 +168,16 @@ export function FeedSettingsDialog({
                       {f.name}
                     </option>
                   ))}
-                </select>
+                </SelectField>
               </div>
 
               <div className="space-y-1.5">
                 <Label htmlFor="feed-settings-view">显示方式</Label>
-                <select
+                <SelectField
                   id="feed-settings-view"
                   value={view}
                   onChange={(e) => setView(e.target.value)}
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="w-full"
                 >
                   <option value={AUTO_VIEW}>自动（{CONTENT_VIEW_LABELS[detectedView]}）</option>
                   {CONTENT_VIEWS.map((v) => (
@@ -186,27 +185,25 @@ export function FeedSettingsDialog({
                       {CONTENT_VIEW_LABELS[v]}
                     </option>
                   ))}
-                </select>
+                </SelectField>
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2.5">
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-border/70 px-3 py-2.5">
               <div className="space-y-0.5">
-                <Label htmlFor="feed-settings-fulltext" className="cursor-pointer text-sm">
-                  自动抓取全文
-                </Label>
+                <p className="text-sm font-medium">自动抓取全文</p>
                 <p className="text-xs text-muted-foreground">
                   新文章入库后自动在后台提取原网页正文
                 </p>
               </div>
               <Switch
-                id="feed-settings-fulltext"
+                ariaLabel="自动抓取全文"
                 checked={fetchFullText}
                 onCheckedChange={setFetchFullText}
               />
             </div>
 
-            <dl className="space-y-1.5 rounded-md border border-border/60 bg-muted/30 px-3 py-2.5 text-xs">
+            <dl className="space-y-1.5 rounded-lg border border-border/60 bg-muted/30 px-3 py-2.5 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <dt className="text-muted-foreground">来源类型</dt>
                 <dd className="font-medium text-foreground">
@@ -248,15 +245,10 @@ export function FeedSettingsDialog({
             )}
 
             <div className="flex gap-2">
-              <Button type="submit" disabled={saveMutation.isPending} className="flex-1 rounded-md">
+              <Button type="submit" disabled={saveMutation.isPending} className="flex-1 ">
                 {saveMutation.isPending ? "保存中…" : "保存"}
               </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                className="rounded-md"
-                onClick={() => onOpenChange(false)}
-              >
+              <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
                 取消
               </Button>
             </div>

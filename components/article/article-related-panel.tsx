@@ -42,7 +42,7 @@ export function ArticleRelatedPanel({ articleId, onSelectArticle }: ArticleRelat
                   src={proxyImg(item.feedIconUrl, 96)}
                   alt=""
                   decoding="async"
-                  className="mt-0.5 size-4 shrink-0 rounded-sm"
+                  className="mt-0.5 size-4 shrink-0 rounded-md"
                 />
               ) : (
                 <Rss className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -76,7 +76,7 @@ export function ArticleRelatedPanel({ articleId, onSelectArticle }: ArticleRelat
                 <button
                   type="button"
                   onClick={() => onSelectArticle(item.id)}
-                  className="w-full rounded-md border border-border/60 px-3 py-2.5 text-left transition-colors hover:bg-accent/60"
+                  className="w-full rounded-lg border border-border/60 px-3 py-2.5 text-left transition-colors hover:bg-muted/60/60"
                 >
                   {inner}
                 </button>
@@ -85,12 +85,12 @@ export function ArticleRelatedPanel({ articleId, onSelectArticle }: ArticleRelat
                   href={item.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="block rounded-md border border-border/60 px-3 py-2.5 transition-colors hover:bg-accent/60"
+                  className="block rounded-lg border border-border/60 px-3 py-2.5 transition-colors hover:bg-muted/60/60"
                 >
                   {inner}
                 </a>
               ) : (
-                <div className="rounded-md border border-border/60 px-3 py-2.5">{inner}</div>
+                <div className="rounded-lg border border-border/60 px-3 py-2.5">{inner}</div>
               )}
             </li>
           );

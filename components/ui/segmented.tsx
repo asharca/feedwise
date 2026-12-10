@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { cn } from "@/lib/utils";
+import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 
 interface SegmentedOption<T extends string> {
   value: T;
@@ -18,6 +18,7 @@ interface SegmentedProps<T extends string> {
   "aria-labelledby"?: string;
 }
 
+/** A segmented control: beUI Tabs in its "segment" variant, without panels. */
 function Segmented<T extends string>({
   value,
   options,
@@ -27,37 +28,15 @@ function Segmented<T extends string>({
   ...aria
 }: SegmentedProps<T>) {
   return (
-    <div
-      role="group"
-      data-slot="segmented"
-      className={cn(
-        "inline-flex w-full items-center gap-0.5 rounded-md bg-muted p-0.5 sm:w-auto",
-        className,
-      )}
-      {...aria}
-    >
-      {options.map((opt) => {
-        const active = value === opt.value;
-        return (
-          <button
-            key={opt.value}
-            type="button"
-            aria-pressed={active}
-            disabled={disabled}
-            onClick={() => onChange(opt.value)}
-            className={cn(
-              "inline-flex min-h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[5px] px-2.5 py-1 text-sm font-medium transition-colors outline-none sm:flex-none",
-              "focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 disabled:pointer-events-none disabled:cursor-not-allowed",
-              active
-                ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
+    <Tabs value={value} onValueChange={(next) => onChange(next as T)} variant="segment">
+      <TabsList data-slot="segmented" className={className} {...aria}>
+        {options.map((opt) => (
+          <TabsTrigger key={opt.value} value={opt.value} disabled={disabled}>
             {opt.label}
-          </button>
-        );
-      })}
-    </div>
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
   );
 }
 

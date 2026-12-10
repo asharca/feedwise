@@ -51,7 +51,7 @@ function ArticleRow({
         onClick={onOpen}
         className={cn(
           "w-full text-left px-3 py-2 flex gap-2.5 items-start transition-colors",
-          active ? "bg-accent" : "hover:bg-accent/50",
+          active ? "bg-accent" : "hover:bg-muted/40",
           hit.isRead && "opacity-70",
         )}
       >
@@ -62,10 +62,10 @@ function ArticleRow({
             alt=""
             loading="lazy"
             decoding="async"
-            className="size-4 rounded-sm shrink-0 mt-0.5"
+            className="size-4 rounded-md shrink-0 mt-0.5"
           />
         ) : (
-          <div className="size-4 rounded-sm shrink-0 mt-0.5 bg-muted" />
+          <div className="size-4 rounded-md shrink-0 mt-0.5 bg-muted" />
         )}
         <div className="min-w-0 flex-1">
           <div
@@ -115,7 +115,7 @@ function FeedRow({
         onClick={onOpen}
         className={cn(
           "w-full text-left px-3 py-1.5 flex gap-2.5 items-center transition-colors",
-          active ? "bg-accent" : "hover:bg-accent/50",
+          active ? "bg-accent" : "hover:bg-muted/40",
         )}
       >
         {hit.iconUrl ? (
@@ -125,10 +125,10 @@ function FeedRow({
             alt=""
             loading="lazy"
             decoding="async"
-            className="size-4 rounded-sm shrink-0"
+            className="size-4 rounded-md shrink-0"
           />
         ) : (
-          <div className="size-4 rounded-sm shrink-0 bg-muted" />
+          <div className="size-4 rounded-md shrink-0 bg-muted" />
         )}
         <span className="text-[13px] flex-1 truncate">{hit.title ?? "(untitled feed)"}</span>
         {hit.unreadCount > 0 && (
@@ -163,7 +163,7 @@ function TagRow({
         onClick={onOpen}
         className={cn(
           "w-full text-left px-3 py-1.5 flex gap-2 items-center transition-colors",
-          active ? "bg-accent" : "hover:bg-accent/50",
+          active ? "bg-accent" : "hover:bg-muted/40",
         )}
       >
         <span

@@ -44,13 +44,13 @@ export function ReaderPreviewPane({ article, visibleOnMobile }: ReaderPreviewPan
         </p>
 
         {article.ruleBadge && (
-          <div className="inline-flex items-center gap-1.5 rounded-md bg-muted px-2 py-1 text-[11px] font-medium text-foreground">
+          <div className="inline-flex items-center gap-1.5 rounded-lg bg-muted px-2 py-1 text-[11px] font-medium text-foreground">
             <Bell className="size-3 text-primary" aria-hidden="true" />
             <span>{article.ruleBadge}</span>
           </div>
         )}
 
-        <div className="rounded-md border border-primary/20 bg-primary/5 px-3.5 py-2.5">
+        <div className="rounded-lg border border-primary/20 bg-primary/5 px-3.5 py-2.5">
           <div className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-primary">
             <Sparkles className="size-3" aria-hidden="true" />
             <span>AI 摘要（可选）</span>

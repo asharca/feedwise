@@ -1,22 +1,16 @@
 "use client";
 
-import { ChevronRight, FolderOpen, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { Folder as FolderIcon, FolderOpen, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarMenu,
-} from "@/components/ui/sidebar";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { cn } from "@/lib/utils";
+  AnimatedSidebarMenu,
+  AnimatedSidebarMenuButton,
+  AnimatedSidebarMenuItem,
+  AnimatedSidebarMenuSub,
+  useAnimatedSidebar,
+} from "@/components/motion/animated-sidebar";
+import { AnimatedDropdown } from "@/components/motion/animated-dropdown";
 import { FeedItem } from "./feed-item";
 import type { FeedItemActions } from "./feed-item";
 import type { Folder, Subscription } from "./types";
@@ -51,6 +45,8 @@ export function SortableFolderGroup(props: FolderGroupProps) {
     onDelete,
     feedActions,
   } = props;
+  const { open, isMobile } = useAnimatedSidebar();
+  const compact = !open && !isMobile;
 
   const sortable = useSortable({ id: folder.id });
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = sortable;
@@ -61,101 +57,88 @@ export function SortableFolderGroup(props: FolderGroupProps) {
   };
 
   return (
-    <div ref={setNodeRef} style={style} {...attributes}>
-      <SidebarGroup>
-        <SidebarGroupLabel
-          className={cn(
-            "group/folder flex items-center justify-between pr-1 text-xs uppercase tracking-wider text-muted-foreground/70",
-            isActiveFolder && "bg-primary/10 text-foreground",
-          )}
-        >
-          <button
-            type="button"
-            {...listeners}
-            onClick={() => onToggle(folder.id)}
-            aria-expanded={!isCollapsed}
-            className="flex flex-1 min-w-0 cursor-grab items-center gap-1 rounded-sm outline-none select-none active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-            title="点击折叠或展开，拖拽排序"
+    <div
+      ref={setNodeRef}
+      style={style}
+      {...attributes}
+      {...listeners}
+      title="点击折叠或展开，拖拽排序"
+    >
+      <AnimatedSidebarMenu>
+        <AnimatedSidebarMenuItem className="group/feed">
+          <AnimatedSidebarMenuButton
+            icon={
+              isCollapsed ? <FolderIcon className="size-4" /> : <FolderOpen className="size-4" />
+            }
+            isActive={isActiveFolder}
+            ariaExpanded={!isCollapsed}
+            badge={
+              unreadCount > 0 ? (
+                <span className="tabular-nums transition-opacity md:group-hover/feed:opacity-0">
+                  {unreadCount}
+                </span>
+              ) : undefined
+            }
+            onSelect={() => onToggle(folder.id)}
+            className="max-md:pr-9"
           >
-            <ChevronRight
-              className={cn(
-                "size-3 shrink-0 transition-transform duration-150",
-                !isCollapsed && "rotate-90",
-              )}
-            />
-            <span className="truncate">{folder.name}</span>
-          </button>
-          <div className="flex items-center gap-1 shrink-0">
-            {unreadCount > 0 && (
-              <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-medium tabular-nums text-primary">
-                {unreadCount}
-              </span>
+            {folder.name}
+          </AnimatedSidebarMenuButton>
+          {!compact && (
+            <div className="absolute top-[1.125rem] right-7 z-20 -translate-y-1/2 opacity-0 transition-opacity group-hover/feed:opacity-100 group-focus-within/feed:opacity-100 has-[[aria-expanded=true]]:opacity-100 max-md:opacity-100">
+              <AnimatedDropdown
+                ariaLabel={`${folder.name} 操作`}
+                align="end"
+                menuWidth={208}
+                triggerClassName="inline-flex size-6 items-center justify-center p-0 [&>svg:last-child]:hidden border-0 bg-transparent rounded-lg text-muted-foreground outline-none transition-colors hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                trigger={<MoreHorizontal className="size-3.5" />}
+                items={[
+                  {
+                    id: "view",
+                    label: "查看文件夹全部文章",
+                    textValue: "查看文件夹全部文章",
+                    icon: <FolderOpen className="size-4" />,
+                    onSelect: () => onViewAll(folder),
+                  },
+                  {
+                    id: "rename",
+                    label: "重命名",
+                    textValue: "重命名",
+                    icon: <Pencil className="size-4" />,
+                    onSelect: () => onRename(folder),
+                  },
+                  { id: "sep", kind: "separator" },
+                  {
+                    id: "delete",
+                    label: "删除文件夹",
+                    textValue: "删除文件夹",
+                    destructive: true,
+                    icon: <Trash2 className="size-4" />,
+                    onSelect: () => onDelete(folder),
+                  },
+                ]}
+              />
+            </div>
+          )}
+          <AnimatedSidebarMenuSub open={!isCollapsed} className="ml-4 pl-1.5">
+            {folderSubs.length > 0 ? (
+              folderSubs.map((sub) => (
+                <FeedItem
+                  key={sub.id}
+                  sub={sub}
+                  folders={folders}
+                  isActive={activeFeedId === sub.feedId}
+                  actions={feedActions}
+                />
+              ))
+            ) : (
+              <li className="px-3 py-1.5 text-xs text-muted-foreground">
+                暂无订阅源，可在订阅菜单中选择移动到此文件夹。
+              </li>
             )}
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={<button type="button" />}
-                aria-label={`${folder.name} 操作`}
-                title={`${folder.name} 操作`}
-                className="size-5 inline-flex items-center justify-center rounded-md text-sidebar-foreground/60 transition-colors hover:bg-accent hover:text-sidebar-accent-foreground aria-expanded:text-sidebar-accent-foreground outline-none focus-visible:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-              >
-                <MoreHorizontal className="size-3" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="rounded-md">
-                <DropdownMenuItem
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onViewAll(folder);
-                  }}
-                >
-                  <FolderOpen className="size-4" />
-                  查看文件夹全部文章
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onRename(folder);
-                  }}
-                >
-                  <Pencil className="size-4" />
-                  重命名
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  className="text-destructive"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDelete(folder);
-                  }}
-                >
-                  <Trash2 className="size-4" />
-                  删除文件夹
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </SidebarGroupLabel>
-        {!isCollapsed && (
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {folderSubs.length > 0 ? (
-                folderSubs.map((sub) => (
-                  <FeedItem
-                    key={sub.id}
-                    sub={sub}
-                    folders={folders}
-                    isActive={activeFeedId === sub.feedId}
-                    actions={feedActions}
-                  />
-                ))
-              ) : (
-                <li className="px-2 py-1 text-xs italic text-muted-foreground">
-                  暂无订阅源，可在订阅菜单中选择移动到此文件夹。
-                </li>
-              )}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        )}
-      </SidebarGroup>
+          </AnimatedSidebarMenuSub>
+        </AnimatedSidebarMenuItem>
+      </AnimatedSidebarMenu>
     </div>
   );
 }

@@ -46,7 +46,7 @@ export function ArticleMediaBlock({
               href={targetUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="group relative block overflow-hidden rounded-lg border border-border bg-muted"
+              className="group relative block overflow-hidden rounded-xl border border-border bg-muted"
             >
               <div className="relative aspect-video w-full overflow-hidden bg-muted">
                 {video.previewUrl ? (
@@ -71,7 +71,7 @@ export function ArticleMediaBlock({
                   </span>
                 </div>
                 {duration && (
-                  <span className="absolute bottom-2 right-2 rounded bg-black/75 px-1.5 py-0.5 text-xs font-medium tabular-nums text-white">
+                  <span className="absolute bottom-2 right-2 rounded-md bg-black/75 px-1.5 py-0.5 text-xs font-medium tabular-nums text-white">
                     {duration}
                   </span>
                 )}
@@ -81,7 +81,7 @@ export function ArticleMediaBlock({
         }
 
         return (
-          <div key={video.url} className="overflow-hidden rounded-lg border border-border bg-black">
+          <div key={video.url} className="overflow-hidden rounded-xl border border-border bg-black">
             <video
               controls
               preload="metadata"
@@ -98,7 +98,7 @@ export function ArticleMediaBlock({
         return (
           <div
             key={audio.url}
-            className="rounded-lg border border-border bg-muted/40 p-3 space-y-2"
+            className="rounded-xl border border-border bg-muted/40 p-3 space-y-2"
           >
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <Headphones className="size-3.5 text-primary" aria-hidden="true" />
@@ -127,7 +127,7 @@ export function ArticleMediaBlock({
               alt=""
               loading="lazy"
               decoding="async"
-              className="w-full rounded-lg border border-border object-contain"
+              className="w-full rounded-xl border border-border object-contain"
             />
           ))}
         </div>

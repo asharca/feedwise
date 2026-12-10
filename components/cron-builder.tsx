@@ -4,6 +4,8 @@ import { useState, useEffect, useRef, useCallback, useId } from "react";
 import { CronExpressionParser } from "cron-parser";
 import { cn } from "@/lib/utils";
 import { describeCron } from "@/lib/cron/describe";
+import { SelectField } from "@/components/ui/select";
+import { Input } from "@/components/motion/input";
 
 interface CronBuilderProps {
   value: string | null;
@@ -128,8 +130,7 @@ export default function CronBuilder({ value, onChange, disabled }: CronBuilderPr
     };
   }, []);
 
-  const handleCustomChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const newValue = e.target.value;
+  const handleCustomChange = useCallback((newValue: string) => {
     setCustomDraft(newValue);
     setCustomError(null);
 
@@ -173,8 +174,8 @@ export default function CronBuilder({ value, onChange, disabled }: CronBuilderPr
             disabled={disabled}
             onClick={() => handleModeChange(p.key)}
             className={cn(
-              "min-h-10 rounded-md px-3 py-1.5 text-sm font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed",
-              mode === p.key ? "bg-primary text-primary-foreground" : "bg-muted hover:bg-accent",
+              "min-h-10 rounded-lg px-3 py-1.5 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
+              mode === p.key ? "bg-primary text-primary-foreground" : "bg-muted hover:bg-muted/60",
             )}
           >
             {p.label}
@@ -188,19 +189,19 @@ export default function CronBuilder({ value, onChange, disabled }: CronBuilderPr
             <label htmlFor={`${fieldId}-hour`} className="text-xs text-muted-foreground block mb-1">
               小时
             </label>
-            <select
+            <SelectField
               id={`${fieldId}-hour`}
               disabled={disabled}
               value={hour}
               onChange={(e) => setHour(Number(e.target.value))}
-              className="min-h-10 min-w-16 cursor-pointer rounded-md border border-input bg-muted px-2 py-1.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed md:text-sm"
+              className="min-w-16"
             >
               {Array.from({ length: 24 }, (_, i) => (
                 <option key={i} value={i}>
                   {String(i).padStart(2, "0")}
                 </option>
               ))}
-            </select>
+            </SelectField>
           </div>
           <span className="text-muted-foreground pt-5">:</span>
           <div>
@@ -210,19 +211,19 @@ export default function CronBuilder({ value, onChange, disabled }: CronBuilderPr
             >
               分钟
             </label>
-            <select
+            <SelectField
               id={`${fieldId}-minute`}
               disabled={disabled}
               value={minute}
               onChange={(e) => setMinute(Number(e.target.value))}
-              className="min-h-10 min-w-16 cursor-pointer rounded-md border border-input bg-muted px-2 py-1.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed md:text-sm"
+              className="min-w-16"
             >
               {[0, 15, 30, 45].map((m) => (
                 <option key={m} value={m}>
                   {String(m).padStart(2, "0")}
                 </option>
               ))}
-            </select>
+            </SelectField>
           </div>
         </div>
       )}
@@ -236,10 +237,10 @@ export default function CronBuilder({ value, onChange, disabled }: CronBuilderPr
               disabled={disabled}
               onClick={() => setWeekday(wd.value)}
               className={cn(
-                "min-h-10 rounded-md px-3 py-1.5 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed",
+                "min-h-10 rounded-lg px-3 py-1.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
                 weekday === wd.value
                   ? "bg-primary text-primary-foreground"
-                  : "bg-muted hover:bg-accent",
+                  : "bg-muted hover:bg-muted/60",
               )}
             >
               {wd.label}
@@ -253,19 +254,18 @@ export default function CronBuilder({ value, onChange, disabled }: CronBuilderPr
           <label htmlFor={`${fieldId}-day`} className="text-xs text-muted-foreground block mb-1">
             每月日期
           </label>
-          <select
+          <SelectField
             id={`${fieldId}-day`}
             disabled={disabled}
             value={monthDay}
             onChange={(e) => setMonthDay(Number(e.target.value))}
-            className="min-h-10 cursor-pointer rounded-md border border-input bg-muted px-2 py-1.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed md:text-sm"
           >
             {MONTH_DAYS.map((d) => (
               <option key={d} value={d}>
                 {d} 日
               </option>
             ))}
-          </select>
+          </SelectField>
         </div>
       )}
 
@@ -277,17 +277,15 @@ export default function CronBuilder({ value, onChange, disabled }: CronBuilderPr
           >
             Cron 表达式
           </label>
-          <input
+          <Input
             id={`${fieldId}-expression`}
             type="text"
             disabled={disabled}
             value={customDraft}
             onChange={handleCustomChange}
             placeholder="0 8 * * *"
-            className={cn(
-              "min-h-10 w-full rounded-md border border-input bg-muted px-3 py-2 font-mono text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed md:text-sm",
-              customError && "ring-1 ring-destructive",
-            )}
+            error={Boolean(customError)}
+            classNames={{ input: "font-mono text-sm" }}
             spellCheck={false}
           />
           {customError ? (
@@ -304,7 +302,7 @@ export default function CronBuilder({ value, onChange, disabled }: CronBuilderPr
       )}
 
       {value && !customError && (
-        <div className="text-sm text-muted-foreground bg-muted/50 rounded-lg px-3 py-2">
+        <div className="text-sm text-muted-foreground bg-muted/50 rounded-xl px-3 py-2">
           <span className="font-mono text-xs text-foreground/70">{value}</span>
           <span className="mx-2">·</span>
           {describeCron(value)}

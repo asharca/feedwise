@@ -5,8 +5,8 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { CircleAlert, Inbox, RefreshCw, Search as SearchIcon, X } from "lucide-react";
 import type { ArticleMedia, ContentView } from "@/lib/db/schema-types";
 import { computeGridColumns } from "@/lib/reader/media";
-import { SidebarTrigger } from "@/components/ui/sidebar";
-import { Button } from "@/components/ui/button";
+import { SidebarToggle } from "@/components/layout/sidebar-toggle";
+import { Button } from "@/components/motion/button";
 import { cn } from "@/lib/utils";
 import { CardEnter } from "@/components/motion/card-enter";
 import { ArticleItemRenderer } from "./article-item-renderer";
@@ -23,6 +23,7 @@ import {
   FALLBACK_VIEWPORT_RECT,
   observeScrollRect,
 } from "./virtual-rows";
+import { Input } from "@/components/motion/input";
 
 export interface DatedArticleItem {
   id: string;
@@ -236,34 +237,29 @@ export function DatedArticleListPane({
   return (
     <div className={cn("flex h-full flex-col bg-background", className)}>
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-3">
-        <SidebarTrigger className="md:hidden" />
+        <SidebarToggle className="md:hidden" />
         {Icon && <Icon className="size-4" />}
         <h2 className="truncate text-sm font-semibold tracking-tight">{title}</h2>
         {headerActions && <div className="ml-auto flex items-center gap-1">{headerActions}</div>}
       </div>
 
       <div className="shrink-0 space-y-2 px-3 pb-2 pt-3">
-        <div className="relative">
-          <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground/70" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder={searchPlaceholder}
-            aria-label="筛选文章"
-            className="h-11 w-full rounded-md border border-input bg-background pl-8 pr-11 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 md:h-9 md:pr-9 md:text-sm"
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={() => onSearchChange("")}
-              className="absolute right-0 top-1/2 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring md:right-0.5 md:size-9"
-              aria-label="清除筛选"
-            >
-              <X className="size-3.5" />
-            </button>
-          )}
-        </div>
+        <Input
+          type="text"
+          value={search}
+          onChange={(value) => onSearchChange(value)}
+          placeholder={searchPlaceholder}
+          aria-label="筛选文章"
+          classNames={{ field: "h-10", input: "text-sm" }}
+          leftIcon={<SearchIcon aria-hidden="true" />}
+          rightIcon={
+            search ? (
+              <button type="button" aria-label="清除筛选" onClick={() => onSearchChange("")}>
+                <X />
+              </button>
+            ) : undefined
+          }
+        />
 
         {(onContentViewChange || layout !== "compact") && (
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -288,7 +284,7 @@ export function DatedArticleListPane({
             role="alert"
             className="flex min-h-64 flex-col items-center justify-center gap-3 px-6 py-16 text-center"
           >
-            <div className="flex size-12 items-center justify-center rounded-lg bg-destructive/10">
+            <div className="flex size-12 items-center justify-center rounded-xl bg-destructive/10">
               <CircleAlert className="size-5 text-destructive" />
             </div>
             <div className="space-y-1">
@@ -378,7 +374,7 @@ export function DatedArticleListPane({
                   <button
                     type="button"
                     onClick={onLoadMore}
-                    className="rounded-md px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                    className="rounded-lg px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
                   >
                     加载更多
                   </button>

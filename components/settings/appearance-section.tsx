@@ -4,8 +4,14 @@ import { useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTheme } from "next-themes";
 import { Sun, Moon, Monitor } from "lucide-react";
-import { toast } from "sonner";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { toast } from "@/lib/toast";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/motion/card";
 import { Segmented, type SegmentedOption } from "@/components/ui/segmented";
 import { SettingRow } from "@/components/settings/setting-row";
 import { SectionErrorState } from "@/components/settings/section-state";
@@ -82,9 +88,9 @@ export function AppearanceSection() {
     : "system";
 
   return (
-    <Card className="rounded-lg">
+    <Card>
       <CardHeader>
-        <CardTitle className="text-base">外观</CardTitle>
+        <CardTitle>外观</CardTitle>
         <CardDescription>选择你偏好的界面主题</CardDescription>
       </CardHeader>
       <CardContent className="divide-y divide-border">

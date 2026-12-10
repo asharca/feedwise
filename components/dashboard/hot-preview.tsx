@@ -51,7 +51,7 @@ export function HotPreview() {
       </div>
       <div className="grid gap-4 md:grid-cols-[repeat(auto-fit,minmax(16rem,1fr))]">
         {trending.crossPlatform.length > 0 && (
-          <div className="rounded-lg border border-border bg-card px-4 py-3">
+          <div className="rounded-xl border border-border bg-card px-4 py-3">
             <h3 className="mb-1 text-xs font-medium text-muted-foreground">多平台关注</h3>
             <ol className="divide-y divide-border/60">
               {trending.crossPlatform.slice(0, 5).map((event) => (
@@ -78,7 +78,7 @@ export function HotPreview() {
           </div>
         )}
         {trending.rising.length > 0 && (
-          <div className="rounded-lg border border-border bg-card px-4 py-3">
+          <div className="rounded-xl border border-border bg-card px-4 py-3">
             <h3 className="mb-1 flex items-center gap-1 text-xs font-medium text-muted-foreground">
               <TrendingUp className="size-3.5" aria-hidden="true" />
               热度上升
@@ -90,7 +90,7 @@ export function HotPreview() {
                     href={item.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="group block rounded py-2.5"
+                    className="group block rounded-md py-2.5"
                     aria-label={`${item.title}（新窗口打开）`}
                   >
                     <p className="line-clamp-2 text-sm font-medium leading-relaxed group-hover:text-primary">

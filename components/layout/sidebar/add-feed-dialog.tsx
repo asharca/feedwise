@@ -4,15 +4,15 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Compass, ExternalLink, Eye, FileUp, Globe, Loader2, Rss } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { HtmlSourceConfig } from "@/lib/db/schema-types";
 import { apiFetch } from "@/lib/query/api";
 import { queryKeys } from "@/lib/query/keys";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/motion/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { Input } from "@/components/motion/input";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { parseFeedUrlLines } from "./parse-feed-urls";
 
@@ -224,28 +224,25 @@ export function AddFeedDialog({ open, onOpenChange }: AddFeedDialogProps) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl rounded-lg">
+      <DialogContent className="max-w-xl">
         <DialogHeader>
           <DialogTitle>添加订阅</DialogTitle>
         </DialogHeader>
 
-        <Tabs value={tab} onValueChange={setTab} className="w-full pt-1">
-          <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="rss">
-              <Rss className="size-3.5" />
+        <Tabs value={tab} onValueChange={setTab} className="w-full min-w-0">
+          <TabsList wrapperClassName="w-full">
+            <TabsTrigger value="rss" icon={<Rss className="size-3.5" />}>
               订阅地址
             </TabsTrigger>
-            <TabsTrigger value="html">
-              <Globe className="size-3.5" />
+            <TabsTrigger value="html" icon={<Globe className="size-3.5" />}>
               网页抓取
             </TabsTrigger>
-            <TabsTrigger value="rsshub">
-              <Compass className="size-3.5" />
+            <TabsTrigger value="rsshub" icon={<Compass className="size-3.5" />}>
               RSSHub
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="rss" className="space-y-4 pt-3">
+          <TabsContent value="rss" className="space-y-4 pt-4">
             <form onSubmit={handleAddRss} className="space-y-3">
               <div className="space-y-1.5">
                 <Label htmlFor="add-feed-urls">RSS / Atom / JSON Feed 地址</Label>
@@ -256,7 +253,7 @@ export function AddFeedDialog({ open, onOpenChange }: AddFeedDialogProps) {
                   onChange={(e) => setFeedUrl(e.target.value)}
                   rows={4}
                   autoFocus
-                  className="resize-none rounded-md text-sm"
+                  className="resize-none text-sm"
                 />
                 <p className="text-xs text-muted-foreground">每行一个地址，支持批量订阅</p>
               </div>
@@ -267,7 +264,7 @@ export function AddFeedDialog({ open, onOpenChange }: AddFeedDialogProps) {
               )}
               <Button
                 type="submit"
-                className="w-full rounded-md"
+                className="w-full "
                 disabled={addRssMutation.isPending || feedUrl.trim().length === 0}
               >
                 {addRssMutation.isPending ? "添加中…" : "订阅"}
@@ -293,7 +290,7 @@ export function AddFeedDialog({ open, onOpenChange }: AddFeedDialogProps) {
                 type="button"
                 variant="outline"
                 size="sm"
-                className="shrink-0 rounded-md"
+                className="shrink-0 "
                 disabled={importOpmlMutation.isPending}
                 onClick={() => opmlInputRef.current?.click()}
               >
@@ -307,16 +304,16 @@ export function AddFeedDialog({ open, onOpenChange }: AddFeedDialogProps) {
             </div>
           </TabsContent>
 
-          <TabsContent value="html" className="space-y-3 pt-3">
-            <p className="rounded-md border border-border/60 bg-muted/40 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+          <TabsContent value="html" className="space-y-3 pt-4">
+            <p className="rounded-lg border border-border/60 bg-muted/40 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
               使用 CSS
               选择器将普通网页转为订阅源。先用「条目」选中每篇文章的容器，其余选择器在条目内部相对匹配。示例：条目{" "}
-              <code className="rounded bg-muted px-1 text-foreground">article.post</code>、标题{" "}
-              <code className="rounded bg-muted px-1 text-foreground">h2 a</code>
+              <code className="rounded-md bg-muted px-1 text-foreground">article.post</code>、标题{" "}
+              <code className="rounded-md bg-muted px-1 text-foreground">h2 a</code>
               、链接留空默认取标题链接、摘要{" "}
-              <code className="rounded bg-muted px-1 text-foreground">p.summary</code>、日期{" "}
-              <code className="rounded bg-muted px-1 text-foreground">time</code>、图片{" "}
-              <code className="rounded bg-muted px-1 text-foreground">img</code>。
+              <code className="rounded-md bg-muted px-1 text-foreground">p.summary</code>、日期{" "}
+              <code className="rounded-md bg-muted px-1 text-foreground">time</code>、图片{" "}
+              <code className="rounded-md bg-muted px-1 text-foreground">img</code>。
             </p>
 
             <form onSubmit={handleSubscribeHtml} className="space-y-3">
@@ -327,9 +324,8 @@ export function AddFeedDialog({ open, onOpenChange }: AddFeedDialogProps) {
                   type="url"
                   required
                   value={htmlUrl}
-                  onChange={(e) => setHtmlUrl(e.target.value)}
+                  onChange={(value) => setHtmlUrl(value)}
                   placeholder="https://example.com/news"
-                  className="rounded-md"
                 />
               </div>
 
@@ -340,9 +336,9 @@ export function AddFeedDialog({ open, onOpenChange }: AddFeedDialogProps) {
                     id="html-sel-item"
                     required
                     value={selectors.item}
-                    onChange={(e) => updateSelector("item", e.target.value)}
+                    onChange={(value) => updateSelector("item", value)}
                     placeholder="article.post"
-                    className="rounded-md font-mono text-xs"
+                    classNames={{ input: "font-mono text-xs" }}
                   />
                 </div>
                 <div className="space-y-1">
@@ -351,9 +347,9 @@ export function AddFeedDialog({ open, onOpenChange }: AddFeedDialogProps) {
                     id="html-sel-title"
                     required
                     value={selectors.title}
-                    onChange={(e) => updateSelector("title", e.target.value)}
+                    onChange={(value) => updateSelector("title", value)}
                     placeholder="h2 a"
-                    className="rounded-md font-mono text-xs"
+                    classNames={{ input: "font-mono text-xs" }}
                   />
                 </div>
                 <div className="space-y-1">
@@ -361,9 +357,9 @@ export function AddFeedDialog({ open, onOpenChange }: AddFeedDialogProps) {
                   <Input
                     id="html-sel-link"
                     value={selectors.link}
-                    onChange={(e) => updateSelector("link", e.target.value)}
+                    onChange={(value) => updateSelector("link", value)}
                     placeholder="默认同标题元素"
-                    className="rounded-md font-mono text-xs"
+                    classNames={{ input: "font-mono text-xs" }}
                   />
                 </div>
                 <div className="space-y-1">
@@ -371,9 +367,9 @@ export function AddFeedDialog({ open, onOpenChange }: AddFeedDialogProps) {
                   <Input
                     id="html-sel-content"
                     value={selectors.content}
-                    onChange={(e) => updateSelector("content", e.target.value)}
+                    onChange={(value) => updateSelector("content", value)}
                     placeholder="p.summary"
-                    className="rounded-md font-mono text-xs"
+                    classNames={{ input: "font-mono text-xs" }}
                   />
                 </div>
                 <div className="space-y-1">
@@ -381,9 +377,9 @@ export function AddFeedDialog({ open, onOpenChange }: AddFeedDialogProps) {
                   <Input
                     id="html-sel-date"
                     value={selectors.date}
-                    onChange={(e) => updateSelector("date", e.target.value)}
+                    onChange={(value) => updateSelector("date", value)}
                     placeholder="time"
-                    className="rounded-md font-mono text-xs"
+                    classNames={{ input: "font-mono text-xs" }}
                   />
                 </div>
                 <div className="space-y-1">
@@ -391,9 +387,9 @@ export function AddFeedDialog({ open, onOpenChange }: AddFeedDialogProps) {
                   <Input
                     id="html-sel-image"
                     value={selectors.image}
-                    onChange={(e) => updateSelector("image", e.target.value)}
+                    onChange={(value) => updateSelector("image", value)}
                     placeholder="img"
-                    className="rounded-md font-mono text-xs"
+                    classNames={{ input: "font-mono text-xs" }}
                   />
                 </div>
               </div>
@@ -405,7 +401,7 @@ export function AddFeedDialog({ open, onOpenChange }: AddFeedDialogProps) {
               )}
 
               {previewHtmlMutation.data && (
-                <div className="space-y-2 rounded-md border border-border/70 bg-muted/20 p-2.5">
+                <div className="space-y-2 rounded-lg border border-border/70 bg-muted/20 p-2.5">
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <span className="truncate font-medium text-foreground">
                       {previewHtmlMutation.data.title || "预览结果"}
@@ -418,7 +414,7 @@ export function AddFeedDialog({ open, onOpenChange }: AddFeedDialogProps) {
                     {previewHtmlMutation.data.items.slice(0, 20).map((item, idx) => (
                       <li
                         key={`${item.url ?? item.title}-${idx}`}
-                        className="rounded border border-border/50 bg-background px-2.5 py-1.5"
+                        className="rounded-md border border-border/50 bg-background px-2.5 py-1.5"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <span className="line-clamp-1 text-xs font-medium text-foreground">
@@ -459,7 +455,6 @@ export function AddFeedDialog({ open, onOpenChange }: AddFeedDialogProps) {
                 <Button
                   type="button"
                   variant="outline"
-                  className="rounded-md"
                   disabled={!canRunHtml || previewHtmlMutation.isPending}
                   onClick={handlePreviewHtml}
                 >
@@ -472,7 +467,7 @@ export function AddFeedDialog({ open, onOpenChange }: AddFeedDialogProps) {
                 </Button>
                 <Button
                   type="submit"
-                  className="flex-1 rounded-md"
+                  className="flex-1 "
                   disabled={!canRunHtml || subscribeHtmlMutation.isPending}
                 >
                   {subscribeHtmlMutation.isPending ? "订阅中…" : "订阅"}
@@ -481,8 +476,8 @@ export function AddFeedDialog({ open, onOpenChange }: AddFeedDialogProps) {
             </form>
           </TabsContent>
 
-          <TabsContent value="rsshub" className="space-y-4 pt-3">
-            <div className="space-y-2 rounded-md border border-border/60 bg-muted/30 p-4">
+          <TabsContent value="rsshub" className="space-y-4 pt-4">
+            <div className="space-y-2 rounded-lg border border-border/60 bg-muted/30 p-4">
               <div className="flex items-center gap-2 text-sm font-medium text-foreground">
                 <Compass className="size-4 text-primary" />
                 浏览 RSSHub 社区源
@@ -493,7 +488,7 @@ export function AddFeedDialog({ open, onOpenChange }: AddFeedDialogProps) {
               </p>
               <Button
                 type="button"
-                className="mt-2 w-full rounded-md"
+                className="mt-2 w-full "
                 onClick={() => {
                   onOpenChange(false);
                   router.push("/discover");

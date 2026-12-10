@@ -24,7 +24,7 @@ export function EmailPreviewDialog({ open, onOpenChange, logId }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="!max-w-none rounded-lg w-[min(1100px,96vw)] h-[min(88vh,820px)] overflow-hidden flex flex-col">
+      <DialogContent className=" max-w-none w-[min(1100px,96vw)] h-[min(88vh,820px)] overflow-hidden flex flex-col">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-3 flex-wrap pr-6">
             <span>邮件预览</span>
@@ -38,7 +38,7 @@ export function EmailPreviewDialog({ open, onOpenChange, logId }: Props) {
             )}
           </DialogTitle>
         </DialogHeader>
-        <div className="flex-1 min-h-0 overflow-hidden rounded-md border border-border bg-background relative">
+        <div className="flex-1 min-h-0 overflow-hidden rounded-lg border border-border bg-background relative">
           {previewQuery.isFetching && (
             <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-center py-2 bg-background/80 backdrop-blur-sm text-xs text-muted-foreground">
               <div className="size-3 rounded-full border-2 border-muted-foreground/30 border-t-muted-foreground animate-spin mr-2" />

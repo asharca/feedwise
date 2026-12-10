@@ -5,9 +5,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import { zhCN } from "date-fns/locale";
 import { Eye, Send, CheckCircle2, XCircle, ChevronDown, ChevronRight, Loader2 } from "lucide-react";
-import { toast } from "sonner";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { toast } from "@/lib/toast";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/motion/card";
+import { Button } from "@/components/motion/button";
 import { EmailPreviewDialog } from "@/components/settings/email-preview-dialog";
 import type { DigestLog } from "@/components/settings/types";
 import { apiFetch } from "@/lib/query/api";
@@ -48,9 +54,9 @@ export function DigestHistorySection() {
   const resendingId = resendMutation.isPending ? resendMutation.variables : null;
 
   return (
-    <Card className="rounded-lg">
+    <Card>
       <CardHeader>
-        <CardTitle className="text-base">发送历史</CardTitle>
+        <CardTitle>发送历史</CardTitle>
         <CardDescription>最近 30 条邮件摘要发送记录与失败原因</CardDescription>
       </CardHeader>
       <CardContent>
@@ -73,7 +79,7 @@ export function DigestHistorySection() {
                 <li key={log.id} className="py-2.5">
                   <div className="flex items-center gap-3">
                     {ok ? (
-                      <CheckCircle2 className="size-4 text-emerald-500 shrink-0" />
+                      <CheckCircle2 className="size-4 text-success shrink-0" />
                     ) : (
                       <XCircle className="size-4 text-destructive shrink-0" />
                     )}
@@ -95,7 +101,7 @@ export function DigestHistorySection() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="size-7 rounded-md shrink-0"
+                      className="size-7 shrink-0"
                       onClick={() => handlePreview(log.id)}
                       title="预览此封摘要"
                       disabled={isResending}
@@ -105,7 +111,7 @@ export function DigestHistorySection() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="size-7 rounded-md shrink-0"
+                      className="size-7 shrink-0"
                       onClick={() => resendMutation.mutate(log.id)}
                       title={(log.articleCount ?? 0) === 0 ? "无文章可重发" : "重新发送此封摘要"}
                       disabled={(log.articleCount ?? 0) === 0 || isResending}
@@ -134,7 +140,7 @@ export function DigestHistorySection() {
                   {!ok && expanded && log.errorMessage && (
                     <pre
                       className={cn(
-                        "mt-2 ml-7 text-xs whitespace-pre-wrap break-words rounded-md bg-muted px-3 py-2",
+                        "mt-2 ml-7 text-xs whitespace-pre-wrap break-words rounded-lg bg-muted px-3 py-2",
                         "text-muted-foreground",
                       )}
                     >

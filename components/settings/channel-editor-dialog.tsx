@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/components/motion/button";
+import { Input } from "@/components/motion/input";
 import {
   CHANNEL_TYPES,
   CHANNEL_TYPE_MAP,
@@ -17,6 +17,7 @@ import type { NotificationChannelDto } from "@/components/settings/types";
 import type { NotificationChannelType } from "@/lib/db/schema-types";
 import { apiFetch } from "@/lib/query/api";
 import { queryKeys } from "@/lib/query/keys";
+import { SelectField } from "@/components/ui/select";
 
 interface ChannelEditorDialogProps {
   open: boolean;
@@ -97,7 +98,7 @@ function ChannelEditorForm({
       {formError && (
         <div
           role="alert"
-          className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+          className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
         >
           {formError}
         </div>
@@ -107,19 +108,19 @@ function ChannelEditorForm({
         <label htmlFor="channel-type" className="text-xs font-medium text-muted-foreground block">
           渠道类型
         </label>
-        <select
+        <SelectField
           id="channel-type"
           value={type}
           disabled={isEdit}
           onChange={(e) => handleTypeChange(e.target.value as NotificationChannelType)}
-          className="h-9 w-full cursor-pointer rounded-md border border-input bg-muted px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60"
+          className="w-full"
         >
           {CHANNEL_TYPES.map((def) => (
             <option key={def.type} value={def.type}>
               {def.label}
             </option>
           ))}
-        </select>
+        </SelectField>
         <p className="text-xs text-muted-foreground">{typeDef.description}</p>
       </div>
 
@@ -130,13 +131,12 @@ function ChannelEditorForm({
         <Input
           id="channel-name"
           value={name}
-          onChange={(e) => {
-            setName(e.target.value);
+          onChange={(value) => {
+            setName(value);
             setFormError(null);
           }}
           placeholder={`例如：我的 ${typeDef.label}`}
           maxLength={100}
-          className="h-9 bg-muted"
         />
       </div>
 
@@ -160,14 +160,13 @@ function ChannelEditorForm({
                   id={`channel-field-${field.key}`}
                   type={field.secret ? "password" : (field.inputType ?? "text")}
                   value={values[field.key] ?? ""}
-                  onChange={(e) => {
-                    const nextValue = e.target.value;
+                  onChange={(value) => {
+                    const nextValue = value;
                     setValues((prev) => ({ ...prev, [field.key]: nextValue }));
                     setFormError(null);
                   }}
                   placeholder={isSecretConfigured ? "已设置，留空保持不变" : field.placeholder}
                   autoComplete={field.secret ? "new-password" : "off"}
-                  className="h-9 bg-muted"
                 />
                 {isSecretConfigured && (
                   <p className="text-[11px] text-muted-foreground">已设置，留空保持不变</p>
@@ -186,13 +185,12 @@ function ChannelEditorForm({
           type="button"
           variant="ghost"
           size="sm"
-          className="rounded-md"
           onClick={onClose}
           disabled={saveMutation.isPending}
         >
           取消
         </Button>
-        <Button type="submit" size="sm" className="rounded-md" disabled={saveMutation.isPending}>
+        <Button type="submit" size="sm" disabled={saveMutation.isPending}>
           {saveMutation.isPending ? "保存中…" : isEdit ? "保存修改" : "创建渠道"}
         </Button>
       </div>
@@ -203,7 +201,7 @@ function ChannelEditorForm({
 export function ChannelEditorDialog({ open, onOpenChange, channel }: ChannelEditorDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="!max-w-none rounded-lg w-[min(540px,94vw)] max-h-[85dvh] overflow-y-auto scrollbar-thin">
+      <DialogContent className=" max-w-none w-[min(540px,94vw)] max-h-[85dvh] overflow-y-auto scrollbar-thin">
         <DialogHeader>
           <DialogTitle>{channel ? "编辑通知渠道" : "添加通知渠道"}</DialogTitle>
         </DialogHeader>

@@ -2,7 +2,11 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Sidebar, SidebarContent, useSidebar } from "@/components/ui/sidebar";
+import {
+  AnimatedSidebar,
+  AnimatedSidebarContent,
+  useAnimatedSidebar,
+} from "@/components/motion/animated-sidebar";
 import { AiSearchDialog } from "@/components/ai-search-dialog";
 import { AddFeedDialog } from "./sidebar/add-feed-dialog";
 import { FeedSettingsDialog } from "./sidebar/feed-settings-dialog";
@@ -29,7 +33,7 @@ export function AppSidebar({
   const router = useRouter();
   const searchParams = useSearchParams();
   const pathname = usePathname();
-  const { setOpenMobile } = useSidebar();
+  const { setOpenMobile, isMobile } = useAnimatedSidebar();
 
   const activeFeedId = searchParams.get("feedId");
   const activeFolderId = searchParams.get("folderId");
@@ -126,14 +130,19 @@ export function AppSidebar({
   };
 
   return (
-    <Sidebar className="border-r-0">
+    <AnimatedSidebar
+      ariaLabel="Feedwise 导航"
+      variant="inset"
+      className={isMobile ? undefined : "h-full"}
+      panelClassName="static m-0 h-full rounded-none bg-transparent"
+    >
       <SidebarHeaderSection
         onOpenAiSearch={() => setAiSearchOpen(true)}
         onOpenAddFeed={() => setAddOpen(true)}
         onOpenCreateFolder={() => setFolderCreateOpen(true)}
       />
 
-      <SidebarContent ref={scrollRef} className="scrollbar-thin">
+      <AnimatedSidebarContent ref={scrollRef} className="gap-1 px-3 py-2 scrollbar-hide">
         <SidebarNav totalUnread={totalUnread} />
         <SidebarFeedsSection
           folders={folders}
@@ -148,7 +157,7 @@ export function AppSidebar({
           onOpenAddFeed={() => setAddOpen(true)}
           feedActions={feedActions}
         />
-      </SidebarContent>
+      </AnimatedSidebarContent>
 
       <SidebarFooterSection />
 
@@ -170,6 +179,6 @@ export function AppSidebar({
           if (!open) setFolderRenameTargetId(null);
         }}
       />
-    </Sidebar>
+    </AnimatedSidebar>
   );
 }

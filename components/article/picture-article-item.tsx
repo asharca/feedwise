@@ -58,7 +58,7 @@ export function PictureArticleItem({
       data-article-id={article.id}
       data-content-view="picture"
       className={cn(
-        "group relative flex w-full scroll-mt-8 flex-col overflow-hidden rounded-lg border bg-card text-left transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30",
+        "group relative flex w-full scroll-mt-8 flex-col overflow-hidden rounded-xl border bg-card text-left transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30",
         active
           ? "border-primary bg-primary/10 ring-1 ring-primary/30"
           : "border-border hover:border-foreground/30",
@@ -71,7 +71,7 @@ export function PictureArticleItem({
         aria-current={active ? "true" : undefined}
         aria-label={`查看图片：${article.title ?? "无标题"}`}
         onClick={() => onSelect(article.id)}
-        className="absolute inset-0 z-10 rounded-lg outline-none"
+        className="absolute inset-0 z-10 rounded-xl outline-none"
       />
 
       {!isRead && !active && (
@@ -79,7 +79,7 @@ export function PictureArticleItem({
       )}
 
       {images.length > 1 && (
-        <span className="pointer-events-none absolute left-2 bottom-14 z-20 inline-flex items-center gap-1 rounded bg-black/65 px-1.5 py-0.5 text-[10px] font-medium text-white">
+        <span className="pointer-events-none absolute left-2 bottom-14 z-20 inline-flex items-center gap-1 rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-medium text-white">
           <Images className="size-3" aria-hidden="true" />
           {images.length}
         </span>
@@ -122,7 +122,7 @@ export function PictureArticleItem({
               src={proxyImg(article.feedIconUrl, 96)}
               alt=""
               decoding="async"
-              className="size-3 shrink-0 rounded-sm"
+              className="size-3 shrink-0 rounded-md"
             />
           )}
           <span className="truncate">{article.feedTitle ?? "未知来源"}</span>
@@ -140,7 +140,7 @@ export function PictureArticleItem({
           aria-label={article.isStarred ? "取消收藏" : "收藏文章"}
           aria-pressed={Boolean(article.isStarred)}
           className={cn(
-            "absolute right-1.5 top-1.5 z-20 inline-flex size-8 items-center justify-center rounded-md bg-background/85 text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-yellow-500",
+            "absolute right-1.5 top-1.5 z-20 inline-flex size-8 items-center justify-center rounded-lg bg-background/85 text-muted-foreground shadow-sm transition-colors hover:bg-muted/60 hover:text-yellow-500",
             article.isStarred && "text-yellow-500",
           )}
         >

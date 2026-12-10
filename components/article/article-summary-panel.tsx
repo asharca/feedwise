@@ -29,7 +29,7 @@ export function ArticleSummaryPanel({
   return (
     <>
       {importance && (
-        <div className="mb-4 inline-flex items-center gap-1.5 rounded-md bg-muted px-2 py-1 text-[11px] uppercase tracking-wider">
+        <div className="mb-4 inline-flex items-center gap-1.5 rounded-lg bg-muted px-2 py-1 text-[11px] uppercase tracking-wider">
           <span
             className={cn(
               "size-2 rounded-full",
@@ -45,7 +45,7 @@ export function ArticleSummaryPanel({
       )}
 
       {(aiSummary || summarizing) && (
-        <div className="mb-6 rounded-md border border-primary/20 bg-primary/5 px-4 py-3">
+        <div className="mb-6 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3">
           <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-primary/80">
             <Sparkles className="size-3" />
             AI 摘要

@@ -3,11 +3,17 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound, ShieldOff, Smartphone } from "lucide-react";
-import { toast } from "sonner";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import { toast } from "@/lib/toast";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/motion/card";
+import { Button } from "@/components/motion/button";
+import { Input } from "@/components/motion/input";
+import { AnimatedBadge } from "@/components/motion/animated-badge";
 import {
   CopyButton,
   SectionErrorState,
@@ -124,14 +130,14 @@ export function ClientsSection() {
 
   return (
     <div className="space-y-4">
-      <Card className="rounded-lg">
+      <Card>
         <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
+          <CardTitle className="flex items-center gap-2">
             <Smartphone className="size-4" />
             第三方阅读器接入
-            <Badge variant={data.configured ? "secondary" : "outline"}>
+            <AnimatedBadge status={data.configured ? "info" : "neutral"} size="sm" showIcon={false}>
               {data.configured ? "已启用" : "未配置"}
-            </Badge>
+            </AnimatedBadge>
           </CardTitle>
           <CardDescription>
             同时兼容 Google Reader API 与 Fever API。请设置独立的客户端专用 API
@@ -140,11 +146,11 @@ export function ClientsSection() {
         </CardHeader>
         <CardContent className="space-y-5">
           {/* Credentials & URLs */}
-          <div className="space-y-3 rounded-md border border-border bg-muted/30 p-3">
+          <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-3">
             <div className="space-y-1">
               <span className="text-xs text-muted-foreground block">用户名（邮箱）</span>
               <div className="flex items-center gap-2">
-                <code className="flex-1 min-w-0 truncate rounded-md border border-border bg-background px-2.5 py-1.5 font-mono text-xs">
+                <code className="flex-1 min-w-0 truncate rounded-lg border border-border bg-background px-2.5 py-1.5 font-mono text-xs">
                   {data.username}
                 </code>
                 <CopyButton value={data.username} />
@@ -154,7 +160,7 @@ export function ClientsSection() {
             <div className="space-y-1">
               <span className="text-xs text-muted-foreground block">Google Reader API 地址</span>
               <div className="flex items-center gap-2">
-                <code className="flex-1 min-w-0 truncate rounded-md border border-border bg-background px-2.5 py-1.5 font-mono text-xs">
+                <code className="flex-1 min-w-0 truncate rounded-lg border border-border bg-background px-2.5 py-1.5 font-mono text-xs">
                   {data.greaderUrl}
                 </code>
                 <CopyButton value={data.greaderUrl} />
@@ -164,7 +170,7 @@ export function ClientsSection() {
             <div className="space-y-1">
               <span className="text-xs text-muted-foreground block">Fever API 地址</span>
               <div className="flex items-center gap-2">
-                <code className="flex-1 min-w-0 truncate rounded-md border border-border bg-background px-2.5 py-1.5 font-mono text-xs">
+                <code className="flex-1 min-w-0 truncate rounded-lg border border-border bg-background px-2.5 py-1.5 font-mono text-xs">
                   {data.feverUrl}
                 </code>
                 <CopyButton value={data.feverUrl} />
@@ -183,8 +189,7 @@ export function ClientsSection() {
                 <Button
                   type="button"
                   variant="destructive"
-                  size="xs"
-                  className="rounded-md"
+                  size="sm"
                   onClick={handleRevoke}
                   disabled={revokeMutation.isPending}
                 >
@@ -209,13 +214,12 @@ export function ClientsSection() {
                   id="api-password"
                   type="password"
                   value={password}
-                  onChange={(e) => {
-                    setPassword(e.target.value);
+                  onChange={(value) => {
+                    setPassword(value);
                     setFormError(null);
                   }}
                   placeholder="输入至少 8 位密码"
                   autoComplete="new-password"
-                  className="h-9 bg-muted"
                 />
               </div>
               <div>
@@ -229,13 +233,12 @@ export function ClientsSection() {
                   id="api-password-confirm"
                   type="password"
                   value={confirmPassword}
-                  onChange={(e) => {
-                    setConfirmPassword(e.target.value);
+                  onChange={(value) => {
+                    setConfirmPassword(value);
                     setFormError(null);
                   }}
                   placeholder="再次输入以确认"
                   autoComplete="new-password"
-                  className="h-9 bg-muted"
                 />
               </div>
             </div>
@@ -244,7 +247,6 @@ export function ClientsSection() {
               <Button
                 type="submit"
                 size="sm"
-                className="rounded-md"
                 disabled={setPasswordMutation.isPending || password.length === 0}
               >
                 {setPasswordMutation.isPending
@@ -263,18 +265,20 @@ export function ClientsSection() {
         </CardContent>
       </Card>
 
-      <Card className="rounded-lg">
+      <Card>
         <CardHeader>
-          <CardTitle className="text-base">常见客户端配置指引</CardTitle>
+          <CardTitle>常见客户端配置指引</CardTitle>
           <CardDescription>主流跨平台 RSS 客户端的接入方式</CardDescription>
         </CardHeader>
         <CardContent>
-          <ul className="divide-y divide-border rounded-md border border-border">
+          <ul className="divide-y divide-border rounded-lg border border-border">
             {CLIENT_GUIDES.map((guide) => (
               <li key={guide.name} className="px-3 py-2.5 space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-sm font-medium">{guide.name}</span>
-                  <Badge variant="outline">{guide.protocol}</Badge>
+                  <AnimatedBadge status="neutral" size="sm" showIcon={false}>
+                    {guide.protocol}
+                  </AnimatedBadge>
                 </div>
                 <p className="text-xs text-muted-foreground">{guide.steps}</p>
               </li>

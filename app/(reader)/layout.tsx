@@ -3,7 +3,7 @@ import { getSession } from "@/lib/auth/session";
 import { getSubscriptions, getFolders } from "@/lib/db/queries/feeds";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { RealtimeBridge } from "@/components/realtime/realtime-bridge";
-import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
+import { WorkspaceSidebarShell } from "@/components/workspace/workspace-sidebar-shell";
 import { GlobalSettingsDialog } from "@/components/settings/global-settings-dialog";
 
 function toIsoString(value: Date | string | null | undefined): string | null {
@@ -22,9 +22,17 @@ export default async function ReaderLayout({ children }: { children: React.React
   ]);
 
   return (
-    <SidebarProvider>
-      <div className="reader-app-shell flex min-h-0 w-full overflow-hidden">
-        <RealtimeBridge />
+    <WorkspaceSidebarShell
+      scroll="none"
+      className="reader-app-shell"
+      style={
+        {
+          "--sidebar-width": "17rem",
+          "--sidebar-width-icon": "4.25rem",
+          "--workspace-sidebar-shell-background": "var(--sidebar)",
+        } as React.CSSProperties
+      }
+      sidebar={
         <AppSidebar
           subscriptions={subscriptions.map((s) => ({
             ...s,
@@ -33,9 +41,11 @@ export default async function ReaderLayout({ children }: { children: React.React
           }))}
           folders={folders.map((f) => ({ id: f.id, name: f.name, position: f.position }))}
         />
-        <SidebarInset className="flex-1 overflow-hidden bg-background">{children}</SidebarInset>
-        <GlobalSettingsDialog />
-      </div>
-    </SidebarProvider>
+      }
+    >
+      <RealtimeBridge />
+      {children}
+      <GlobalSettingsDialog />
+    </WorkspaceSidebarShell>
   );
 }

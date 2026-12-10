@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { Flame } from "lucide-react";
-import { SidebarTrigger } from "@/components/ui/sidebar";
+import { SidebarToggle } from "@/components/layout/sidebar-toggle";
 import { Segmented } from "@/components/ui/segmented";
-import { Button } from "@/components/ui/button";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { Button } from "@/components/motion/button";
+import { TooltipProvider } from "@/components/motion/tooltip";
 import { HotBoardCard, HotBoardsSkeleton } from "@/components/hot/hot-board-card";
 import { HotTrends } from "@/components/hot/hot-trends";
 import { useHot, type HotCategory } from "@/lib/hooks/use-hot";
@@ -26,7 +26,7 @@ export default function HotPage() {
     <TooltipProvider>
       <div className="flex h-full min-h-0 flex-col">
         <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border/60 px-4">
-          <SidebarTrigger className="size-11 md:hidden" />
+          <SidebarToggle className="size-11 md:hidden" />
           <Flame aria-hidden="true" className="size-4 text-orange-600 dark:text-orange-400" />
           <h1 className="text-base font-semibold">热榜</h1>
           <span className="ml-auto hidden text-xs text-muted-foreground sm:block">
@@ -55,7 +55,7 @@ export default function HotPage() {
             {boards.error && (
               <div
                 role="alert"
-                className="flex flex-wrap items-center gap-3 rounded-lg border p-4 text-sm text-muted-foreground"
+                className="flex flex-wrap items-center gap-3 rounded-xl border p-4 text-sm text-muted-foreground"
               >
                 <span>
                   热榜加载失败：{boards.error}

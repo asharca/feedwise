@@ -1,10 +1,6 @@
 import { describe, it, expect } from "vitest";
 import sharp from "sharp";
-import {
-  pickWidthTier,
-  shouldBypassResize,
-  resizeImage,
-} from "@/lib/images/resize-image";
+import { pickWidthTier, shouldBypassResize, resizeImage } from "@/lib/images/resize-image";
 
 async function makeJpeg(width: number, height: number): Promise<Buffer> {
   return sharp({

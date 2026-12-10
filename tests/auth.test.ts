@@ -26,22 +26,32 @@ describe("auth flow", () => {
     if (!probe) throw new Error("Dev server not running on localhost:3000");
   });
 
-  it("registers a new user", async () => {
+  it("does not expose better-auth's public sign-up route", async () => {
     const res = await fetch(`${BASE}/api/auth/sign-up/email`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({ email: TEST_EMAIL, password: TEST_PASSWORD, name: TEST_NAME }),
+    });
+    expect(res.status).toBe(404);
+  });
+
+  it("registers a new user with the invite code", async () => {
+    const res = await fetch(`${BASE}/api/auth/register`, {
       method: "POST",
       headers: authHeaders(),
       body: JSON.stringify({
         email: TEST_EMAIL,
         password: TEST_PASSWORD,
         name: TEST_NAME,
+        code: "ashark",
       }),
     });
 
     expect(res.status).toBe(200);
     const data = await res.json();
-    expect(data.user).toBeDefined();
-    expect(data.user.email).toBe(TEST_EMAIL);
-    expect(data.user.name).toBe(TEST_NAME);
+    expect(data.success).toBe(true);
+    expect(data.data.user.email).toBe(TEST_EMAIL);
+    expect(data.data.user.name).toBe(TEST_NAME);
   });
 
   it("signs in with correct credentials", async () => {

@@ -15,11 +15,17 @@ import {
   Send,
   Trash2,
 } from "lucide-react";
-import { toast } from "sonner";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
+import { toast } from "@/lib/toast";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/motion/card";
+import { Button } from "@/components/motion/button";
+import { Switch } from "@/components/motion/switch";
+import { AnimatedBadge } from "@/components/motion/animated-badge";
 import { SectionErrorState, SectionLoadingState } from "@/components/settings/section-state";
 import { ChannelEditorDialog } from "@/components/settings/channel-editor-dialog";
 import { CHANNEL_TYPE_MAP } from "@/components/settings/channel-schema";
@@ -216,9 +222,9 @@ export function NotificationsSection() {
   return (
     <div className="space-y-4">
       {/* Web Push device section */}
-      <Card className="rounded-lg">
+      <Card>
         <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
+          <CardTitle className="flex items-center gap-2">
             <BellRing className="size-4" />
             浏览器推送（Web Push）
           </CardTitle>
@@ -237,12 +243,13 @@ export function NotificationsSection() {
             <div className="flex flex-wrap items-center gap-2">
               {isBrowserSubscribed ? (
                 <>
-                  <Badge variant="secondary">此设备已启用浏览器推送</Badge>
+                  <AnimatedBadge status="info" size="sm" showIcon={false}>
+                    此设备已启用浏览器推送
+                  </AnimatedBadge>
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="rounded-md"
                     onClick={() => disableBrowserPushMutation.mutate()}
                     disabled={disableBrowserPushMutation.isPending}
                   >
@@ -254,7 +261,6 @@ export function NotificationsSection() {
                 <Button
                   type="button"
                   size="sm"
-                  className="rounded-md"
                   onClick={() => enableBrowserPushMutation.mutate()}
                   disabled={enableBrowserPushMutation.isPending}
                 >
@@ -272,7 +278,6 @@ export function NotificationsSection() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="rounded-md"
                   onClick={() => createWebPushChannelMutation.mutate()}
                   disabled={createWebPushChannelMutation.isPending}
                 >
@@ -286,7 +291,7 @@ export function NotificationsSection() {
           {vapidMissingHelp && (
             <div
               role="alert"
-              className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs space-y-1.5"
+              className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs space-y-1.5"
             >
               <p className="font-medium text-foreground flex items-center gap-1.5">
                 <AlertCircle className="size-3.5 text-amber-500 shrink-0" />
@@ -294,13 +299,15 @@ export function NotificationsSection() {
               </p>
               <p className="text-muted-foreground">
                 请在服务端运行{" "}
-                <code className="font-mono rounded bg-muted px-1 py-0.5">
+                <code className="font-mono rounded-md bg-muted px-1 py-0.5">
                   npx web-push generate-vapid-keys
                 </code>{" "}
                 生成密钥对，并在环境变量中配置{" "}
-                <code className="font-mono rounded bg-muted px-1 py-0.5">VAPID_PUBLIC_KEY</code>、
-                <code className="font-mono rounded bg-muted px-1 py-0.5">VAPID_PRIVATE_KEY</code>
-                （可选 <code className="font-mono rounded bg-muted px-1 py-0.5">VAPID_SUBJECT</code>
+                <code className="font-mono rounded-md bg-muted px-1 py-0.5">VAPID_PUBLIC_KEY</code>
+                、
+                <code className="font-mono rounded-md bg-muted px-1 py-0.5">VAPID_PRIVATE_KEY</code>
+                （可选{" "}
+                <code className="font-mono rounded-md bg-muted px-1 py-0.5">VAPID_SUBJECT</code>
                 ），重启服务后即可启用。
               </p>
             </div>
@@ -309,10 +316,10 @@ export function NotificationsSection() {
       </Card>
 
       {/* Channel list */}
-      <Card className="rounded-lg">
+      <Card>
         <CardHeader className="flex flex-row items-start justify-between gap-4">
           <div className="space-y-1">
-            <CardTitle className="text-base flex items-center gap-2">
+            <CardTitle className="flex items-center gap-2">
               <Bell className="size-4" />
               通知渠道
             </CardTitle>
@@ -322,7 +329,7 @@ export function NotificationsSection() {
           </div>
           <Button
             size="sm"
-            className="rounded-md shrink-0"
+            className=" shrink-0"
             onClick={() => {
               setEditingChannel(null);
               setEditorOpen(true);
@@ -334,14 +341,14 @@ export function NotificationsSection() {
         </CardHeader>
         <CardContent>
           {channels.length === 0 ? (
-            <div className="rounded-md border border-dashed border-border p-6 text-center space-y-2">
+            <div className="rounded-lg border border-dashed border-border p-6 text-center space-y-2">
               <p className="text-sm font-medium">还没有配置通知渠道</p>
               <p className="text-xs text-muted-foreground">
                 添加通知渠道后，即可在「规则」中将重要文章或热榜动态实时推送到你的设备。
               </p>
             </div>
           ) : (
-            <ul className="divide-y divide-border rounded-md border border-border">
+            <ul className="divide-y divide-border rounded-lg border border-border">
               {channels.map((channel) => {
                 const typeDef = CHANNEL_TYPE_MAP[channel.type];
                 const isTesting = testingId === channel.id;
@@ -351,7 +358,9 @@ export function NotificationsSection() {
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-sm font-medium truncate">{channel.name}</span>
-                          <Badge variant="outline">{typeDef?.label ?? channel.type}</Badge>
+                          <AnimatedBadge status="neutral" size="sm" showIcon={false}>
+                            {typeDef?.label ?? channel.type}
+                          </AnimatedBadge>
                         </div>
                         <p className="text-xs text-muted-foreground">
                           {channel.lastSentAt
@@ -364,8 +373,7 @@ export function NotificationsSection() {
                         <Button
                           type="button"
                           variant="outline"
-                          size="xs"
-                          className="rounded-md"
+                          size="sm"
                           onClick={() => testMutation.mutate(channel.id)}
                           disabled={isTesting}
                         >
@@ -382,12 +390,12 @@ export function NotificationsSection() {
                             toggleMutation.mutate({ id: channel.id, enabled })
                           }
                           disabled={toggleMutation.isPending}
-                          aria-label={`启用渠道 ${channel.name}`}
+                          ariaLabel={`启用渠道 ${channel.name}`}
                         />
                         <Button
                           type="button"
                           variant="ghost"
-                          size="icon-sm"
+                          size="icon"
                           onClick={() => {
                             setEditingChannel(channel);
                             setEditorOpen(true);
@@ -400,7 +408,7 @@ export function NotificationsSection() {
                         <Button
                           type="button"
                           variant="ghost"
-                          size="icon-sm"
+                          size="icon"
                           className="text-muted-foreground hover:text-destructive"
                           onClick={() => handleDelete(channel)}
                           disabled={deleteMutation.isPending}
@@ -413,7 +421,7 @@ export function NotificationsSection() {
                     </div>
 
                     {channel.lastError && (
-                      <div className="rounded-md border border-destructive/30 bg-destructive/5 px-2.5 py-1.5 text-xs text-destructive break-all">
+                      <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-2.5 py-1.5 text-xs text-destructive break-all">
                         最近错误：{channel.lastError}
                       </div>
                     )}

@@ -12,9 +12,15 @@ import {
   FolderTree,
   Loader2,
 } from "lucide-react";
-import { toast } from "sonner";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { toast } from "@/lib/toast";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/motion/card";
+import { Button } from "@/components/motion/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SectionErrorState, SectionLoadingState } from "@/components/settings/section-state";
 import { downloadOpmlExport } from "@/components/settings/api-helpers";
@@ -22,6 +28,7 @@ import type { Sub } from "@/components/settings/types";
 import { apiFetch } from "@/lib/query/api";
 import { queryKeys } from "@/lib/query/keys";
 import { cn } from "@/lib/utils";
+import { SelectField } from "@/components/ui/select";
 
 interface ProposedFolder {
   name: string;
@@ -37,6 +44,12 @@ const INTERVAL_OPTIONS = [
   { value: 720, label: "12 小时" },
   { value: 1440, label: "24 小时" },
 ];
+
+function formatInterval(minutes: number): string {
+  if (minutes < 60) return `${minutes} 分钟`;
+  const hours = minutes / 60;
+  return `${Number.isInteger(hours) ? hours : hours.toFixed(1)} 小时`;
+}
 
 export function FeedsSection() {
   const queryClient = useQueryClient();
@@ -186,9 +199,9 @@ export function FeedsSection() {
   const uncoveredCount = proposal !== null ? Math.max(0, subs.length - totalFeedsInProposal) : 0;
 
   return (
-    <Card className="rounded-lg">
+    <Card>
       <CardHeader>
-        <CardTitle className="text-base">订阅源管理</CardTitle>
+        <CardTitle>订阅源管理</CardTitle>
         <CardDescription>管理你的 RSS 与网页订阅源、刷新频率及 OPML 导入导出</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -196,7 +209,6 @@ export function FeedsSection() {
           <Button
             variant="outline"
             size="sm"
-            className="rounded-md"
             onClick={() => syncAllMutation.mutate()}
             disabled={syncAllMutation.isPending}
           >
@@ -206,7 +218,6 @@ export function FeedsSection() {
           <Button
             variant="outline"
             size="sm"
-            className="rounded-md"
             onClick={handleImportOPML}
             disabled={importOpmlMutation.isPending}
           >
@@ -216,7 +227,6 @@ export function FeedsSection() {
           <Button
             variant="outline"
             size="sm"
-            className="rounded-md"
             onClick={() => exportOpmlMutation.mutate()}
             disabled={exportOpmlMutation.isPending}
           >
@@ -226,7 +236,6 @@ export function FeedsSection() {
           <Button
             variant="outline"
             size="sm"
-            className="rounded-md"
             onClick={handleAutoGroup}
             disabled={subs.length === 0 || autoGroupMutation.isPending}
             title="使用 AI 将订阅源按主题整理到文件夹"
@@ -237,11 +246,11 @@ export function FeedsSection() {
         </div>
 
         {subs.length > 0 ? (
-          <div className="border border-border rounded-md divide-y divide-border overflow-y-auto scrollbar-thin max-h-96">
+          <div className="border border-border rounded-lg divide-y divide-border overflow-y-auto scrollbar-thin max-h-96">
             {subs.map((sub) => (
               <div
                 key={sub.id}
-                className="flex items-center gap-3 px-3 py-2.5 hover:bg-accent/30 transition-colors"
+                className="flex items-center gap-3 px-3 py-2.5 hover:bg-muted/60/30 transition-colors"
               >
                 {sub.iconUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -249,10 +258,10 @@ export function FeedsSection() {
                     src={sub.iconUrl}
                     alt=""
                     loading="lazy"
-                    className="size-4 rounded-sm shrink-0"
+                    className="size-4 rounded-md shrink-0"
                   />
                 ) : (
-                  <div className="size-4 rounded-sm bg-muted shrink-0" />
+                  <div className="size-4 rounded-md bg-muted shrink-0" />
                 )}
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium truncate">
@@ -262,7 +271,7 @@ export function FeedsSection() {
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <Clock className="size-3.5 text-muted-foreground" />
-                  <select
+                  <SelectField
                     aria-label={`${sub.title ?? sub.feedTitle ?? sub.url} 刷新间隔`}
                     value={sub.fetchIntervalMinutes ?? 60}
                     onChange={(e) =>
@@ -271,18 +280,26 @@ export function FeedsSection() {
                         minutes: Number(e.target.value),
                       })
                     }
-                    className="h-8 cursor-pointer rounded-md border border-input bg-muted px-2 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                    className="w-40"
                   >
+                    {/* Adaptive scheduling can pick an interval outside the presets; show it as-is. */}
+                    {!INTERVAL_OPTIONS.some(
+                      (opt) => opt.value === (sub.fetchIntervalMinutes ?? 60),
+                    ) && (
+                      <option value={sub.fetchIntervalMinutes ?? 60}>
+                        {formatInterval(sub.fetchIntervalMinutes ?? 60)}（自适应）
+                      </option>
+                    )}
                     {INTERVAL_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
                         {opt.label}
                       </option>
                     ))}
-                  </select>
+                  </SelectField>
                 </div>
                 <Button
                   variant="ghost"
-                  size="icon-sm"
+                  size="icon"
                   className="text-muted-foreground hover:text-destructive shrink-0"
                   onClick={() => handleDeleteFeed(sub)}
                   disabled={deleteFeedMutation.isPending}
@@ -299,7 +316,7 @@ export function FeedsSection() {
       </CardContent>
 
       <Dialog open={groupOpen} onOpenChange={setGroupOpen}>
-        <DialogContent className="!max-w-none rounded-lg w-[min(640px,94vw)] h-[min(76dvh,640px)] overflow-hidden flex flex-col">
+        <DialogContent className=" max-w-none w-[min(640px,94vw)] h-[min(76dvh,640px)] overflow-hidden flex flex-col">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 pr-6">
               <FolderTree className="size-4" />
@@ -329,7 +346,7 @@ export function FeedsSection() {
             ) : (
               <div className="p-2 space-y-3">
                 {proposal.map((folder) => (
-                  <div key={folder.name} className="rounded-md border border-border bg-card">
+                  <div key={folder.name} className="rounded-lg border border-border bg-card">
                     <div className="px-3 py-2 border-b border-border flex items-center justify-between">
                       <div className="text-sm font-semibold tracking-tight">{folder.name}</div>
                       <div className="text-[11px] tabular-nums text-muted-foreground">
@@ -348,10 +365,10 @@ export function FeedsSection() {
                                 alt=""
                                 loading="lazy"
                                 decoding="sync"
-                                className="size-4 rounded-sm shrink-0"
+                                className="size-4 rounded-md shrink-0"
                               />
                             ) : (
-                              <div className="size-4 rounded-sm bg-muted shrink-0" />
+                              <div className="size-4 rounded-md bg-muted shrink-0" />
                             )}
                             <div className="min-w-0 flex-1">
                               <div className="truncate">
@@ -385,7 +402,6 @@ export function FeedsSection() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="rounded-md"
                   onClick={() => setGroupOpen(false)}
                   disabled={applyGroupMutation.isPending}
                 >
@@ -393,7 +409,6 @@ export function FeedsSection() {
                 </Button>
                 <Button
                   size="sm"
-                  className="rounded-md"
                   onClick={() => applyGroupMutation.mutate(proposal)}
                   disabled={applyGroupMutation.isPending}
                 >

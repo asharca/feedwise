@@ -8,7 +8,7 @@ export function ReaderPreviewSidebar() {
       className="hidden flex-col border-r border-border bg-sidebar p-2.5 text-left lg:flex"
     >
       <div className="mb-3 flex items-center gap-2 px-1.5 py-1">
-        <span className="flex size-6 items-center justify-center rounded-md bg-primary">
+        <span className="flex size-6 items-center justify-center rounded-lg bg-primary">
           <Rss className="size-3 text-primary-foreground" aria-hidden="true" />
         </span>
         <span className="text-sm font-semibold tracking-tight text-sidebar-foreground">
@@ -17,27 +17,27 @@ export function ReaderPreviewSidebar() {
       </div>
 
       <ul className="space-y-0.5 text-xs">
-        <li className="flex items-center justify-between rounded-md px-2 py-1.5 text-muted-foreground">
+        <li className="flex items-center justify-between rounded-lg px-2 py-1.5 text-muted-foreground">
           <span className="flex items-center gap-2">
             <Home className="size-3.5" aria-hidden="true" />
             首页
           </span>
         </li>
-        <li className="flex items-center justify-between rounded-md px-2 py-1.5 text-muted-foreground">
+        <li className="flex items-center justify-between rounded-lg px-2 py-1.5 text-muted-foreground">
           <span className="flex items-center gap-2">
             <Flame className="size-3.5" aria-hidden="true" />
             全网热榜
           </span>
           <span className="font-mono text-[10px]">22+</span>
         </li>
-        <li className="flex items-center justify-between rounded-md bg-sidebar-accent px-2 py-1.5 font-medium text-sidebar-accent-foreground">
+        <li className="flex items-center justify-between rounded-lg bg-sidebar-accent px-2 py-1.5 font-medium text-sidebar-accent-foreground">
           <span className="flex items-center gap-2">
             <CircleDot className="size-3.5 text-primary" aria-hidden="true" />
             全部未读
           </span>
           <span className="font-mono text-[11px] text-primary">18</span>
         </li>
-        <li className="flex items-center justify-between rounded-md px-2 py-1.5 text-muted-foreground">
+        <li className="flex items-center justify-between rounded-lg px-2 py-1.5 text-muted-foreground">
           <span className="flex items-center gap-2">
             <Star className="size-3.5" aria-hidden="true" />
             我的收藏
@@ -57,12 +57,12 @@ export function ReaderPreviewSidebar() {
               {folder.feeds.map((feed) => (
                 <li
                   key={feed.id}
-                  className="flex items-center justify-between gap-1.5 rounded-md px-2 py-1 text-sidebar-foreground/90"
+                  className="flex items-center justify-between gap-1.5 rounded-lg px-2 py-1 text-sidebar-foreground/90"
                 >
                   <span className="truncate">{feed.title}</span>
                   <span className="flex shrink-0 items-center gap-1">
                     {feed.kind === "html" && (
-                      <span className="rounded bg-muted px-1 font-mono text-[9px] text-muted-foreground">
+                      <span className="rounded-md bg-muted px-1 font-mono text-[9px] text-muted-foreground">
                         CSS
                       </span>
                     )}

@@ -18,7 +18,9 @@ describe("withAuth", () => {
   it("returns 401 when requireSession rejects", async () => {
     vi.mocked(requireSession).mockRejectedValueOnce(new Error("nope"));
     const handler = withAuth(async () => Response.json({ success: true }));
-    const res = await handler(new Request("https://t.local/api/x"), { params: Promise.resolve({}) });
+    const res = await handler(new Request("https://t.local/api/x"), {
+      params: Promise.resolve({}),
+    });
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual({ success: false, error: "Unauthorized" });
   });
@@ -43,7 +45,9 @@ describe("withAuth", () => {
       z.object({ q: z.string() }).parse({});
       return Response.json({ success: true });
     });
-    const res = await handler(new Request("https://t.local/api/x"), { params: Promise.resolve({}) });
+    const res = await handler(new Request("https://t.local/api/x"), {
+      params: Promise.resolve({}),
+    });
     expect(res.status).toBe(400);
   });
 
@@ -52,7 +56,9 @@ describe("withAuth", () => {
     const handler = withAuth(async () => {
       throw new Error("secret detail");
     });
-    const res = await handler(new Request("https://t.local/api/x"), { params: Promise.resolve({}) });
+    const res = await handler(new Request("https://t.local/api/x"), {
+      params: Promise.resolve({}),
+    });
     expect(res.status).toBe(500);
     const body = await res.json();
     expect(body.error).toBe("Internal error"); // detail must not leak
