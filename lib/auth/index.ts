@@ -67,6 +67,10 @@ export function getAuth() {
       emailAndPassword: {
         enabled: true,
       },
+      // Registration is invite-only through /api/auth/register, which calls
+      // auth.api.signUpEmail directly. disabledPaths only blocks the public
+      // HTTP route, so the built-in sign-up can no longer skip the invite code.
+      disabledPaths: ["/sign-up/email"],
       session: {
         // Keep sessions valid for 30 days, rolling-refresh once a day so
         // active users never see a sudden logout.
