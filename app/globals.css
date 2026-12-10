@@ -167,6 +167,7 @@
   --z-modal: 100;
   --z-command: 105;
   --z-tooltip: 110;
+  --z-toast: 120;
 }
 
 /* ─── Dark Theme ─── */
