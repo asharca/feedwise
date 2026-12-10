@@ -3,12 +3,18 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, RefreshCw, Rss, Trash2 } from "lucide-react";
-import { toast } from "sonner";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
+import { toast } from "@/lib/toast";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/motion/card";
+import { Button } from "@/components/motion/button";
+import { Input } from "@/components/motion/input";
+import { Switch } from "@/components/motion/switch";
+import { AnimatedBadge } from "@/components/motion/animated-badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   CopyButton,
@@ -25,9 +31,7 @@ import {
 import { CONTENT_VIEWS, type ContentView, type ShareFeedFilter } from "@/lib/db/schema-types";
 import { apiFetch } from "@/lib/query/api";
 import { queryKeys } from "@/lib/query/keys";
-
-const SELECT_CLS =
-  "h-9 w-full cursor-pointer rounded-md border border-input bg-muted px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+import { SelectField } from "@/components/ui/select";
 
 function buildFilterTags(
   filter: ShareFeedFilter,
@@ -111,7 +115,7 @@ function CreateShareFeedForm({
       {formError && (
         <div
           role="alert"
-          className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+          className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
         >
           {formError}
         </div>
@@ -127,13 +131,12 @@ function CreateShareFeedForm({
         <Input
           id="share-feed-name"
           value={name}
-          onChange={(e) => {
-            setName(e.target.value);
+          onChange={(value) => {
+            setName(value);
             setFormError(null);
           }}
           placeholder="例如：我的加星精选、AI 资讯汇总"
           maxLength={100}
-          className="h-9 bg-muted"
         />
       </div>
 
@@ -146,11 +149,10 @@ function CreateShareFeedForm({
           <label htmlFor="share-feed-sub" className="text-xs text-muted-foreground block">
             限定订阅源
           </label>
-          <select
+          <SelectField
             id="share-feed-sub"
             value={feedId}
             onChange={(e) => setFeedId(e.target.value)}
-            className={SELECT_CLS}
           >
             <option value="">不限订阅源</option>
             {subs.map((sub) => (
@@ -158,18 +160,17 @@ function CreateShareFeedForm({
                 {sub.title ?? sub.feedTitle ?? sub.url}
               </option>
             ))}
-          </select>
+          </SelectField>
         </div>
 
         <div className="space-y-1">
           <label htmlFor="share-feed-folder" className="text-xs text-muted-foreground block">
             限定文件夹
           </label>
-          <select
+          <SelectField
             id="share-feed-folder"
             value={folderId}
             onChange={(e) => setFolderId(e.target.value)}
-            className={SELECT_CLS}
           >
             <option value="">不限文件夹</option>
             {folders.map((folder) => (
@@ -177,37 +178,31 @@ function CreateShareFeedForm({
                 {folder.name}
               </option>
             ))}
-          </select>
+          </SelectField>
         </div>
 
         <div className="space-y-1">
           <label htmlFor="share-feed-tag" className="text-xs text-muted-foreground block">
             限定标签
           </label>
-          <select
-            id="share-feed-tag"
-            value={tagId}
-            onChange={(e) => setTagId(e.target.value)}
-            className={SELECT_CLS}
-          >
+          <SelectField id="share-feed-tag" value={tagId} onChange={(e) => setTagId(e.target.value)}>
             <option value="">不限标签</option>
             {tags.map((tag) => (
               <option key={tag.id} value={tag.id}>
                 {tag.name}
               </option>
             ))}
-          </select>
+          </SelectField>
         </div>
 
         <div className="space-y-1">
           <label htmlFor="share-feed-view" className="text-xs text-muted-foreground block">
             限定内容视图
           </label>
-          <select
+          <SelectField
             id="share-feed-view"
             value={view}
             onChange={(e) => setView(e.target.value as ContentView | "")}
-            className={SELECT_CLS}
           >
             <option value="">不限视图</option>
             {CONTENT_VIEWS.map((v) => (
@@ -215,15 +210,15 @@ function CreateShareFeedForm({
                 {CONTENT_VIEW_LABELS[v]}
               </option>
             ))}
-          </select>
+          </SelectField>
         </div>
 
-        <div className="flex items-center justify-between rounded-md border border-border px-3 py-2">
+        <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
           <div>
             <p className="text-sm font-medium">仅包含加星文章</p>
             <p className="text-xs text-muted-foreground">只输出你手动或通过规则收藏的文章</p>
           </div>
-          <Switch checked={starred} onCheckedChange={setStarred} aria-label="仅包含加星文章" />
+          <Switch checked={starred} onCheckedChange={setStarred} ariaLabel="仅包含加星文章" />
         </div>
       </div>
 
@@ -232,13 +227,12 @@ function CreateShareFeedForm({
           type="button"
           variant="ghost"
           size="sm"
-          className="rounded-md"
           onClick={onClose}
           disabled={createMutation.isPending}
         >
           取消
         </Button>
-        <Button type="submit" size="sm" className="rounded-md" disabled={createMutation.isPending}>
+        <Button type="submit" size="sm" disabled={createMutation.isPending}>
           {createMutation.isPending ? "创建中…" : "创建输出源"}
         </Button>
       </div>
@@ -332,10 +326,10 @@ export function ShareFeedsSection() {
   }
 
   return (
-    <Card className="rounded-lg">
+    <Card>
       <CardHeader className="flex flex-row items-start justify-between gap-4">
         <div className="space-y-1">
-          <CardTitle className="text-base flex items-center gap-2">
+          <CardTitle className="flex items-center gap-2">
             <Rss className="size-4" />
             RSS 二次输出
           </CardTitle>
@@ -343,14 +337,14 @@ export function ShareFeedsSection() {
             将筛选后的文章重新生成公开 RSS 2.0 订阅链接（包含最新 50 篇，自动排除已隐藏文章）
           </CardDescription>
         </div>
-        <Button size="sm" className="rounded-md shrink-0" onClick={() => setCreateOpen(true)}>
+        <Button size="sm" className=" shrink-0" onClick={() => setCreateOpen(true)}>
           <Plus className="size-4" />
           新建输出
         </Button>
       </CardHeader>
       <CardContent>
         {shareFeeds.length === 0 ? (
-          <div className="rounded-md border border-dashed border-border p-6 text-center space-y-2">
+          <div className="rounded-lg border border-dashed border-border p-6 text-center space-y-2">
             <p className="text-sm font-medium">还没有创建 RSS 输出源</p>
             <p className="text-xs text-muted-foreground">
               你可以按标签、文件夹、加星状态或内容类型组合出专属 RSS
@@ -358,7 +352,7 @@ export function ShareFeedsSection() {
             </p>
           </div>
         ) : (
-          <ul className="divide-y divide-border rounded-md border border-border">
+          <ul className="divide-y divide-border rounded-lg border border-border">
             {shareFeeds.map((item) => {
               const filterTags = buildFilterTags(item.filter, feedNames, folderNames, tagNames);
               return (
@@ -368,9 +362,9 @@ export function ShareFeedsSection() {
                       <p className="text-sm font-medium truncate">{item.name}</p>
                       <div className="flex flex-wrap gap-1">
                         {filterTags.map((label) => (
-                          <Badge key={label} variant="secondary">
+                          <AnimatedBadge key={label} status="info" size="sm" showIcon={false}>
                             {label}
-                          </Badge>
+                          </AnimatedBadge>
                         ))}
                       </div>
                     </div>
@@ -378,7 +372,7 @@ export function ShareFeedsSection() {
                       <Button
                         type="button"
                         variant="ghost"
-                        size="icon-sm"
+                        size="icon"
                         onClick={() => handleRotate(item)}
                         disabled={rotateMutation.isPending}
                         aria-label={`重置链接 ${item.name}`}
@@ -389,7 +383,7 @@ export function ShareFeedsSection() {
                       <Button
                         type="button"
                         variant="ghost"
-                        size="icon-sm"
+                        size="icon"
                         className="text-muted-foreground hover:text-destructive"
                         onClick={() => handleDelete(item)}
                         disabled={deleteMutation.isPending}
@@ -401,7 +395,7 @@ export function ShareFeedsSection() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <code className="flex-1 min-w-0 truncate rounded-md border border-border bg-muted/50 px-2.5 py-1.5 font-mono text-xs">
+                    <code className="flex-1 min-w-0 truncate rounded-lg border border-border bg-muted/50 px-2.5 py-1.5 font-mono text-xs">
                       {item.url}
                     </code>
                     <CopyButton value={item.url} />
@@ -414,7 +408,7 @@ export function ShareFeedsSection() {
       </CardContent>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="!max-w-none rounded-lg w-[min(520px,94vw)] max-h-[85dvh] overflow-y-auto scrollbar-thin">
+        <DialogContent className=" max-w-none w-[min(520px,94vw)] max-h-[85dvh] overflow-y-auto scrollbar-thin">
           <DialogHeader>
             <DialogTitle>新建 RSS 输出源</DialogTitle>
           </DialogHeader>

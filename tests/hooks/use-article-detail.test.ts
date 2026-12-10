@@ -273,10 +273,10 @@ describe("ArticleReader", () => {
     // Defaults to 全文 when fullContentHtml is already present
     expect(screen.getByText("Full extracted body")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "原文" }));
+    fireEvent.click(screen.getByRole("tab", { name: "原文" }));
     expect(screen.getByText("RSS excerpt")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "全文" }));
+    fireEvent.click(screen.getByRole("tab", { name: "全文" }));
     expect(screen.getByText("Full extracted body")).toBeTruthy();
   });
 
@@ -305,7 +305,7 @@ describe("ArticleReader", () => {
     fireEvent.click(screen.getByRole("button", { name: "抓取全文" }));
 
     expect(await screen.findByText("Fetched full text")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "原文" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "原文" })).toBeTruthy();
   });
 
   it("shows failure banner when fullContentStatus is failed", () => {

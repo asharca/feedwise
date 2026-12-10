@@ -87,7 +87,7 @@ function FeedMeta({
           src={proxyImg(feedIconUrl, 96)}
           alt=""
           decoding="async"
-          className="size-3 rounded-sm shrink-0"
+          className="size-3 rounded-md shrink-0"
         />
       )}
       <span className="truncate font-medium">{feedTitle ?? "未知来源"}</span>
@@ -137,7 +137,7 @@ export function ArticleCard({
     <article
       data-article-id={article.id}
       className={cn(
-        "group relative flex h-60 w-full scroll-mt-8 flex-col overflow-hidden rounded-lg border bg-card text-left transition-colors duration-200 ease-[var(--ease-out)] focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30",
+        "group relative flex h-60 w-full scroll-mt-8 flex-col overflow-hidden rounded-xl border bg-card text-left transition-colors duration-200 ease-[var(--ease-out)] focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30",
         active
           ? "border-primary bg-primary/10 ring-1 ring-primary/30"
           : "border-border hover:border-foreground/30",
@@ -150,7 +150,7 @@ export function ArticleCard({
         aria-current={active ? "true" : undefined}
         onClick={() => onSelect(article.id)}
         aria-label={`阅读：${article.title ?? "无标题"}`}
-        className="absolute inset-0 z-10 rounded-lg outline-none"
+        className="absolute inset-0 z-10 rounded-xl outline-none"
       />
 
       {/* Unread indicator dot */}
@@ -217,7 +217,7 @@ export function ArticleCard({
         <button
           type="button"
           className={cn(
-            "absolute right-1.5 top-1.5 z-20 inline-flex size-8 items-center justify-center rounded-md bg-background/85 text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-yellow-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "absolute right-1.5 top-1.5 z-20 inline-flex size-8 items-center justify-center rounded-lg bg-background/85 text-muted-foreground shadow-sm transition-colors hover:bg-muted/60 hover:text-yellow-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             article.isStarred && "text-yellow-500 opacity-100",
           )}
           onClick={(e) => {

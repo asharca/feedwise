@@ -5,11 +5,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ExternalLink, Loader2, Plus, RefreshCw, Rss, Search } from "lucide-react";
 import { apiFetch } from "@/lib/query/api";
 import { queryKeys } from "@/lib/query/keys";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { SidebarTrigger } from "@/components/ui/sidebar";
+import { Input } from "@/components/motion/input";
+import { Button } from "@/components/motion/button";
+import { SidebarToggle } from "@/components/layout/sidebar-toggle";
 import { dispatchSubscriptionsChanged } from "@/lib/reader/events";
 import { cn } from "@/lib/utils";
+import { SelectField } from "@/components/ui/select";
 
 interface RouteParam {
   description?: string;
@@ -83,10 +84,10 @@ function NamespaceFilterButton({
         "border font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/60",
         compact
           ? "min-h-10 shrink-0 rounded-full px-3 text-xs"
-          : "min-h-10 w-full rounded-md px-3 py-2 text-left text-sm",
+          : "min-h-10 w-full rounded-lg px-3 py-2 text-left text-sm",
         active
           ? "border-primary/40 bg-primary/10 text-foreground"
-          : "border-transparent text-muted-foreground hover:bg-accent hover:text-foreground",
+          : "border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground",
       )}
     >
       {label}
@@ -155,7 +156,7 @@ function RouteCard({ route, baseUrl }: { route: Route; baseUrl: string }) {
   return (
     <article
       className={cn(
-        "overflow-hidden rounded-md border border-border/70 bg-background transition-colors",
+        "overflow-hidden rounded-lg border border-border/70 bg-background transition-colors",
         expanded && "border-primary/30 bg-card",
       )}
     >
@@ -167,7 +168,7 @@ function RouteCard({ route, baseUrl }: { route: Route; baseUrl: string }) {
           onClick={() => setExpanded((v) => !v)}
           className="flex min-h-14 min-w-0 flex-1 items-start gap-2.5 px-3.5 py-3 text-left outline-none transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60"
         >
-          <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded bg-muted text-muted-foreground">
+          <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
             <Rss aria-hidden="true" className="size-3.5" />
           </span>
           <span className="min-w-0 flex-1">
@@ -223,11 +224,11 @@ function RouteCard({ route, baseUrl }: { route: Route; baseUrl: string }) {
                       )}
                     </label>
                     {options ? (
-                      <select
+                      <SelectField
                         id={inputId}
                         value={params[key] ?? ""}
                         onChange={(e) => setParams((p) => ({ ...p, [key]: e.target.value }))}
-                        className="flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+                        className="w-full"
                       >
                         {optional && <option value="">（默认）</option>}
                         {Object.entries(options).map(([val, desc]) => (
@@ -235,14 +236,14 @@ function RouteCard({ route, baseUrl }: { route: Route; baseUrl: string }) {
                             {desc} ({val})
                           </option>
                         ))}
-                      </select>
+                      </SelectField>
                     ) : (
                       <Input
                         id={inputId}
                         value={params[key] ?? ""}
-                        onChange={(e) => setParams((p) => ({ ...p, [key]: e.target.value }))}
+                        onChange={(value) => setParams((p) => ({ ...p, [key]: value }))}
                         placeholder={paramDefault(info) || key}
-                        className="h-9 rounded-md text-sm"
+                        classNames={{ input: "text-sm" }}
                       />
                     )}
                   </div>
@@ -251,7 +252,7 @@ function RouteCard({ route, baseUrl }: { route: Route; baseUrl: string }) {
             </div>
           )}
 
-          <div className="truncate rounded border border-border/60 bg-background px-2.5 py-1.5 font-mono text-[11px] text-muted-foreground">
+          <div className="truncate rounded-md border border-border/60 bg-background px-2.5 py-1.5 font-mono text-[11px] text-muted-foreground">
             {feedUrl}
           </div>
 
@@ -263,7 +264,7 @@ function RouteCard({ route, baseUrl }: { route: Route; baseUrl: string }) {
 
           <Button
             type="button"
-            className="h-10 w-full rounded-md text-sm"
+            className="h-10 w-full text-sm"
             disabled={subscribeMutation.isPending || subscribed || hasUnfilledRequired}
             onClick={() => subscribeMutation.mutate(feedUrl)}
             aria-live="polite"
@@ -331,7 +332,7 @@ export default function DiscoverPage() {
   return (
     <div className="flex h-full flex-col">
       <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border/60 px-4">
-        <SidebarTrigger className="size-11 md:hidden" />
+        <SidebarToggle className="size-11 md:hidden" />
         <h1 className="text-base font-semibold">发现</h1>
         {!loading && !error && (
           <span className="text-xs text-muted-foreground">
@@ -368,16 +369,13 @@ export default function DiscoverPage() {
                   <label htmlFor="discover-search" className="sr-only">
                     搜索来源和路由
                   </label>
-                  <Search
-                    aria-hidden="true"
-                    className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                  />
                   <Input
                     id="discover-search"
                     value={search}
-                    onChange={(e) => setSearch(e.target.value)}
+                    onChange={(value) => setSearch(value)}
                     placeholder="搜索来源和路由"
-                    className="h-10 rounded-md bg-muted/40 pl-9 text-sm"
+                    leftIcon={<Search aria-hidden="true" />}
+                    classNames={{ input: "text-sm" }}
                   />
                 </div>
                 {!loading && !error && (
@@ -444,7 +442,7 @@ export default function DiscoverPage() {
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-10 rounded-md"
+                  className="h-10 "
                   onClick={() => {
                     setSearch("");
                     setActiveNs(null);

@@ -3,11 +3,17 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Mail, Check, Eye } from "lucide-react";
-import { toast } from "sonner";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
+import { toast } from "@/lib/toast";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/motion/card";
+import { Button } from "@/components/motion/button";
+import { Input } from "@/components/motion/input";
+import { Switch } from "@/components/motion/switch";
 import { SettingRow } from "@/components/settings/setting-row";
 import { SettingsSubTabs, type SettingsSubTab } from "@/components/settings/settings-sub-tabs";
 import { SectionErrorState } from "@/components/settings/section-state";
@@ -172,9 +178,9 @@ export function DigestEmailSection() {
           onRetry={() => void emailQuery.refetch()}
         />
       ) : (
-        <Card className="rounded-lg">
+        <Card>
           <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
+            <CardTitle className="flex items-center gap-2">
               <Mail className="size-4" />
               每日邮件摘要
             </CardTitle>
@@ -183,9 +189,9 @@ export function DigestEmailSection() {
           <CardContent className="space-y-4">
             {emailQuery.isPending || !emailSettings ? (
               <div className="space-y-4">
-                <div className="h-6 bg-muted rounded animate-pulse" />
-                <div className="h-10 bg-muted rounded animate-pulse" />
-                <div className="h-32 bg-muted rounded animate-pulse" />
+                <div className="h-6 bg-muted rounded-md animate-pulse" />
+                <div className="h-10 bg-muted rounded-md animate-pulse" />
+                <div className="h-32 bg-muted rounded-md animate-pulse" />
               </div>
             ) : (
               <>
@@ -203,7 +209,7 @@ export function DigestEmailSection() {
                             updateEmailMutation.mutate({ enabled: checked })
                           }
                           disabled={busy}
-                          aria-label="启用邮件摘要"
+                          ariaLabel="启用邮件摘要"
                         />
                       }
                     />
@@ -219,7 +225,7 @@ export function DigestEmailSection() {
                                 updateEmailMutation.mutate({ markReadOnClick: checked })
                               }
                               disabled={updateEmailMutation.isPending}
-                              aria-label="点击文章时标记已读"
+                              ariaLabel="点击文章时标记已读"
                             />
                           }
                         />
@@ -233,7 +239,7 @@ export function DigestEmailSection() {
                                 updateEmailMutation.mutate({ autoSaveOnClick: checked })
                               }
                               disabled={updateEmailMutation.isPending}
-                              aria-label="点击文章时自动加星"
+                              ariaLabel="点击文章时自动加星"
                             />
                           }
                         />
@@ -253,7 +259,6 @@ export function DigestEmailSection() {
                       <div className="flex items-center gap-2 mt-3">
                         <Button
                           size="sm"
-                          className="rounded-md"
                           disabled={updateEmailMutation.isPending}
                           onClick={() =>
                             updateEmailMutation.mutate({ cronExpression: pendingCron })
@@ -276,7 +281,7 @@ export function DigestEmailSection() {
                 {enabled && tab === "smtp" && (
                   <div className="space-y-3 pt-1">
                     {emailError && (
-                      <div className="p-2 bg-destructive/10 text-destructive text-sm rounded-md">
+                      <div className="p-2 bg-destructive/10 text-destructive text-sm rounded-lg">
                         {emailError}
                       </div>
                     )}
@@ -292,12 +297,11 @@ export function DigestEmailSection() {
                         type="text"
                         placeholder="smtp.gmail.com"
                         value={smtpHostValue}
-                        onChange={(e) =>
-                          setSmtpDrafts((prev) => ({ ...prev, smtpHost: e.target.value }))
+                        onChange={(value) =>
+                          setSmtpDrafts((prev) => ({ ...prev, smtpHost: value }))
                         }
                         onBlur={(e) => handleSmtpBlur("smtpHost", e.target.value)}
                         disabled={busy}
-                        className="h-10 bg-muted"
                       />
                     </div>
                     <div className="grid grid-cols-2 gap-3">
@@ -313,14 +317,13 @@ export function DigestEmailSection() {
                           type="number"
                           placeholder="587"
                           value={smtpPortValue}
-                          onChange={(e) =>
-                            setSmtpDrafts((prev) => ({ ...prev, smtpPort: e.target.value }))
+                          onChange={(value) =>
+                            setSmtpDrafts((prev) => ({ ...prev, smtpPort: value }))
                           }
                           onBlur={(e) =>
                             handleSmtpBlur("smtpPort", parseInt(e.target.value, 10) || 587)
                           }
                           disabled={busy}
-                          className="h-10 bg-muted"
                         />
                       </div>
                       <div>
@@ -335,12 +338,11 @@ export function DigestEmailSection() {
                           type="text"
                           placeholder="Feedwise"
                           value={smtpFromValue}
-                          onChange={(e) =>
-                            setSmtpDrafts((prev) => ({ ...prev, smtpFrom: e.target.value }))
+                          onChange={(value) =>
+                            setSmtpDrafts((prev) => ({ ...prev, smtpFrom: value }))
                           }
                           onBlur={(e) => handleSmtpBlur("smtpFrom", e.target.value)}
                           disabled={busy}
-                          className="h-10 bg-muted"
                         />
                       </div>
                     </div>
@@ -356,12 +358,11 @@ export function DigestEmailSection() {
                         type="text"
                         placeholder="your-email@gmail.com"
                         value={smtpUserValue}
-                        onChange={(e) =>
-                          setSmtpDrafts((prev) => ({ ...prev, smtpUser: e.target.value }))
+                        onChange={(value) =>
+                          setSmtpDrafts((prev) => ({ ...prev, smtpUser: value }))
                         }
                         onBlur={(e) => handleSmtpBlur("smtpUser", e.target.value)}
                         disabled={busy}
-                        className="h-10 bg-muted"
                       />
                     </div>
                     <div>
@@ -378,13 +379,12 @@ export function DigestEmailSection() {
                           emailSettings.hasSmtpPass ? "已设置，留空保持不变" : "输入密码或授权码"
                         }
                         value={smtpPassDraft}
-                        onChange={(e) => setSmtpPassDraft(e.target.value)}
+                        onChange={(value) => setSmtpPassDraft(value)}
                         onBlur={(e) => {
                           if (e.target.value) handleSmtpBlur("smtpPass", e.target.value);
                         }}
                         disabled={busy}
                         autoComplete="new-password"
-                        className="h-10 bg-muted"
                       />
                       {emailSettings.hasSmtpPass && (
                         <p className="mt-1 text-xs text-muted-foreground">SMTP 密码已保存。</p>
@@ -394,7 +394,6 @@ export function DigestEmailSection() {
                       <Button
                         variant="outline"
                         size="sm"
-                        className="rounded-md"
                         onClick={openPreview}
                         title="预览下一封摘要邮件的渲染效果"
                       >
@@ -404,7 +403,6 @@ export function DigestEmailSection() {
                       <Button
                         variant="outline"
                         size="sm"
-                        className="rounded-md"
                         onClick={() => testEmailMutation.mutate()}
                         disabled={
                           busy ||
@@ -423,7 +421,7 @@ export function DigestEmailSection() {
                   tab === "feeds" &&
                   (subs.length > 0 ? (
                     <div className="pt-1">
-                      <div className="border border-border rounded-md divide-y divide-border max-h-80 overflow-y-auto scrollbar-thin">
+                      <div className="border border-border rounded-lg divide-y divide-border max-h-80 overflow-y-auto scrollbar-thin">
                         {subs.map((sub) => {
                           const checked = (emailSettings.selectedFeeds ?? []).includes(sub.feedId);
                           return (
@@ -434,11 +432,11 @@ export function DigestEmailSection() {
                               disabled={busy}
                               aria-checked={checked}
                               role="checkbox"
-                              className="w-full text-left flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-accent/30 disabled:opacity-60"
+                              className="w-full text-left flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-muted/60/30 disabled:opacity-60"
                             >
                               <div
                                 className={cn(
-                                  "w-4 h-4 rounded border flex items-center justify-center shrink-0",
+                                  "w-4 h-4 rounded-md border flex items-center justify-center shrink-0",
                                   checked ? "bg-primary border-primary" : "border-muted-foreground",
                                 )}
                               >
@@ -467,7 +465,7 @@ export function DigestEmailSection() {
           </CardContent>
 
           <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-            <DialogContent className="!max-w-none rounded-lg w-[min(1100px,96vw)] h-[min(88vh,820px)] overflow-hidden flex flex-col">
+            <DialogContent className=" max-w-none w-[min(1100px,96vw)] h-[min(88vh,820px)] overflow-hidden flex flex-col">
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-3 flex-wrap pr-6">
                   <span>邮件预览</span>
@@ -478,7 +476,7 @@ export function DigestEmailSection() {
                   )}
                 </DialogTitle>
               </DialogHeader>
-              <div className="flex-1 min-h-0 overflow-hidden rounded-md border border-border bg-background relative">
+              <div className="flex-1 min-h-0 overflow-hidden rounded-lg border border-border bg-background relative">
                 {previewMutation.isPending && (
                   <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-center py-2 bg-background/80 backdrop-blur-sm text-xs text-muted-foreground">
                     <div className="size-3 rounded-full border-2 border-muted-foreground/30 border-t-muted-foreground animate-spin mr-2" />

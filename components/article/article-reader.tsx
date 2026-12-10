@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import { zhCN } from "date-fns/locale";
 import { BookOpen, CircleAlert, RefreshCw } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { ArticleMedia, ContentView, FullContentStatus } from "@/lib/db/schema-types";
 import { queryKeys } from "@/lib/query/keys";
 import {
@@ -344,7 +344,7 @@ export function ArticleReader({
   if (!article) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 text-muted-foreground">
-        <div className="flex size-14 items-center justify-center rounded-lg bg-muted">
+        <div className="flex size-14 items-center justify-center rounded-xl bg-muted">
           <BookOpen className="size-7 text-muted-foreground/30" />
         </div>
         <p className="text-sm">选择一篇文章开始阅读</p>
@@ -428,7 +428,7 @@ export function ArticleReader({
           {effectiveFullStatus === "failed" && (
             <div
               role="status"
-              className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3.5 py-2.5 text-xs text-destructive"
+              className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3.5 py-2.5 text-xs text-destructive"
             >
               <div className="flex items-center gap-2">
                 <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
@@ -439,7 +439,7 @@ export function ArticleReader({
                   type="button"
                   onClick={handleFetchFullContent}
                   disabled={fetchingFullForCurrent}
-                  className="inline-flex items-center gap-1 rounded px-2 py-1 font-medium underline-offset-2 hover:underline disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium underline-offset-2 hover:underline disabled:opacity-50"
                 >
                   <RefreshCw className="size-3" aria-hidden="true" />
                   重新抓取

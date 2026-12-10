@@ -1,7 +1,7 @@
 "use client";
 
 import { TrendingUp, Layers } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/motion/button";
 import { RankChange } from "@/components/hot/hot-board-card";
 import type { HotTrending } from "@/lib/hooks/use-hot";
 
@@ -30,7 +30,7 @@ export function HotTrends({
       {error && (
         <div
           role="alert"
-          className="flex items-center gap-3 rounded-lg border p-3 text-sm text-muted-foreground"
+          className="flex items-center gap-3 rounded-xl border p-3 text-sm text-muted-foreground"
         >
           热点趋势加载失败：{error}
           <Button variant="outline" size="sm" onClick={onRetry}>
@@ -61,7 +61,7 @@ export function HotTrends({
                 {data.crossPlatform.map((event) => (
                   <article
                     key={event.title}
-                    className="w-64 shrink-0 rounded-lg border bg-muted/20 p-3 sm:w-72"
+                    className="w-64 shrink-0 rounded-xl border bg-muted/20 p-3 sm:w-72"
                   >
                     <h3 className="mb-3 line-clamp-2 text-sm font-medium leading-5">
                       {event.title}
@@ -74,7 +74,7 @@ export function HotTrends({
                           target="_blank"
                           rel="noopener noreferrer"
                           title={entry.title}
-                          className="rounded-md border bg-background px-2 py-1 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="rounded-lg border bg-background px-2 py-1 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           {entry.source.name} <span className="tabular-nums">#{entry.rank}</span>
                           <span className="sr-only">：{entry.title}（在新标签页打开）</span>
@@ -112,7 +112,7 @@ export function HotTrends({
                         href={item.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="line-clamp-1 rounded text-sm hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="line-clamp-1 rounded-md text-sm hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         {item.title}
                         <span className="sr-only">（在新标签页打开）</span>

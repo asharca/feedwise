@@ -2,19 +2,19 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown } from "lucide-react";
-import { toast } from "sonner";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
-import { Segmented } from "@/components/ui/segmented";
+import { toast } from "@/lib/toast";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/motion/card";
+import { Button } from "@/components/motion/button";
+import { Input } from "@/components/motion/input";
+import { Switch } from "@/components/motion/switch";
+import { Segmented } from "@/components/ui/segmented";
+import { AnimatedDropdown } from "@/components/motion/animated-dropdown";
 import { SettingRow } from "@/components/settings/setting-row";
 import { SectionErrorState, SectionLoadingState } from "@/components/settings/section-state";
 import { fetchLlmJson } from "@/components/settings/api-helpers";
@@ -167,9 +167,9 @@ export function SmartDigestSection() {
   }
 
   return (
-    <Card className="rounded-lg">
+    <Card>
       <CardHeader>
-        <CardTitle className="text-base">智能摘要与 AI（Beta）</CardTitle>
+        <CardTitle>智能摘要与 AI（Beta）</CardTitle>
         <CardDescription>
           启用后可使用你自己的模型接口进行摘要聚类、文章自动总结、自动打标和智能分组。默认关闭。
         </CardDescription>
@@ -183,7 +183,7 @@ export function SmartDigestSection() {
               <Switch
                 checked={enabled}
                 onCheckedChange={(v) => setDraft((prev) => ({ ...prev, enabled: v }))}
-                aria-label="启用 AI 摘要聚类"
+                ariaLabel="启用 AI 摘要聚类"
               />
             }
           />
@@ -195,7 +195,7 @@ export function SmartDigestSection() {
                 checked={autoSummarize}
                 onCheckedChange={(v) => setDraft((prev) => ({ ...prev, autoSummarize: v }))}
                 disabled={!enabled}
-                aria-label="打开文章时自动生成总结"
+                ariaLabel="打开文章时自动生成总结"
               />
             }
           />
@@ -207,7 +207,7 @@ export function SmartDigestSection() {
                 checked={autoTag}
                 onCheckedChange={(v) => setDraft((prev) => ({ ...prev, autoTag: v }))}
                 disabled={!enabled}
-                aria-label="后台自动为文章打标签"
+                ariaLabel="后台自动为文章打标签"
               />
             }
           />
@@ -233,8 +233,8 @@ export function SmartDigestSection() {
             <Input
               type="url"
               value={baseUrl}
-              onChange={(e) => {
-                setDraft((prev) => ({ ...prev, baseUrl: e.target.value }));
+              onChange={(value) => {
+                setDraft((prev) => ({ ...prev, baseUrl: value }));
                 modelsMutation.reset();
               }}
               placeholder={
@@ -242,7 +242,6 @@ export function SmartDigestSection() {
                   ? "https://api.anthropic.com/v1"
                   : "https://api.openai.com/v1"
               }
-              className="h-10 bg-muted"
             />
           </label>
           <label className="block">
@@ -252,12 +251,11 @@ export function SmartDigestSection() {
             <Input
               type="password"
               value={apiKey}
-              onChange={(e) => setDraft((prev) => ({ ...prev, apiKey: e.target.value }))}
+              onChange={(value) => setDraft((prev) => ({ ...prev, apiKey: value }))}
               placeholder={
                 keyMask ? "已设置，留空保持不变" : format === "anthropic" ? "sk-ant-..." : "sk-..."
               }
               autoComplete="off"
-              className="h-10 bg-muted"
             />
           </label>
           <label className="block">
@@ -266,41 +264,49 @@ export function SmartDigestSection() {
               <Input
                 type="text"
                 value={model}
-                onChange={(e) => setDraft((prev) => ({ ...prev, model: e.target.value }))}
+                onChange={(value) => setDraft((prev) => ({ ...prev, model: value }))}
                 placeholder={format === "anthropic" ? "claude-3-5-sonnet-20241022" : "gpt-4o-mini"}
                 list={modelsLoaded ? "llm-models-datalist" : undefined}
-                className="h-10 flex-1 bg-muted"
+                className="flex-1"
               />
               {modelsLoaded ? (
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    render={<button type="button" />}
-                    aria-label="选择模型"
-                    className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-md bg-muted px-2.5 text-xs outline-none transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
-                  >
-                    选择
-                    <ChevronDown className="size-3" />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="rounded-md max-h-72 overflow-y-auto">
-                    {models.length === 0 && (
-                      <div className="px-2 py-1.5 text-xs text-muted-foreground">暂无模型</div>
-                    )}
-                    {models.map((m) => (
-                      <DropdownMenuItem
-                        key={m.id}
-                        onClick={() => setDraft((prev) => ({ ...prev, model: m.id }))}
-                      >
-                        <span className="font-mono text-xs">{m.id}</span>
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                <AnimatedDropdown
+                  ariaLabel="选择模型"
+                  align="end"
+                  menuWidth={280}
+                  value={draft.model ?? llmQuery.data?.model ?? ""}
+                  onValueChange={(model) => setDraft((prev) => ({ ...prev, model }))}
+                  initialFocus="selected"
+                  indicatorPosition="end"
+                  contentClassName="max-h-72 overflow-y-auto"
+                  triggerClassName="press h-10 shrink-0 gap-1 rounded-full px-3.5 text-xs transition-colors hover:border-border-strong"
+                  trigger="选择"
+                  items={
+                    models.length === 0
+                      ? [
+                          {
+                            id: "none",
+                            label: "暂无模型",
+                            textValue: "暂无模型",
+                            disabled: true,
+                            onSelect: () => {},
+                          },
+                        ]
+                      : models.map((m) => ({
+                          id: m.id,
+                          kind: "option" as const,
+                          value: m.id,
+                          label: <span className="font-mono text-xs">{m.id}</span>,
+                          textValue: m.id,
+                        }))
+                  }
+                />
               ) : (
                 <Button
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="rounded-md shrink-0"
+                  className=" shrink-0"
                   onClick={handleLoadModels}
                   disabled={modelsMutation.isPending || !baseUrl}
                   title="从配置的接口拉取 /v1/models 列表"
@@ -319,18 +325,12 @@ export function SmartDigestSection() {
           </label>
         </div>
         <div className="flex gap-2 flex-wrap">
-          <Button
-            size="sm"
-            className="rounded-md"
-            onClick={handleSave}
-            disabled={saveMutation.isPending}
-          >
+          <Button size="sm" onClick={handleSave} disabled={saveMutation.isPending}>
             {saveMutation.isPending ? "保存中…" : "保存"}
           </Button>
           <Button
             size="sm"
             variant="outline"
-            className="rounded-md"
             onClick={handleTest}
             disabled={testMutation.isPending || !baseUrl || !model}
           >

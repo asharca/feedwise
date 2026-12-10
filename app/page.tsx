@@ -1,13 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth/session";
-import { LandingHeader } from "@/components/landing/landing-header";
-import { HeroSection } from "@/components/landing/hero-section";
-import { SourcesSection } from "@/components/landing/sources-section";
-import { WorkflowSection } from "@/components/landing/workflow-section";
-import { FeaturesSection } from "@/components/landing/features-section";
-import { SelfHostSection } from "@/components/landing/self-host-section";
-import { LandingFooter } from "@/components/landing/landing-footer";
+import { LandingPage } from "@/components/landing/landing-page";
 
 const PAGE_TITLE = "Feedwise — 自托管的全网信息收集平台";
 const PAGE_DESCRIPTION =
@@ -29,17 +23,5 @@ export default async function RootPage() {
   const session = await getSession();
   if (session) redirect("/reader");
 
-  return (
-    <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      <LandingHeader />
-      <main id="main-content" className="flex-1">
-        <HeroSection />
-        <SourcesSection />
-        <WorkflowSection />
-        <FeaturesSection />
-        <SelfHostSection />
-      </main>
-      <LandingFooter />
-    </div>
-  );
+  return <LandingPage />;
 }

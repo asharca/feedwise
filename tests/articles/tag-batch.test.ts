@@ -15,7 +15,14 @@ const llmConfig: LlmConfig = {
 };
 
 function art(id: string): TaggableArticle {
-  return { id, title: `T-${id}`, summary: null, aiSummary: null, contentText: null, contentHtml: null };
+  return {
+    id,
+    title: `T-${id}`,
+    summary: null,
+    aiSummary: null,
+    contentText: null,
+    contentHtml: null,
+  };
 }
 
 function deps(overrides: Partial<TagBatchDeps> = {}): TagBatchDeps {

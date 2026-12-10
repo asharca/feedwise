@@ -52,6 +52,11 @@ function buildTrustedOrigins() {
   return Array.from(origins);
 }
 
+/** Google sign-in is offered only when both OAuth credentials are configured. */
+export function isGoogleLoginEnabled(): boolean {
+  return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+}
+
 export function getAuth() {
   if (!_auth) {
     _auth = betterAuth({
@@ -71,6 +76,25 @@ export function getAuth() {
       // auth.api.signUpEmail directly. disabledPaths only blocks the public
       // HTTP route, so the built-in sign-up can no longer skip the invite code.
       disabledPaths: ["/sign-up/email"],
+      socialProviders: isGoogleLoginEnabled()
+        ? {
+            google: {
+              clientId: process.env.GOOGLE_CLIENT_ID as string,
+              clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
+              // Google can only sign in existing accounts; it never creates one,
+              // which would bypass the invite code.
+              disableSignUp: true,
+            },
+          }
+        : undefined,
+      account: {
+        accountLinking: {
+          enabled: true,
+          // Google verifies the address, so a matching email links to the
+          // existing Feedwise account on first Google sign-in.
+          trustedProviders: ["google"],
+        },
+      },
       session: {
         // Keep sessions valid for 30 days, rolling-refresh once a day so
         // active users never see a sudden logout.

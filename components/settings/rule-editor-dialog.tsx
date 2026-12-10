@@ -3,12 +3,12 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, Eye, Loader2, Plus, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/components/motion/button";
+import { Input } from "@/components/motion/input";
 import { Segmented } from "@/components/ui/segmented";
-import { Badge } from "@/components/ui/badge";
+import { AnimatedBadge } from "@/components/motion/animated-badge";
 import {
   PICKER_FIELDS,
   RULE_ACTION_LABELS,
@@ -43,15 +43,13 @@ import type { HotBoard } from "@/lib/hot/types";
 import { apiFetch } from "@/lib/query/api";
 import { queryKeys } from "@/lib/query/keys";
 import { cn } from "@/lib/utils";
+import { SelectField } from "@/components/ui/select";
 
 interface RuleEditorDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   rule: RuleDto | null;
 }
-
-const SELECT_CLS =
-  "h-9 cursor-pointer rounded-md border border-input bg-muted px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 interface RuleEditorFormProps {
   rule: RuleDto | null;
@@ -251,7 +249,7 @@ function RuleEditorForm({ rule, onClose }: RuleEditorFormProps) {
         {formError && (
           <div
             role="alert"
-            className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+            className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
           >
             {formError}
           </div>
@@ -264,13 +262,12 @@ function RuleEditorForm({ rule, onClose }: RuleEditorFormProps) {
           <Input
             id="rule-name"
             value={name}
-            onChange={(e) => {
-              setName(e.target.value);
+            onChange={(value) => {
+              setName(value);
               setFormError(null);
             }}
             placeholder="例如：AI 重要资讯自动加星并推送"
             maxLength={100}
-            className="h-9 bg-muted"
           />
         </div>
 
@@ -311,8 +308,7 @@ function RuleEditorForm({ rule, onClose }: RuleEditorFormProps) {
             <Button
               type="button"
               variant="outline"
-              size="xs"
-              className="rounded-md"
+              size="sm"
               onClick={() => setConditions((prev) => [...prev, createDefaultCondition(scope)])}
             >
               <Plus className="size-3" />
@@ -328,40 +324,40 @@ function RuleEditorForm({ rule, onClose }: RuleEditorFormProps) {
               return (
                 <div
                   key={index}
-                  className="flex flex-col sm:flex-row gap-2 rounded-md border border-border bg-muted/30 p-2"
+                  className="flex flex-col sm:flex-row gap-2 rounded-lg border border-border bg-muted/30 p-2"
                 >
-                  <select
+                  <SelectField
                     aria-label={`条件 ${index + 1} 字段`}
                     value={cond.field}
                     onChange={(e) => updateCondition(index, { field: e.target.value as RuleField })}
-                    className={cn(SELECT_CLS, "sm:w-32 shrink-0")}
+                    className="sm:w-32 shrink-0"
                   >
                     {allowedFields.map((field) => (
                       <option key={field} value={field}>
                         {RULE_FIELD_LABELS[field]}
                       </option>
                     ))}
-                  </select>
+                  </SelectField>
 
-                  <select
+                  <SelectField
                     aria-label={`条件 ${index + 1} 运算符`}
                     value={cond.op}
                     onChange={(e) => updateCondition(index, { op: e.target.value as RuleOperator })}
-                    className={cn(SELECT_CLS, "sm:w-28 shrink-0")}
+                    className="sm:w-28 shrink-0"
                   >
                     {opOptions.map((op) => (
                       <option key={op} value={op}>
                         {RULE_OPERATOR_LABELS[op]}
                       </option>
                     ))}
-                  </select>
+                  </SelectField>
 
                   {cond.field === "feedId" ? (
-                    <select
+                    <SelectField
                       aria-label={`条件 ${index + 1} 订阅源`}
                       value={cond.value}
                       onChange={(e) => updateCondition(index, { value: e.target.value })}
-                      className={cn(SELECT_CLS, "flex-1 min-w-0")}
+                      className="flex-1 min-w-0"
                     >
                       <option value="">选择订阅源…</option>
                       {subs.map((sub) => (
@@ -369,13 +365,13 @@ function RuleEditorForm({ rule, onClose }: RuleEditorFormProps) {
                           {sub.title ?? sub.feedTitle ?? sub.url}
                         </option>
                       ))}
-                    </select>
+                    </SelectField>
                   ) : cond.field === "folderId" ? (
-                    <select
+                    <SelectField
                       aria-label={`条件 ${index + 1} 文件夹`}
                       value={cond.value}
                       onChange={(e) => updateCondition(index, { value: e.target.value })}
-                      className={cn(SELECT_CLS, "flex-1 min-w-0")}
+                      className="flex-1 min-w-0"
                     >
                       <option value="">选择文件夹…</option>
                       {folderOptions.map((folder) => (
@@ -383,13 +379,13 @@ function RuleEditorForm({ rule, onClose }: RuleEditorFormProps) {
                           {folder.name}
                         </option>
                       ))}
-                    </select>
+                    </SelectField>
                   ) : cond.field === "hotSource" ? (
-                    <select
+                    <SelectField
                       aria-label={`条件 ${index + 1} 热榜来源`}
                       value={cond.value}
                       onChange={(e) => updateCondition(index, { value: e.target.value })}
-                      className={cn(SELECT_CLS, "flex-1 min-w-0")}
+                      className="flex-1 min-w-0"
                     >
                       <option value="">选择热榜来源…</option>
                       {hotSources.map((src) => (
@@ -397,24 +393,24 @@ function RuleEditorForm({ rule, onClose }: RuleEditorFormProps) {
                           {src.name}
                         </option>
                       ))}
-                    </select>
+                    </SelectField>
                   ) : (
                     <Input
                       aria-label={`条件 ${index + 1} 匹配值`}
                       value={cond.value}
-                      onChange={(e) => updateCondition(index, { value: e.target.value })}
+                      onChange={(value) => updateCondition(index, { value: value })}
                       placeholder={
                         cond.op === "regex" ? "输入正则表达式（不超过 200 字符）" : "输入关键词"
                       }
                       maxLength={cond.op === "regex" ? 200 : undefined}
-                      className="h-9 flex-1 bg-background"
+                      className="flex-1"
                     />
                   )}
 
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon-sm"
+                    size="icon"
                     disabled={conditions.length <= 1}
                     onClick={() => setConditions((prev) => prev.filter((_, i) => i !== index))}
                     aria-label={`删除条件 ${index + 1}`}
@@ -437,8 +433,7 @@ function RuleEditorForm({ rule, onClose }: RuleEditorFormProps) {
             <Button
               type="button"
               variant="outline"
-              size="xs"
-              className="rounded-md"
+              size="sm"
               onClick={() =>
                 setActions((prev) => [
                   ...prev,
@@ -454,28 +449,28 @@ function RuleEditorForm({ rule, onClose }: RuleEditorFormProps) {
             {actions.map((action, index) => (
               <div
                 key={index}
-                className="space-y-2 rounded-md border border-border bg-muted/30 p-2"
+                className="space-y-2 rounded-lg border border-border bg-muted/30 p-2"
               >
                 <div className="flex items-center gap-2">
-                  <select
+                  <SelectField
                     aria-label={`动作 ${index + 1} 类型`}
                     value={action.type}
                     onChange={(e) => updateActionType(index, e.target.value as RuleAction["type"])}
-                    className={cn(SELECT_CLS, "w-36 shrink-0")}
+                    className="w-36 shrink-0"
                   >
                     {allowedActionTypes.map((type) => (
                       <option key={type} value={type}>
                         {RULE_ACTION_LABELS[type]}
                       </option>
                     ))}
-                  </select>
+                  </SelectField>
 
                   {action.type === "addTag" && (
-                    <select
+                    <SelectField
                       aria-label={`动作 ${index + 1} 标签`}
                       value={action.tagId}
                       onChange={(e) => updateActionTag(index, e.target.value)}
-                      className={cn(SELECT_CLS, "flex-1 min-w-0")}
+                      className="flex-1 min-w-0"
                     >
                       <option value="">选择标签…</option>
                       {tags.map((tag) => (
@@ -483,7 +478,7 @@ function RuleEditorForm({ rule, onClose }: RuleEditorFormProps) {
                           {tag.name}
                         </option>
                       ))}
-                    </select>
+                    </SelectField>
                   )}
 
                   {action.type !== "addTag" && <div className="flex-1" />}
@@ -491,7 +486,7 @@ function RuleEditorForm({ rule, onClose }: RuleEditorFormProps) {
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon-sm"
+                    size="icon"
                     disabled={actions.length <= 1}
                     onClick={() => setActions((prev) => prev.filter((_, i) => i !== index))}
                     aria-label={`删除动作 ${index + 1}`}
@@ -527,7 +522,7 @@ function RuleEditorForm({ rule, onClose }: RuleEditorFormProps) {
                               aria-pressed={selected}
                               onClick={() => toggleActionChannel(index, ch.id)}
                               className={cn(
-                                "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition-colors",
+                                "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs transition-colors",
                                 selected
                                   ? "border-primary bg-primary/15 text-foreground font-medium"
                                   : "border-border bg-background text-muted-foreground hover:text-foreground",
@@ -552,7 +547,7 @@ function RuleEditorForm({ rule, onClose }: RuleEditorFormProps) {
         </div>
 
         {/* Preview Matches */}
-        <div className="space-y-2 rounded-md border border-border p-3 bg-card">
+        <div className="space-y-2 rounded-lg border border-border p-3 bg-card">
           <div className="flex items-center justify-between gap-2">
             <div>
               <p className="text-xs font-medium">预览匹配结果</p>
@@ -566,7 +561,7 @@ function RuleEditorForm({ rule, onClose }: RuleEditorFormProps) {
               type="button"
               variant="outline"
               size="sm"
-              className="rounded-md shrink-0"
+              className=" shrink-0"
               onClick={handlePreview}
               disabled={previewMutation.isPending}
             >
@@ -586,11 +581,11 @@ function RuleEditorForm({ rule, onClose }: RuleEditorFormProps) {
               ) : (
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-2">
-                    <Badge variant="secondary">
+                    <AnimatedBadge status="info" size="sm" showIcon={false}>
                       共命中 {previewMutation.data.matches.length} 条
-                    </Badge>
+                    </AnimatedBadge>
                   </div>
-                  <ul className="max-h-44 overflow-y-auto scrollbar-thin divide-y divide-border rounded-md border border-border">
+                  <ul className="max-h-44 overflow-y-auto scrollbar-thin divide-y divide-border rounded-lg border border-border">
                     {previewMutation.data.matches.map((item) => (
                       <li
                         key={item.id}
@@ -629,13 +624,12 @@ function RuleEditorForm({ rule, onClose }: RuleEditorFormProps) {
           type="button"
           variant="ghost"
           size="sm"
-          className="rounded-md"
           onClick={onClose}
           disabled={saveMutation.isPending}
         >
           取消
         </Button>
-        <Button type="submit" size="sm" className="rounded-md" disabled={saveMutation.isPending}>
+        <Button type="submit" size="sm" disabled={saveMutation.isPending}>
           {saveMutation.isPending ? "保存中…" : rule ? "保存修改" : "创建规则"}
         </Button>
       </div>
@@ -646,7 +640,7 @@ function RuleEditorForm({ rule, onClose }: RuleEditorFormProps) {
 export function RuleEditorDialog({ open, onOpenChange, rule }: RuleEditorDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="!max-w-none rounded-lg w-[min(680px,94vw)] h-[min(85dvh,720px)] overflow-hidden flex flex-col">
+      <DialogContent className=" max-w-none w-[min(680px,94vw)] h-[min(85dvh,720px)] overflow-hidden flex flex-col">
         <DialogHeader>
           <DialogTitle>{rule ? "编辑规则" : "新建规则"}</DialogTitle>
         </DialogHeader>

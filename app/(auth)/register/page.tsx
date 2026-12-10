@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Rss } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { ArrowRight } from "lucide-react";
+import { StatefulButton, type ButtonState } from "@/components/motion/button";
+import { Input } from "@/components/motion/input";
+import { AUTH_FIELD_CLASSES as FIELD_CLASSES, AuthCard } from "@/components/auth/auth-card";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -16,7 +16,14 @@ export default function RegisterPage() {
   const [confirm, setConfirm] = useState("");
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [state, setState] = useState<ButtonState>("idle");
+
+  // The error state is a brief signal; return the button to idle so it can be retried.
+  useEffect(() => {
+    if (state !== "error") return;
+    const timer = window.setTimeout(() => setState("idle"), 1800);
+    return () => window.clearTimeout(timer);
+  }, [state]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -31,7 +38,7 @@ export default function RegisterPage() {
       return;
     }
 
-    setLoading(true);
+    setState("loading");
     try {
       const res = await fetch("/api/auth/register", {
         method: "POST",
@@ -42,114 +49,96 @@ export default function RegisterPage() {
 
       if (!data.success) {
         setError(data.error ?? "Registration failed");
+        setState("error");
       } else {
+        setState("success");
         router.push("/login");
       }
-    } finally {
-      setLoading(false);
+    } catch {
+      setError("Registration failed");
+      setState("error");
     }
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-background px-4 py-8 landscape:items-start">
-      <div className="w-full max-w-sm space-y-8">
-        <div className="flex flex-col items-center gap-3">
-          <div className="flex items-center gap-2.5" aria-label="Feedwise">
-            <div className="flex size-10 items-center justify-center rounded-lg bg-primary">
-              <Rss className="size-5 text-primary-foreground" />
-            </div>
-            <span className="text-lg font-semibold tracking-tight">Feedwise</span>
-          </div>
-          <div className="text-center">
-            <h1 className="text-xl font-semibold tracking-tight">Create account</h1>
-            <p className="text-sm text-muted-foreground mt-1">Start reading your feeds</p>
-          </div>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="name">Name</Label>
-            <Input
-              id="name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Your name"
-              autoFocus
-              autoComplete="name"
-              className="rounded-md h-10"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="email">Email</Label>
-            <Input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              autoComplete="email"
-              aria-describedby={error ? "register-error" : undefined}
-              className="rounded-md h-10"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="password">Password</Label>
-            <Input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              autoComplete="new-password"
-              aria-describedby={error ? "register-error" : undefined}
-              className="rounded-md h-10"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="confirm">Confirm password</Label>
-            <Input
-              id="confirm"
-              type="password"
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-              required
-              autoComplete="new-password"
-              aria-describedby={error ? "register-error" : undefined}
-              className="rounded-md h-10"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="code">Registration Code</Label>
-            <Input
-              id="code"
-              type="text"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              placeholder="Enter code"
-              required
-              className="rounded-md h-10"
-            />
-          </div>
-          {error && (
-            <p id="register-error" role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          )}
-          <Button type="submit" className="w-full rounded-md h-10" disabled={loading}>
-            {loading ? "Creating account..." : "Create account"}
-          </Button>
-        </form>
-
-        <p className="text-center text-sm text-muted-foreground">
+    <AuthCard
+      title="Create account"
+      description="Start reading your feeds"
+      footer={
+        <>
           Already have an account?{" "}
           <Link
             href="/login"
-            className="text-primary font-medium hover:underline underline-offset-4"
+            className="font-medium text-foreground underline underline-offset-2 hover:text-muted-foreground"
           >
             Sign in
           </Link>
-        </p>
-      </div>
-    </main>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit} noValidate className="space-y-3">
+        <Input
+          label="Name"
+          value={name}
+          onChange={setName}
+          placeholder="Your name"
+          autoFocus
+          autoComplete="name"
+          classNames={FIELD_CLASSES}
+        />
+        <Input
+          label="Email"
+          type="email"
+          value={email}
+          onChange={setEmail}
+          required
+          autoComplete="email"
+          classNames={FIELD_CLASSES}
+        />
+        <Input
+          label="Password"
+          type="password"
+          value={password}
+          onChange={setPassword}
+          required
+          autoComplete="new-password"
+          classNames={FIELD_CLASSES}
+        />
+        <Input
+          label="Confirm password"
+          type="password"
+          value={confirm}
+          onChange={setConfirm}
+          required
+          autoComplete="new-password"
+          error={error === "Passwords do not match"}
+          classNames={FIELD_CLASSES}
+        />
+        <Input
+          label="Registration Code"
+          value={code}
+          onChange={setCode}
+          placeholder="Enter code"
+          required
+          classNames={FIELD_CLASSES}
+        />
+        {error && (
+          <p role="alert" className="px-1 text-xs text-destructive">
+            {error}
+          </p>
+        )}
+        <StatefulButton
+          type="submit"
+          state={state}
+          loadingText="Creating account..."
+          successText="Account created"
+          errorText="Try again"
+          icon={<ArrowRight className="size-4" />}
+          className="mt-2 w-full"
+        >
+          Create account
+        </StatefulButton>
+      </form>
+    </AuthCard>
   );
 }

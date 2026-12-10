@@ -46,7 +46,7 @@ export function ArticleThumbnail({
         if (event.currentTarget.naturalWidth < 72 || event.currentTarget.naturalHeight < 48)
           setFailedUrl(url);
       }}
-      className={cn("shrink-0 rounded-md object-cover transform-gpu backface-hidden", className)}
+      className={cn("shrink-0 rounded-lg object-cover transform-gpu backface-hidden", className)}
     />
   );
 }
@@ -73,8 +73,8 @@ export function ArticleRow({
     <article
       data-article-id={article.id}
       className={cn(
-        "group relative flex scroll-mt-8 items-center gap-3 rounded-md py-3 pl-3 pr-2 text-left transition-colors focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring",
-        active ? "bg-primary/10" : "hover:bg-accent/60",
+        "group relative flex scroll-mt-8 items-center gap-3 rounded-lg py-3 pl-3 pr-2 text-left transition-colors focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring",
+        active ? "bg-primary/10" : "hover:bg-muted/60/60",
       )}
     >
       <button
@@ -83,7 +83,7 @@ export function ArticleRow({
         aria-label={`阅读：${article.title ?? "无标题"}`}
         aria-current={active ? "true" : undefined}
         onClick={() => onSelect(article.id)}
-        className="absolute inset-0 z-10 rounded-md outline-none"
+        className="absolute inset-0 z-10 rounded-lg outline-none"
       />
       <div className="min-w-0 flex-1">
         <div className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -93,7 +93,7 @@ export function ArticleRow({
               src={proxyImg(article.feedIconUrl, 96)}
               alt=""
               decoding="async"
-              className="size-3.5 shrink-0 rounded-sm"
+              className="size-3.5 shrink-0 rounded-md"
             />
           ) : (
             <Rss className="size-3.5 shrink-0" aria-hidden="true" />
@@ -135,7 +135,7 @@ export function ArticleRow({
           onClick={() => onStar(article.id, !article.isStarred)}
           aria-label={article.isStarred ? "取消收藏" : "收藏文章"}
           aria-pressed={Boolean(article.isStarred)}
-          className="relative z-20 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+          className="relative z-20 inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted/60 hover:text-foreground"
         >
           <Star className={cn("size-3.5", article.isStarred && "fill-primary text-primary")} />
         </button>

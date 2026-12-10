@@ -1,15 +1,14 @@
 "use client";
 
-import { Download, FolderOpen, Plus, Rss, Sparkles, X } from "lucide-react";
-import { SidebarHeader, useSidebar } from "@/components/ui/sidebar";
+import { Download, FolderPlus, PanelLeft, Plus, Rss, Sparkles, X } from "lucide-react";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Button } from "@/components/ui/button";
+  AnimatedSidebarClose,
+  AnimatedSidebarHeader,
+  AnimatedSidebarTrigger,
+  useAnimatedSidebar,
+} from "@/components/motion/animated-sidebar";
+import { AnimatedDropdown } from "@/components/motion/animated-dropdown";
+import { cn } from "@/lib/utils";
 
 export interface SidebarHeaderSectionProps {
   onOpenAiSearch: () => void;
@@ -17,69 +16,86 @@ export interface SidebarHeaderSectionProps {
   onOpenCreateFolder: () => void;
 }
 
+const ICON_BUTTON =
+  "inline-flex size-8 items-center justify-center rounded-xl text-muted-foreground outline-none transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
+
 export function SidebarHeaderSection({
   onOpenAiSearch,
   onOpenAddFeed,
   onOpenCreateFolder,
 }: SidebarHeaderSectionProps) {
-  const { setOpenMobile } = useSidebar();
+  const { open, isMobile } = useAnimatedSidebar();
+  const compact = !open && !isMobile;
 
   return (
-    <SidebarHeader className="px-3 py-3">
-      <div className="flex items-center gap-2 px-1">
-        <div className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary">
-          <Rss className="size-3.5 text-primary-foreground" />
-        </div>
-        <span className="flex-1 text-base font-semibold tracking-tight">Feedwise</span>
-        <button
-          type="button"
-          onClick={onOpenAiSearch}
-          aria-label="AI 问答"
-          title="AI 问答"
-          className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-primary focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-        >
-          <Sparkles className="size-3.5" />
-        </button>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={<button type="button" />}
-            aria-label="添加订阅或文件夹"
-            title="添加订阅或文件夹"
-            className="inline-flex size-6 items-center justify-center rounded-md outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+    <AnimatedSidebarHeader className="gap-3 px-3 pt-3 pb-1">
+      <div className={cn("flex items-center gap-2", compact ? "flex-col" : "h-9")}>
+        <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-foreground text-background">
+          <Rss className="size-4" />
+        </span>
+        {!compact && (
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight">
+            Feedwise
+          </span>
+        )}
+        {isMobile ? (
+          <AnimatedSidebarClose aria-label="关闭侧边栏" className={ICON_BUTTON}>
+            <X className="size-4" />
+          </AnimatedSidebarClose>
+        ) : (
+          <AnimatedSidebarTrigger
+            aria-label={compact ? "展开侧边栏" : "折叠侧边栏"}
+            className={ICON_BUTTON}
           >
-            <Plus className="size-3.5" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="rounded-md">
-            <DropdownMenuItem onClick={onOpenAddFeed}>
-              <Rss className="size-4" />
-              添加订阅
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={onOpenCreateFolder}>
-              <FolderOpen className="size-4" />
-              新建文件夹
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onClick={() => {
-                window.location.href = "/api/opml/export";
-              }}
-            >
-              <Download className="size-4" />
-              导出 OPML
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          className="size-6 rounded-md md:hidden"
-          onClick={() => setOpenMobile(false)}
-          aria-label="关闭侧边栏"
-          title="关闭侧边栏"
-        >
-          <X className="size-3.5" />
-        </Button>
+            <PanelLeft className="size-[18px]" />
+          </AnimatedSidebarTrigger>
+        )}
       </div>
-    </SidebarHeader>
+      {!compact && (
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onOpenAiSearch}
+            className="press flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full border border-border bg-background px-3 text-xs text-muted-foreground outline-none transition-colors hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Sparkles className="size-3.5 shrink-0" />
+            <span className="truncate">AI 问答</span>
+          </button>
+          <AnimatedDropdown
+            ariaLabel="添加订阅或文件夹"
+            align="end"
+            menuWidth={200}
+            triggerClassName="press inline-flex size-9 shrink-0 items-center justify-center p-0 [&>svg:last-child]:hidden border-0 bg-transparent rounded-full border border-border bg-background text-muted-foreground outline-none transition-colors hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            trigger={<Plus className="size-4" />}
+            items={[
+              {
+                id: "add-feed",
+                label: "添加订阅",
+                textValue: "添加订阅",
+                icon: <Rss className="size-4" />,
+                onSelect: onOpenAddFeed,
+              },
+              {
+                id: "add-folder",
+                label: "新建文件夹",
+                textValue: "新建文件夹",
+                icon: <FolderPlus className="size-4" />,
+                onSelect: onOpenCreateFolder,
+              },
+              { id: "sep", kind: "separator" },
+              {
+                id: "export",
+                label: "导出 OPML",
+                textValue: "导出 OPML",
+                icon: <Download className="size-4" />,
+                onSelect: () => {
+                  window.location.href = "/api/opml/export";
+                },
+              },
+            ]}
+          />
+        </div>
+      )}
+    </AnimatedSidebarHeader>
   );
 }

@@ -44,7 +44,7 @@ export const SearchInput = forwardRef<HTMLInputElement, Props>(function SearchIn
           <X className="size-3.5" />
         </button>
       )}
-      <kbd className="hidden sm:inline-flex h-5 items-center rounded border border-border bg-muted px-1.5 text-[10px] font-medium text-muted-foreground/80 shrink-0">
+      <kbd className="hidden sm:inline-flex h-5 items-center rounded-md border border-border bg-muted px-1.5 text-[10px] font-medium text-muted-foreground/80 shrink-0">
         Esc
       </kbd>
     </div>

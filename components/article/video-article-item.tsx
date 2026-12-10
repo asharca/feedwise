@@ -54,8 +54,8 @@ export function VideoArticleItem({
         data-content-view="video"
         data-layout="row"
         className={cn(
-          "group relative flex scroll-mt-8 items-center gap-3 rounded-md py-2.5 pl-3 pr-2 text-left transition-colors focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring",
-          active ? "bg-primary/10" : "hover:bg-accent/60",
+          "group relative flex scroll-mt-8 items-center gap-3 rounded-lg py-2.5 pl-3 pr-2 text-left transition-colors focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring",
+          active ? "bg-primary/10" : "hover:bg-muted/60/60",
         )}
       >
         <button
@@ -64,10 +64,10 @@ export function VideoArticleItem({
           aria-current={active ? "true" : undefined}
           aria-label={`观看视频：${article.title ?? "无标题"}`}
           onClick={() => onSelect(article.id)}
-          className="absolute inset-0 z-10 rounded-md outline-none"
+          className="absolute inset-0 z-10 rounded-lg outline-none"
         />
 
-        <div className="relative aspect-video w-32 shrink-0 overflow-hidden rounded-md bg-muted sm:w-40">
+        <div className="relative aspect-video w-32 shrink-0 overflow-hidden rounded-lg bg-muted sm:w-40">
           {posterUrl && !imgFailed ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -92,7 +92,7 @@ export function VideoArticleItem({
           </div>
 
           {durationLabel && (
-            <span className="pointer-events-none absolute bottom-1 right-1 rounded bg-black/75 px-1 py-0.5 text-[10px] font-medium tabular-nums text-white">
+            <span className="pointer-events-none absolute bottom-1 right-1 rounded-md bg-black/75 px-1 py-0.5 text-[10px] font-medium tabular-nums text-white">
               {durationLabel}
             </span>
           )}
@@ -106,7 +106,7 @@ export function VideoArticleItem({
                 src={proxyImg(article.feedIconUrl, 96)}
                 alt=""
                 decoding="async"
-                className="size-3.5 shrink-0 rounded-sm"
+                className="size-3.5 shrink-0 rounded-md"
               />
             ) : (
               <Rss className="size-3.5 shrink-0" aria-hidden="true" />
@@ -144,7 +144,7 @@ export function VideoArticleItem({
             }}
             aria-label={article.isStarred ? "取消收藏" : "收藏文章"}
             aria-pressed={Boolean(article.isStarred)}
-            className="relative z-20 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="relative z-20 inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted/60 hover:text-foreground"
           >
             <Star className={cn("size-3.5", article.isStarred && "fill-primary text-primary")} />
           </button>
@@ -161,7 +161,7 @@ export function VideoArticleItem({
       data-content-view="video"
       data-layout="card"
       className={cn(
-        "group relative flex w-full scroll-mt-8 flex-col overflow-hidden rounded-lg border bg-card text-left transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30",
+        "group relative flex w-full scroll-mt-8 flex-col overflow-hidden rounded-xl border bg-card text-left transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30",
         active
           ? "border-primary bg-primary/10 ring-1 ring-primary/30"
           : "border-border hover:border-foreground/30",
@@ -174,7 +174,7 @@ export function VideoArticleItem({
         aria-current={active ? "true" : undefined}
         aria-label={`观看视频：${article.title ?? "无标题"}`}
         onClick={() => onSelect(article.id)}
-        className="absolute inset-0 z-10 rounded-lg outline-none"
+        className="absolute inset-0 z-10 rounded-xl outline-none"
       />
 
       <div className="relative aspect-video w-full overflow-hidden bg-muted">
@@ -202,7 +202,7 @@ export function VideoArticleItem({
         </div>
 
         {durationLabel && (
-          <span className="pointer-events-none absolute bottom-2 right-2 rounded bg-black/75 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white">
+          <span className="pointer-events-none absolute bottom-2 right-2 rounded-md bg-black/75 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white">
             {durationLabel}
           </span>
         )}
@@ -217,7 +217,7 @@ export function VideoArticleItem({
               src={proxyImg(article.feedIconUrl, 96)}
               alt=""
               decoding="async"
-              className="size-3 shrink-0 rounded-sm"
+              className="size-3 shrink-0 rounded-md"
             />
           )}
           <span className="truncate font-medium">{article.feedTitle ?? "未知来源"}</span>
@@ -243,7 +243,7 @@ export function VideoArticleItem({
           aria-label={article.isStarred ? "取消收藏" : "收藏文章"}
           aria-pressed={Boolean(article.isStarred)}
           className={cn(
-            "absolute right-1.5 top-1.5 z-20 inline-flex size-8 items-center justify-center rounded-md bg-background/85 text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-yellow-500",
+            "absolute right-1.5 top-1.5 z-20 inline-flex size-8 items-center justify-center rounded-lg bg-background/85 text-muted-foreground shadow-sm transition-colors hover:bg-muted/60 hover:text-yellow-500",
             article.isStarred && "text-yellow-500",
           )}
         >

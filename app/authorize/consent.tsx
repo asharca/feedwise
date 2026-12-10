@@ -1,8 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/motion/card";
+import { Button } from "@/components/motion/button";
 import type { Authorization } from "@/lib/oauth/authorization";
 
 export function Consent({ params, clientName }: { params: Authorization; clientName: string }) {

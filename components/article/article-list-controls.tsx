@@ -74,7 +74,7 @@ export function ArticleViewToggle({
     <div
       role="group"
       aria-label="文章显示方式"
-      className="inline-flex shrink-0 gap-0.5 rounded-md border border-border bg-muted/50 p-0.5"
+      className="inline-flex shrink-0 gap-0.5 rounded-lg border border-border bg-muted/50 p-0.5"
     >
       {(["list", "cards"] as const).map((value) => {
         const Icon = value === "list" ? List : LayoutGrid;
@@ -85,7 +85,7 @@ export function ArticleViewToggle({
             aria-pressed={view === value}
             onClick={() => onChange(value)}
             className={cn(
-              "inline-flex min-h-8 items-center gap-1.5 rounded px-2 text-xs transition-colors",
+              "inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-xs transition-colors",
               view === value
                 ? "bg-background font-medium text-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground",
@@ -118,7 +118,7 @@ export function ContentViewSwitcher({
       role="group"
       aria-label="内容视图"
       className={cn(
-        "inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-md border border-border bg-muted/50 p-0.5 scrollbar-none",
+        "inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg border border-border bg-muted/50 p-0.5 scrollbar-none",
         className,
       )}
     >
@@ -131,7 +131,7 @@ export function ContentViewSwitcher({
             aria-pressed={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              "inline-flex min-h-7 shrink-0 items-center rounded px-2 text-xs transition-colors",
+              "inline-flex min-h-7 shrink-0 items-center rounded-md px-2 text-xs transition-colors",
               active
                 ? "bg-background font-medium text-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground",

@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { formatDistanceToNowStrict } from "date-fns";
 import { zhCN } from "date-fns/locale";
 import { Info, RefreshCw } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Button } from "@/components/motion/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/motion/tooltip";
 import { useRefreshHotSource, type HotBoard, type HotItem } from "@/lib/hooks/use-hot";
 import { cn } from "@/lib/utils";
 
@@ -25,7 +25,7 @@ function formatHeat(value: number) {
 export function RankChange({ item }: { item: Pick<HotItem, "isNew" | "rankDelta"> }) {
   if (item.isNew) {
     return (
-      <span className="rounded bg-orange-500/10 px-1 py-0.5 text-[10px] font-medium text-orange-700 dark:text-orange-400">
+      <span className="rounded-md bg-orange-500/10 px-1 py-0.5 text-[10px] font-medium text-orange-700 dark:text-orange-400">
         新
       </span>
     );
@@ -98,7 +98,7 @@ export function HotBoardCard({ board, onRefresh }: { board: HotBoard; onRefresh:
         )}
         <Button
           variant="ghost"
-          size="icon-sm"
+          size="icon"
           disabled={refreshing}
           onClick={() => void refresh()}
           aria-label={`刷新${board.source.name}`}
@@ -112,7 +112,7 @@ export function HotBoardCard({ board, onRefresh }: { board: HotBoard; onRefresh:
           <Tooltip>
             <TooltipTrigger
               aria-label={`${board.source.name}异常详情`}
-              className="rounded p-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="rounded-lg p-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Info aria-hidden="true" className="size-3.5" />
             </TooltipTrigger>
@@ -120,7 +120,7 @@ export function HotBoardCard({ board, onRefresh }: { board: HotBoard; onRefresh:
           </Tooltip>
           <Button
             variant="ghost"
-            size="xs"
+            size="sm"
             className="ml-auto"
             disabled={refreshing}
             onClick={() => void refresh()}
@@ -166,7 +166,7 @@ export function HotBoardCard({ board, onRefresh }: { board: HotBoard; onRefresh:
                     href={item.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="line-clamp-2 rounded text-sm leading-5 hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="line-clamp-2 rounded-md text-sm leading-5 hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {item.title}
                     <span className="sr-only">（在新标签页打开）</span>
@@ -208,9 +208,9 @@ export function HotBoardsSkeleton() {
           aria-hidden="true"
           className="h-[450px] animate-pulse rounded-xl border bg-card p-4 motion-reduce:animate-none"
         >
-          <div className="mb-7 h-4 w-1/2 rounded bg-muted" />
+          <div className="mb-7 h-4 w-1/2 rounded-md bg-muted" />
           {Array.from({ length: 6 }, (_, row) => (
-            <div key={row} className="mb-6 h-8 rounded bg-muted" />
+            <div key={row} className="mb-6 h-8 rounded-md bg-muted" />
           ))}
         </div>
       ))}

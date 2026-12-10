@@ -32,15 +32,15 @@ export function ReaderPreview() {
           <span className="size-2.5 rounded-full bg-border" />
           <span className="size-2.5 rounded-full bg-border" />
         </div>
-        <div className="min-w-0 truncate rounded-md border border-border/70 bg-background px-3 py-0.5 font-mono text-[11px] text-muted-foreground">
+        <div className="min-w-0 truncate rounded-lg border border-border/70 bg-background px-3 py-0.5 font-mono text-[11px] text-muted-foreground">
           feedwise.yourdomain.com/reader
         </div>
         <div className="hidden items-center gap-1.5 font-mono text-[11px] text-muted-foreground sm:flex">
-          <kbd className="rounded border border-border bg-background px-1.5 py-0.5 text-[10px]">
+          <kbd className="rounded-md border border-border bg-background px-1.5 py-0.5 text-[10px]">
             J/K
           </kbd>
           <span>切换</span>
-          <kbd className="rounded border border-border bg-background px-1.5 py-0.5 text-[10px]">
+          <kbd className="rounded-md border border-border bg-background px-1.5 py-0.5 text-[10px]">
             S
           </kbd>
           <span>收藏</span>
@@ -54,7 +54,7 @@ export function ReaderPreview() {
           onClick={() => setMobilePane("list")}
           aria-pressed={mobilePane === "list"}
           className={cn(
-            "flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "flex-1 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             mobilePane === "list"
               ? "bg-background text-foreground shadow-xs"
               : "text-muted-foreground hover:text-foreground",
@@ -67,7 +67,7 @@ export function ReaderPreview() {
           onClick={() => setMobilePane("reader")}
           aria-pressed={mobilePane === "reader"}
           className={cn(
-            "flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "flex-1 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             mobilePane === "reader"
               ? "bg-background text-foreground shadow-xs"
               : "text-muted-foreground hover:text-foreground",
@@ -95,7 +95,7 @@ export function ReaderPreview() {
                 18
               </span>
             </div>
-            <span className="inline-flex items-center gap-1 rounded border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground">
+            <span className="inline-flex items-center gap-1 rounded-md border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground">
               <Search className="size-3" aria-hidden="true" />
               中文检索
             </span>
@@ -111,8 +111,8 @@ export function ReaderPreview() {
                     onClick={() => handleSelectArticle(item.id)}
                     aria-current={active ? "true" : undefined}
                     className={cn(
-                      "block w-full rounded-md px-2.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      active ? "bg-primary/10" : "hover:bg-accent/60",
+                      "block w-full rounded-lg px-2.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      active ? "bg-primary/10" : "hover:bg-muted/60/60",
                     )}
                   >
                     <div className="mb-1 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">

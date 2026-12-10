@@ -11,7 +11,11 @@ import {
 import { groupSubscriptionsByFolder } from "@/components/layout/sidebar/use-sidebar-data";
 import { FeedSettingsDialog } from "@/components/layout/sidebar/feed-settings-dialog";
 import { FeedItem } from "@/components/layout/sidebar/feed-item";
-import { SidebarProvider } from "@/components/ui/sidebar";
+import {
+  AnimatedSidebar,
+  AnimatedSidebarMenu,
+  AnimatedSidebarProvider,
+} from "@/components/motion/animated-sidebar";
 import type { Folder, Subscription } from "@/components/layout/sidebar/types";
 
 const fetchMock = vi.fn();
@@ -38,6 +42,14 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
+
+function inSidebar(node: ReactNode) {
+  return createElement(
+    AnimatedSidebarProvider,
+    null,
+    createElement(AnimatedSidebar, null, createElement(AnimatedSidebarMenu, null, node)),
+  );
+}
 
 function renderWithQuery(node: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -114,9 +126,7 @@ describe("FeedItem view icon", () => {
 
   it("shows a view icon when effective view is not article", () => {
     renderWithQuery(
-      createElement(
-        SidebarProvider,
-        null,
+      inSidebar(
         createElement(FeedItem, {
           sub: { ...baseSub, view: "picture", defaultView: "picture" },
           folders,
@@ -130,9 +140,7 @@ describe("FeedItem view icon", () => {
 
   it("omits the view icon for standard article feeds", () => {
     renderWithQuery(
-      createElement(
-        SidebarProvider,
-        null,
+      inSidebar(
         createElement(FeedItem, {
           sub: { ...baseSub, view: "article", viewOverride: null, defaultView: "article" },
           folders,
@@ -166,14 +174,16 @@ describe("FeedSettingsDialog", () => {
     expect(screen.getByText("RSS / Atom")).toBeTruthy();
     expect(screen.getByText("每 2 小时（自适应）")).toBeTruthy();
     expect(screen.getByText(/连接超时/)).toBeTruthy();
-    expect(screen.getByRole("option", { name: "自动（图片）" })).toBeTruthy();
+    expect(screen.getByLabelText("显示方式").textContent).toContain("自动（图片）");
 
     fireEvent.change(screen.getByLabelText("名称"), { target: { value: "新名字" } });
     fireEvent.change(screen.getByLabelText("订阅地址"), {
       target: { value: "https://example.com/new.xml" },
     });
-    fireEvent.change(screen.getByLabelText("文件夹"), { target: { value: "folder-2" } });
-    fireEvent.change(screen.getByLabelText("显示方式"), { target: { value: "video" } });
+    fireEvent.click(screen.getByLabelText("文件夹"));
+    fireEvent.click(await screen.findByRole("option", { name: "设计" }));
+    fireEvent.click(screen.getByLabelText("显示方式"));
+    fireEvent.click(await screen.findByRole("option", { name: "视频" }));
     fireEvent.click(screen.getByRole("switch", { name: "自动抓取全文" }));
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
 

@@ -3,11 +3,17 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, GripVertical, Pencil, Plus, Trash2, Workflow } from "lucide-react";
-import { toast } from "sonner";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
+import { toast } from "@/lib/toast";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/motion/card";
+import { Button } from "@/components/motion/button";
+import { Switch } from "@/components/motion/switch";
+import { AnimatedBadge } from "@/components/motion/animated-badge";
 import { SectionErrorState, SectionLoadingState } from "@/components/settings/section-state";
 import { RuleEditorDialog } from "@/components/settings/rule-editor-dialog";
 import {
@@ -103,10 +109,10 @@ export function RulesSection() {
   }
 
   return (
-    <Card className="rounded-lg">
+    <Card>
       <CardHeader className="flex flex-row items-start justify-between gap-4">
         <div className="space-y-1">
-          <CardTitle className="text-base flex items-center gap-2">
+          <CardTitle className="flex items-center gap-2">
             <Workflow className="size-4" />
             自动化规则
           </CardTitle>
@@ -116,7 +122,7 @@ export function RulesSection() {
         </div>
         <Button
           size="sm"
-          className="rounded-md shrink-0"
+          className=" shrink-0"
           onClick={() => {
             setEditingRule(null);
             setEditorOpen(true);
@@ -128,14 +134,14 @@ export function RulesSection() {
       </CardHeader>
       <CardContent>
         {rules.length === 0 ? (
-          <div className="rounded-md border border-dashed border-border p-6 text-center space-y-2">
+          <div className="rounded-lg border border-dashed border-border p-6 text-center space-y-2">
             <p className="text-sm font-medium">还没有自动化规则</p>
             <p className="text-xs text-muted-foreground">
               例如：过滤标题含广告词的文章、将重点订阅源自动抓取全文并加星，或监听热榜关键词并发送推送。
             </p>
           </div>
         ) : (
-          <ul className="divide-y divide-border rounded-md border border-border">
+          <ul className="divide-y divide-border rounded-lg border border-border">
             {rules.map((rule, index) => (
               <li
                 key={rule.id}
@@ -150,7 +156,7 @@ export function RulesSection() {
                 }}
                 onDragEnd={() => setDragIndex(null)}
                 className={cn(
-                  "flex items-center gap-3 px-3 py-3 transition-colors hover:bg-accent/25",
+                  "flex items-center gap-3 px-3 py-3 transition-colors hover:bg-muted/60/25",
                   dragIndex === index && "opacity-50",
                 )}
               >
@@ -161,9 +167,13 @@ export function RulesSection() {
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-sm font-medium truncate">{rule.name}</span>
-                    <Badge variant={rule.scope === "hot" ? "secondary" : "outline"}>
+                    <AnimatedBadge
+                      status={rule.scope === "hot" ? "info" : "neutral"}
+                      size="sm"
+                      showIcon={false}
+                    >
                       {rule.scope === "hot" ? "热榜" : "文章"}
-                    </Badge>
+                    </AnimatedBadge>
                     <span className="text-[11px] text-muted-foreground">
                       {rule.matchMode === "all" ? "全部满足" : "任一满足"}
                     </span>
@@ -180,7 +190,7 @@ export function RulesSection() {
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon-xs"
+                    size="icon"
                     disabled={index === 0 || reorderMutation.isPending}
                     onClick={() => commitReorder(index, index - 1)}
                     aria-label={`上移规则 ${rule.name}`}
@@ -191,7 +201,7 @@ export function RulesSection() {
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon-xs"
+                    size="icon"
                     disabled={index === rules.length - 1 || reorderMutation.isPending}
                     onClick={() => commitReorder(index, index + 1)}
                     aria-label={`下移规则 ${rule.name}`}
@@ -203,12 +213,12 @@ export function RulesSection() {
                     checked={rule.enabled}
                     onCheckedChange={(enabled) => toggleMutation.mutate({ id: rule.id, enabled })}
                     disabled={toggleMutation.isPending}
-                    aria-label={`启用规则 ${rule.name}`}
+                    ariaLabel={`启用规则 ${rule.name}`}
                   />
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon-sm"
+                    size="icon"
                     onClick={() => {
                       setEditingRule(rule);
                       setEditorOpen(true);
@@ -221,7 +231,7 @@ export function RulesSection() {
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon-sm"
+                    size="icon"
                     className="text-muted-foreground hover:text-destructive"
                     onClick={() => handleDelete(rule)}
                     disabled={deleteMutation.isPending}

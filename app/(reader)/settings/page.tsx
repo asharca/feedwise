@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/motion/button";
 import { SettingsContent } from "@/components/settings/settings-content";
 
 export default function SettingsPage() {
@@ -14,7 +14,7 @@ export default function SettingsPage() {
           <Button
             variant="ghost"
             size="icon"
-            className="size-8 rounded-md"
+            className="size-8 "
             onClick={() => router.push("/reader")}
             aria-label="返回阅读器"
           >

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   DndContext,
   PointerSensor,
@@ -12,11 +12,10 @@ import {
 import { SortableContext, arrayMove, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { Plus } from "lucide-react";
 import {
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarMenu,
-} from "@/components/ui/sidebar";
+  AnimatedSidebarGroup,
+  AnimatedSidebarGroupLabel,
+  AnimatedSidebarMenu,
+} from "@/components/motion/animated-sidebar";
 import { FeedItem, type FeedItemActions } from "./feed-item";
 import { SortableFolderGroup } from "./folder-group";
 import type { FolderGroupData } from "./use-sidebar-data";
@@ -49,6 +48,8 @@ export function SidebarFeedsSection({
   onOpenAddFeed,
   feedActions,
 }: SidebarFeedsSectionProps) {
+  // A stable id keeps dnd-kit's generated aria-describedby identical on server and client.
+  const dndId = useId();
   const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(new Set());
 
   const dndSensors = useSensors(
@@ -75,7 +76,13 @@ export function SidebarFeedsSection({
 
   return (
     <>
+      {folderGroups.length > 0 && (
+        <AnimatedSidebarGroup className="px-0">
+          <AnimatedSidebarGroupLabel>文件夹</AnimatedSidebarGroupLabel>
+        </AnimatedSidebarGroup>
+      )}
       <DndContext
+        id={dndId}
         sensors={dndSensors}
         collisionDetection={closestCenter}
         onDragEnd={handleFolderDragEnd}
@@ -102,33 +109,31 @@ export function SidebarFeedsSection({
       </DndContext>
 
       {uncategorized.length > 0 && (
-        <SidebarGroup>
-          <SidebarGroupLabel className="flex items-center justify-between pr-1 text-xs uppercase tracking-wider text-muted-foreground/70">
+        <AnimatedSidebarGroup className="px-0">
+          <AnimatedSidebarGroupLabel className="flex items-center justify-between pr-1">
             订阅源
             <button
               type="button"
               onClick={onOpenAddFeed}
               aria-label="添加订阅"
               title="添加订阅"
-              className="inline-flex size-5 items-center justify-center rounded-md outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+              className="inline-flex size-6 items-center justify-center rounded-lg outline-none transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <Plus className="size-3" />
+              <Plus className="size-3.5" />
             </button>
-          </SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {uncategorized.map((sub) => (
-                <FeedItem
-                  key={sub.id}
-                  sub={sub}
-                  folders={folders}
-                  isActive={activeFeedId === sub.feedId}
-                  actions={feedActions}
-                />
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+          </AnimatedSidebarGroupLabel>
+          <AnimatedSidebarMenu>
+            {uncategorized.map((sub) => (
+              <FeedItem
+                key={sub.id}
+                sub={sub}
+                folders={folders}
+                isActive={activeFeedId === sub.feedId}
+                actions={feedActions}
+              />
+            ))}
+          </AnimatedSidebarMenu>
+        </AnimatedSidebarGroup>
       )}
     </>
   );

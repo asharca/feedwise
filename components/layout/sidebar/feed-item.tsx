@@ -14,17 +14,12 @@ import {
   Trash2,
 } from "lucide-react";
 import type { ContentView } from "@/lib/db/schema-types";
-import { SidebarMenuAction, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  AnimatedSidebarMenuButton,
+  AnimatedSidebarMenuItem,
+  useAnimatedSidebar,
+} from "@/components/motion/animated-sidebar";
+import { AnimatedDropdown, type AnimatedDropdownItem } from "@/components/motion/animated-dropdown";
 import { CONTENT_VIEW_LABELS, getEffectiveView } from "./content-view-meta";
 import { FeedIcon } from "./feed-icon";
 import type { Folder, Subscription } from "./types";
@@ -52,136 +47,133 @@ export interface FeedItemProps {
   actions: FeedItemActions;
 }
 
+function feedMenuItems(sub: Subscription, folders: Folder[], actions: FeedItemActions) {
+  const items: AnimatedDropdownItem[] = [];
+  if ((sub.unreadCount ?? 0) > 0) {
+    items.push(
+      {
+        id: "read-all",
+        label: "全部标为已读",
+        textValue: "全部标为已读",
+        icon: <CheckCheck className="size-4" />,
+        onSelect: () => actions.onMarkAllRead(sub),
+      },
+      { id: "sep-read", kind: "separator" },
+    );
+  }
+  const refreshLabel = sub.lastFetchError ? "立即重试" : "立即刷新";
+  items.push(
+    {
+      id: "refresh",
+      label: refreshLabel,
+      textValue: refreshLabel,
+      icon: <RefreshCw className="size-4" />,
+      onSelect: () => actions.onRefresh(sub),
+    },
+    {
+      id: "settings",
+      label: "订阅设置",
+      textValue: "订阅设置",
+      icon: <SlidersHorizontal className="size-4" />,
+      onSelect: () => actions.onOpenSettings(sub),
+    },
+    {
+      id: "move",
+      kind: "submenu",
+      label: "移动到文件夹",
+      textValue: "移动到文件夹",
+      icon: <FolderOpen className="size-4" />,
+      items: [
+        {
+          id: "move-none",
+          label: "未分类",
+          textValue: "未分类",
+          disabled: sub.folderId === null,
+          onSelect: () => actions.onMoveToFolder(sub, null),
+        },
+        ...folders.map(
+          (f): AnimatedDropdownItem => ({
+            id: `move-${f.id}`,
+            label: f.name,
+            textValue: f.name,
+            disabled: sub.folderId === f.id,
+            onSelect: () => actions.onMoveToFolder(sub, f.id),
+          }),
+        ),
+      ],
+    },
+    { id: "sep-delete", kind: "separator" },
+    {
+      id: "delete",
+      label: "取消订阅",
+      textValue: "取消订阅",
+      destructive: true,
+      icon: <Trash2 className="size-4" />,
+      onSelect: () => actions.onDelete(sub),
+    },
+  );
+  return items;
+}
+
 export function FeedItem({ sub, folders, isActive, actions }: FeedItemProps) {
+  const { open, isMobile } = useAnimatedSidebar();
+  const compact = !open && !isMobile;
   const name = sub.title || sub.feedTitle || sub.url;
   const effectiveView = getEffectiveView(sub);
   const ViewIcon = effectiveView !== "article" ? VIEW_ICON_MAP[effectiveView] : undefined;
+  const failures = sub.consecutiveFailures ?? 0;
+
+  const badge = (
+    <span className="flex items-center gap-1.5 transition-opacity md:group-hover/feed:opacity-0 md:group-focus-within/feed:opacity-0">
+      {ViewIcon && (
+        <span
+          title={`显示方式：${CONTENT_VIEW_LABELS[effectiveView]}`}
+          aria-label={`显示方式：${CONTENT_VIEW_LABELS[effectiveView]}`}
+          className="inline-flex items-center"
+        >
+          <ViewIcon className="size-3" aria-hidden="true" />
+        </span>
+      )}
+      {sub.lastFetchError && (
+        <span
+          title={
+            failures > 1 ? `${sub.lastFetchError}（连续失败 ${failures} 次）` : sub.lastFetchError
+          }
+          className="inline-flex items-center gap-0.5 text-destructive"
+        >
+          <AlertTriangle className="size-3" />
+          {failures >= 3 && <span className="tabular-nums">{failures}</span>}
+        </span>
+      )}
+      {sub.unreadCount != null && sub.unreadCount > 0 && (
+        <span className="tabular-nums">{sub.unreadCount}</span>
+      )}
+    </span>
+  );
 
   return (
-    <SidebarMenuItem key={sub.id}>
-      <SidebarMenuButton
+    <AnimatedSidebarMenuItem className="group/feed">
+      <AnimatedSidebarMenuButton
+        icon={<FeedIcon url={sub.iconUrl} siteUrl={sub.siteUrl} feedUrl={sub.url} name={name} />}
         isActive={isActive}
-        onClick={() => actions.onNavigate(sub)}
-        className="group h-8 rounded-md transition-colors duration-150"
+        badge={badge}
+        onSelect={() => actions.onNavigate(sub)}
+        className="max-md:pr-9"
       >
-        <FeedIcon url={sub.iconUrl} siteUrl={sub.siteUrl} feedUrl={sub.url} name={name} />
-        <span className="flex-1 truncate text-sm">{name}</span>
-        {ViewIcon && (
-          <span
-            title={`显示方式：${CONTENT_VIEW_LABELS[effectiveView]}`}
-            aria-label={`显示方式：${CONTENT_VIEW_LABELS[effectiveView]}`}
-            className="inline-flex shrink-0 items-center text-muted-foreground/70"
-          >
-            <ViewIcon className="size-3" aria-hidden="true" />
-          </span>
-        )}
-        {sub.lastFetchError && (
-          <span
-            title={
-              (sub.consecutiveFailures ?? 0) > 1
-                ? `${sub.lastFetchError}（连续失败 ${sub.consecutiveFailures} 次）`
-                : sub.lastFetchError
-            }
-            className="inline-flex shrink-0 items-center gap-0.5"
-          >
-            <AlertTriangle className="size-3 text-destructive/70" />
-            {(sub.consecutiveFailures ?? 0) >= 3 && (
-              <span className="text-xs font-medium tabular-nums text-destructive">
-                {sub.consecutiveFailures}
-              </span>
-            )}
-          </span>
-        )}
-        {sub.unreadCount != null && sub.unreadCount > 0 && (
-          <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-medium tabular-nums text-primary">
-            {sub.unreadCount}
-          </span>
-        )}
-      </SidebarMenuButton>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={<SidebarMenuAction showOnHover />}
-          aria-label={`${name} 操作`}
-          title={`${name} 操作`}
-        >
-          <MoreHorizontal className="size-3.5" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="rounded-md">
-          {(sub.unreadCount ?? 0) > 0 && (
-            <>
-              <DropdownMenuItem
-                onClick={(e) => {
-                  e.stopPropagation();
-                  actions.onMarkAllRead(sub);
-                }}
-              >
-                <CheckCheck className="size-4" />
-                全部标为已读
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-            </>
-          )}
-          <DropdownMenuItem
-            onClick={(e) => {
-              e.stopPropagation();
-              actions.onRefresh(sub);
-            }}
-          >
-            <RefreshCw className="size-4" />
-            {sub.lastFetchError ? "立即重试" : "立即刷新"}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            onClick={(e) => {
-              e.stopPropagation();
-              actions.onOpenSettings(sub);
-            }}
-          >
-            <SlidersHorizontal className="size-4" />
-            订阅设置
-          </DropdownMenuItem>
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger>
-              <FolderOpen className="size-4" />
-              移动到文件夹
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent>
-              <DropdownMenuItem
-                onClick={(e) => {
-                  e.stopPropagation();
-                  actions.onMoveToFolder(sub, null);
-                }}
-                disabled={sub.folderId === null}
-              >
-                未分类
-              </DropdownMenuItem>
-              {folders.length > 0 && <DropdownMenuSeparator />}
-              {folders.map((f) => (
-                <DropdownMenuItem
-                  key={f.id}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    actions.onMoveToFolder(sub, f.id);
-                  }}
-                  disabled={sub.folderId === f.id}
-                >
-                  {f.name}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            className="text-destructive"
-            onClick={(e) => {
-              e.stopPropagation();
-              actions.onDelete(sub);
-            }}
-          >
-            <Trash2 className="size-4" />
-            取消订阅
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </SidebarMenuItem>
+        {name}
+      </AnimatedSidebarMenuButton>
+      {!compact && (
+        <div className="absolute top-1/2 right-1.5 z-20 -translate-y-1/2 opacity-0 transition-opacity group-hover/feed:opacity-100 group-focus-within/feed:opacity-100 has-[[aria-expanded=true]]:opacity-100 max-md:opacity-100">
+          <AnimatedDropdown
+            ariaLabel={`${name} 操作`}
+            align="end"
+            menuWidth={208}
+            triggerClassName="inline-flex size-6 items-center justify-center p-0 [&>svg:last-child]:hidden border-0 bg-transparent rounded-lg text-muted-foreground outline-none transition-colors hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            trigger={<MoreHorizontal className="size-3.5" />}
+            items={feedMenuItems(sub, folders, actions)}
+          />
+        </div>
+      )}
+    </AnimatedSidebarMenuItem>
   );
 }

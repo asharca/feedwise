@@ -8,7 +8,7 @@ import {
   type InfiniteData,
   type QueryKey,
 } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { queryKeys } from "@/lib/query/keys";
 import { dispatchMarkAllRead, dispatchUnreadDelta } from "./events";
 import {

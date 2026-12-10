@@ -14,6 +14,17 @@ import { Segmented } from "@/components/ui/segmented";
 import { apiFetch } from "@/lib/query/api";
 import { queryKeys } from "@/lib/query/keys";
 import { cn } from "@/lib/utils";
+import {
+  DateRangePicker,
+  DateRangePickerCalendar,
+  DateRangePickerClear,
+  DateRangePickerContent,
+  DateRangePickerFooter,
+  DateRangePickerGrid,
+  DateRangePickerHeader,
+  DateRangePickerSelection,
+  DateRangePickerTrigger,
+} from "@/components/motion/date-range-picker";
 
 interface Timeline {
   days: string[];
@@ -99,26 +110,31 @@ export function ChartsPanel() {
         </h2>
         <div className="flex items-center gap-2 flex-wrap">
           {range === "custom" && (
-            <div className="flex items-center gap-1.5 text-sm">
-              <input
-                type="date"
-                value={customFrom}
-                max={customTo || todayIso()}
-                onChange={(e) => setCustomFrom(e.target.value)}
-                aria-label="Start date"
-                className="min-h-9 min-w-0 cursor-pointer rounded-md border border-input bg-muted px-2 py-1 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:text-sm"
-              />
-              <span className="text-muted-foreground text-xs">→</span>
-              <input
-                type="date"
-                value={customTo}
-                min={customFrom || undefined}
-                max={todayIso()}
-                onChange={(e) => setCustomTo(e.target.value)}
-                aria-label="End date"
-                className="min-h-9 min-w-0 cursor-pointer rounded-md border border-input bg-muted px-2 py-1 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:text-sm"
-              />
-            </div>
+            <DateRangePicker
+              label="Custom range"
+              value={customFrom && customTo ? { from: customFrom, to: customTo } : null}
+              onValueChange={(next) => {
+                setCustomFrom(next?.from ?? "");
+                setCustomTo(next?.to ?? "");
+              }}
+              defaultMonth={customTo || todayIso()}
+              max={todayIso()}
+              closeOnSelect
+            >
+              <DateRangePickerTrigger className="h-10" />
+              <DateRangePickerContent>
+                <DateRangePickerCalendar className="w-full rounded-none border-0">
+                  <DateRangePickerHeader />
+                  <DateRangePickerGrid />
+                  <DateRangePickerFooter>
+                    <div className="flex items-center justify-between gap-2">
+                      <DateRangePickerSelection />
+                      <DateRangePickerClear />
+                    </div>
+                  </DateRangePickerFooter>
+                </DateRangePickerCalendar>
+              </DateRangePickerContent>
+            </DateRangePicker>
           )}
           <Segmented
             options={RANGE_OPTIONS}
@@ -132,7 +148,7 @@ export function ChartsPanel() {
       {error && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3"
         >
           <div className="flex min-w-0 items-start gap-2.5">
             <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
@@ -145,7 +161,7 @@ export function ChartsPanel() {
             type="button"
             aria-label="Retry activity"
             onClick={() => void timelineQuery.refetch()}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-input bg-background px-3 text-sm font-medium outline-none transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-sm font-medium outline-none transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
           >
             <RefreshCw className="size-3.5" />
             Retry
@@ -158,12 +174,12 @@ export function ChartsPanel() {
           role="status"
           aria-label="Loading activity"
           aria-busy="true"
-          className="flex items-center justify-center rounded-lg border border-border bg-card p-6"
+          className="flex items-center justify-center rounded-xl border border-border bg-card p-6"
         >
           <div className="size-4 rounded-full border-2 border-muted-foreground/30 border-t-muted-foreground animate-spin" />
         </div>
       ) : data && !hasActivity ? (
-        <div className="flex min-h-20 items-center gap-3 rounded-lg border border-border px-4 py-3 text-muted-foreground">
+        <div className="flex min-h-20 items-center gap-3 rounded-xl border border-border px-4 py-3 text-muted-foreground">
           <ChartNoAxesColumn className="size-5 shrink-0" />
           <div>
             <p className="text-sm font-medium text-foreground">No activity in this range</p>
@@ -231,7 +247,7 @@ function BarsCard({
   const barColor = tone === "primary" ? "bg-primary" : "bg-emerald-500";
 
   return (
-    <div className="rounded-lg border border-border bg-card p-4">
+    <div className="rounded-xl border border-border bg-card p-4">
       <div className="flex items-baseline justify-between gap-2 mb-3">
         <div>
           <div className="text-xs uppercase tracking-wider text-muted-foreground font-medium">
@@ -256,7 +272,7 @@ function BarsCard({
             >
               <div
                 className={cn(
-                  "rounded-sm transition-colors",
+                  "rounded-md transition-colors",
                   v === 0 ? "bg-muted/50" : barColor,
                   v > 0 && "opacity-70 hover:opacity-100",
                 )}
@@ -289,7 +305,7 @@ function TrendingBoard({
 
   if (rows.length === 0) {
     return (
-      <div className="rounded-lg border border-border bg-card p-4">
+      <div className="rounded-xl border border-border bg-card p-4">
         <div className="text-xs uppercase tracking-wider text-muted-foreground font-medium mb-1">
           Trending
         </div>
@@ -312,7 +328,7 @@ function TrendingBoard({
   const visible = expanded ? rows : rows.slice(0, COLLAPSED);
 
   return (
-    <div className="rounded-lg border border-border bg-card p-4">
+    <div className="rounded-xl border border-border bg-card p-4">
       <div className="flex items-baseline justify-between gap-2 mb-3">
         <div>
           <div className="text-xs uppercase tracking-wider text-muted-foreground font-medium">
@@ -336,7 +352,7 @@ function TrendingBoard({
           type="button"
           onClick={() => setExpanded((e) => !e)}
           aria-expanded={expanded}
-          className="mt-2 w-full rounded-md py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground"
+          className="mt-2 w-full rounded-lg py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
         >
           {expanded ? "Show less" : `Show all ${rows.length} tags`}
         </button>
@@ -373,7 +389,7 @@ function TrendingRow({
       </span>
 
       {/* Tag name + count layered over a bar sized to the tag's share of volume */}
-      <div className="relative min-w-0 h-8 rounded-md overflow-hidden bg-muted/35">
+      <div className="relative min-w-0 h-8 rounded-lg overflow-hidden bg-muted/35">
         <div
           className={cn(
             "absolute inset-y-0 left-0 transition-[width] duration-500 ease-[var(--ease-out)]",

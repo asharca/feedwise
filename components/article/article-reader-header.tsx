@@ -12,14 +12,10 @@ import {
   Star,
   Tag,
 } from "lucide-react";
-import { SidebarTrigger } from "@/components/ui/sidebar";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { SidebarToggle } from "@/components/layout/sidebar-toggle";
+import { AnimatedDropdown, type AnimatedDropdownItem } from "@/components/motion/animated-dropdown";
+import { Button, ButtonLink } from "@/components/motion/button";
+import { Segmented } from "@/components/ui/segmented";
 import { cn } from "@/lib/utils";
 
 export type ContentDisplayMode = "original" | "full";
@@ -40,20 +36,18 @@ function ActionButton({
   pressed?: boolean;
 }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="icon"
       onClick={onClick}
       title={title}
       aria-label={title}
       aria-pressed={pressed}
       disabled={disabled}
-      className={cn(
-        "inline-flex size-11 items-center justify-center rounded-md outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 md:size-8",
-        className,
-      )}
+      className={cn("max-md:size-11", className)}
     >
       {children}
-    </button>
+    </Button>
   );
 }
 
@@ -104,13 +98,59 @@ export function ArticleReaderHeader({
   onCopyUrl,
   onOpenOriginal,
 }: ArticleReaderHeaderProps) {
+  const moreItems: AnimatedDropdownItem[] = [
+    ...(url
+      ? ([
+          {
+            id: "full",
+            label: fetchingFullContent ? "正在抓取全文…" : "抓取全文",
+            textValue: "抓取全文",
+            icon: <FileText className="size-4" />,
+            disabled: fetchingFullContent,
+            onSelect: onFetchFullContent,
+          },
+          {
+            id: "copy",
+            label: "复制链接",
+            textValue: "复制链接",
+            icon: <Copy className="size-4" />,
+            onSelect: onCopyUrl,
+          },
+          {
+            id: "open",
+            label: "打开原文",
+            textValue: "打开原文",
+            icon: <ExternalLink className="size-4" />,
+            onSelect: onOpenOriginal,
+          },
+          { id: "sep", kind: "separator" },
+        ] satisfies AnimatedDropdownItem[])
+      : []),
+    {
+      id: "summary",
+      label: summarizing ? "正在生成摘要…" : hasAiSummary ? "重新生成摘要" : "AI 摘要",
+      textValue: "AI 摘要",
+      icon: <Sparkles className="size-4" />,
+      disabled: summarizing,
+      onSelect: onSummarize,
+    },
+    {
+      id: "tags",
+      label: suggestingTags ? "正在推荐标签…" : "AI 推荐标签",
+      textValue: "AI 推荐标签",
+      icon: <Tag className="size-4" />,
+      disabled: suggestingTags,
+      onSelect: onSuggestTags,
+    },
+  ];
+
   return (
     <>
       <div className="scroll-progress" style={{ width: `${scrollProgress * 100}%` }} />
 
-      <div className="flex min-h-11 shrink-0 items-center gap-0.5 border-b border-border/50 px-1 md:px-3 md:py-1.5">
+      <div className="flex min-h-11 shrink-0 items-center gap-0.5 border-b border-border px-2 py-1.5 md:px-3">
         <div className="flex min-w-0 items-center gap-0.5">
-          <SidebarTrigger className="size-11 md:hidden" />
+          <SidebarToggle className="md:hidden" />
           {onBack && (
             <ActionButton title="返回文章列表" onClick={onBack}>
               <ArrowLeft className="size-4 text-muted-foreground" />
@@ -125,38 +165,26 @@ export function ArticleReaderHeader({
 
         <div className="ml-auto flex items-center gap-1">
           {hasFullContent && (
-            <div
-              role="group"
+            <Segmented
               aria-label="正文版本切换"
-              className="inline-flex items-center gap-0.5 rounded-md border border-border bg-muted/50 p-0.5"
-            >
-              {(["original", "full"] as const).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  aria-pressed={contentMode === mode}
-                  onClick={() => onContentModeChange(mode)}
-                  className={cn(
-                    "inline-flex h-7 items-center rounded px-2 text-xs transition-colors",
-                    contentMode === mode
-                      ? "bg-background font-medium text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {mode === "original" ? "原文" : "全文"}
-                </button>
-              ))}
-            </div>
+              value={contentMode}
+              onChange={onContentModeChange}
+              options={[
+                { value: "original", label: "原文" },
+                { value: "full", label: "全文" },
+              ]}
+            />
           )}
 
           {url && (
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              size="sm"
               onClick={onFetchFullContent}
               disabled={fetchingFullContent}
               title="抓取全文"
               aria-label="抓取全文"
-              className="hidden h-8 items-center gap-1.5 rounded-md border border-border px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-50 md:inline-flex"
+              className="hidden md:inline-flex"
             >
               {fetchingFullContent ? (
                 <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
@@ -164,7 +192,7 @@ export function ArticleReaderHeader({
                 <FileText className="size-3.5" aria-hidden="true" />
               )}
               <span>{fetchingFullContent ? "抓取中…" : "抓取全文"}</span>
-            </button>
+            </Button>
           )}
 
           <ActionButton
@@ -196,19 +224,20 @@ export function ArticleReaderHeader({
                 <ActionButton title="复制链接" onClick={onCopyUrl}>
                   <Copy className="size-4 text-muted-foreground" />
                 </ActionButton>
-                <a
+                <ButtonLink
+                  variant="ghost"
+                  size="icon"
                   href={url}
                   target="_blank"
                   rel="noopener noreferrer"
                   title="打开原文"
                   aria-label="打开原文"
-                  className="inline-flex size-8 items-center justify-center rounded-md outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 >
-                  <ExternalLink className="size-4 text-muted-foreground" />
-                </a>
+                  <ExternalLink className="size-4" />
+                </ButtonLink>
               </>
             )}
-            <div className="mx-1 h-5 w-px bg-border/60" aria-hidden="true" />
+            <div className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
             <ActionButton
               title={hasAiSummary ? "重新生成摘要" : "AI 摘要"}
               onClick={onSummarize}
@@ -236,53 +265,14 @@ export function ArticleReaderHeader({
           </div>
 
           <div className="md:hidden">
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={<button type="button" aria-label="更多操作" />}
-                className="inline-flex size-11 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
-              >
-                <Ellipsis className="size-5" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="min-w-52 rounded-md">
-                {url && (
-                  <>
-                    <DropdownMenuItem
-                      className="min-h-11 px-3"
-                      onClick={onFetchFullContent}
-                      disabled={fetchingFullContent}
-                    >
-                      <FileText className="size-4" />
-                      {fetchingFullContent ? "正在抓取全文…" : "抓取全文"}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem className="min-h-11 px-3" onClick={onCopyUrl}>
-                      <Copy className="size-4" />
-                      复制链接
-                    </DropdownMenuItem>
-                    <DropdownMenuItem className="min-h-11 px-3" onClick={onOpenOriginal}>
-                      <ExternalLink className="size-4" />
-                      打开原文
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                  </>
-                )}
-                <DropdownMenuItem
-                  className="min-h-11 px-3"
-                  onClick={onSummarize}
-                  disabled={summarizing}
-                >
-                  <Sparkles className="size-4" />
-                  {summarizing ? "正在生成摘要…" : hasAiSummary ? "重新生成摘要" : "AI 摘要"}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="min-h-11 px-3"
-                  onClick={onSuggestTags}
-                  disabled={suggestingTags}
-                >
-                  <Tag className="size-4" />
-                  {suggestingTags ? "正在推荐标签…" : "AI 推荐标签"}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <AnimatedDropdown
+              ariaLabel="更多操作"
+              align="end"
+              menuWidth={220}
+              triggerClassName="inline-flex size-11 items-center justify-center p-0 [&>svg:last-child]:hidden border-0 bg-transparent rounded-xl text-muted-foreground outline-none transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              trigger={<Ellipsis className="size-5" />}
+              items={moreItems}
+            />
           </div>
         </div>
       </div>

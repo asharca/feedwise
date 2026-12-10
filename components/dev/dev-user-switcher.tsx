@@ -96,7 +96,10 @@ export function DevUserSwitcher() {
     dragRef.current = null;
     if (!d) return;
     if (d.moved) {
-      const final = clampToViewport(d.origX + (e.clientX - d.startX), d.origY + (e.clientY - d.startY));
+      const final = clampToViewport(
+        d.origX + (e.clientX - d.startX),
+        d.origY + (e.clientY - d.startY),
+      );
       setPos(final);
       try {
         localStorage.setItem(POS_KEY, JSON.stringify(final));
@@ -132,7 +135,7 @@ export function DevUserSwitcher() {
     <div ref={nodeRef} style={style} className="fixed z-[9999] font-mono text-xs">
       {open && (
         // Floats above the pill so toggling doesn't shove the handle around.
-        <div className="absolute bottom-full left-0 mb-2 w-72 overflow-hidden rounded-lg border border-amber-500/40 bg-background/95 shadow-xl backdrop-blur">
+        <div className="absolute bottom-full left-0 mb-2 w-72 overflow-hidden rounded-xl border border-amber-500/40 bg-background/95 shadow-xl backdrop-blur">
           <div
             onPointerDown={(e) => startDrag(e, false)}
             onPointerMove={moveDrag}
@@ -149,7 +152,7 @@ export function DevUserSwitcher() {
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Close"
-              className="rounded px-1 text-amber-600/70 hover:bg-amber-500/15 hover:text-amber-600"
+              className="rounded-md px-1 text-amber-600/70 hover:bg-amber-500/15 hover:text-amber-600"
             >
               ✕
             </button>
@@ -161,7 +164,7 @@ export function DevUserSwitcher() {
                   type="button"
                   disabled={busy}
                   onClick={() => loginAs(u.id)}
-                  className="flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left hover:bg-accent disabled:opacity-50"
+                  className="flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left hover:bg-muted/60 disabled:opacity-50"
                 >
                   <span className="font-medium text-foreground">{u.name ?? "(no name)"}</span>
                   <span className="truncate text-muted-foreground">{u.email}</span>

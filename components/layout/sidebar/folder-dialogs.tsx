@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/query/api";
 import { queryKeys } from "@/lib/query/keys";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/motion/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { Input } from "@/components/motion/input";
 import { Label } from "@/components/ui/label";
 import type { Folder } from "./types";
 
@@ -60,7 +60,7 @@ export function CreateFolderDialog({ open, onOpenChange }: CreateFolderDialogPro
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-lg">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>新建文件夹</DialogTitle>
         </DialogHeader>
@@ -70,10 +70,9 @@ export function CreateFolderDialog({ open, onOpenChange }: CreateFolderDialogPro
             <Input
               id="folder-create-input"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(value) => setName(value)}
               placeholder="例如：科技、新闻、博客"
               autoFocus
-              className="rounded-md"
             />
           </div>
           {errorMessage && (
@@ -82,15 +81,10 @@ export function CreateFolderDialog({ open, onOpenChange }: CreateFolderDialogPro
             </p>
           )}
           <div className="flex gap-2">
-            <Button type="submit" disabled={createMutation.isPending} className="flex-1 rounded-md">
+            <Button type="submit" disabled={createMutation.isPending} className="flex-1 ">
               {createMutation.isPending ? "创建中…" : "创建"}
             </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              className="rounded-md"
-              onClick={() => onOpenChange(false)}
-            >
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               取消
             </Button>
           </div>
@@ -152,7 +146,7 @@ export function RenameFolderDialog({ open, target, onOpenChange }: RenameFolderD
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-lg">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>重命名文件夹</DialogTitle>
         </DialogHeader>
@@ -162,9 +156,8 @@ export function RenameFolderDialog({ open, target, onOpenChange }: RenameFolderD
             <Input
               id="folder-rename-input"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(value) => setName(value)}
               autoFocus
-              className="rounded-md"
             />
           </div>
           {errorMessage && (
@@ -173,15 +166,10 @@ export function RenameFolderDialog({ open, target, onOpenChange }: RenameFolderD
             </p>
           )}
           <div className="flex gap-2">
-            <Button type="submit" disabled={renameMutation.isPending} className="flex-1 rounded-md">
+            <Button type="submit" disabled={renameMutation.isPending} className="flex-1 ">
               {renameMutation.isPending ? "保存中…" : "保存"}
             </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              className="rounded-md"
-              onClick={() => onOpenChange(false)}
-            >
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               取消
             </Button>
           </div>

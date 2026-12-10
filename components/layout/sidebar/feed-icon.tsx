@@ -46,7 +46,7 @@ export function FeedIcon({
     return (
       <span
         aria-hidden="true"
-        className="flex size-5 shrink-0 items-center justify-center rounded bg-muted text-xs font-medium text-muted-foreground"
+        className="flex size-5 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-medium text-muted-foreground"
       >
         {Array.from(name.trim())[0]?.toUpperCase() || "?"}
       </span>
@@ -54,7 +54,7 @@ export function FeedIcon({
   }
 
   return (
-    <span className="flex size-5 shrink-0 items-center justify-center overflow-hidden rounded bg-white p-0.5 dark:bg-zinc-200">
+    <span className="flex size-5 shrink-0 items-center justify-center overflow-hidden rounded-md bg-white p-0.5 dark:bg-zinc-200">
       {/* Keep original brand colors; a light backing makes dark transparent logos legible. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img

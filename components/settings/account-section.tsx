@@ -3,10 +3,16 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { User, Calendar } from "lucide-react";
-import { toast } from "sonner";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { toast } from "@/lib/toast";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/motion/card";
+import { Button } from "@/components/motion/button";
+import { Input } from "@/components/motion/input";
 import { SectionErrorState, SectionLoadingState } from "@/components/settings/section-state";
 import type { UserAccount } from "@/components/settings/types";
 import { apiFetch } from "@/lib/query/api";
@@ -60,9 +66,9 @@ export function AccountSection() {
   const currentEmail = emailDraft ?? account.email ?? "";
 
   return (
-    <Card className="rounded-lg">
+    <Card>
       <CardHeader>
-        <CardTitle className="text-base">账号信息</CardTitle>
+        <CardTitle>账号信息</CardTitle>
         <CardDescription>查看和修改你的个人资料</CardDescription>
       </CardHeader>
       <CardContent>
@@ -95,13 +101,12 @@ export function AccountSection() {
                 type="text"
                 placeholder="输入你的昵称"
                 value={currentName}
-                onChange={(e) => setNameDraft(e.target.value)}
+                onChange={(value) => setNameDraft(value)}
                 autoComplete="name"
-                className="h-10 flex-1 bg-muted"
+                className="flex-1"
               />
               <Button
                 size="sm"
-                className="rounded-md"
                 disabled={updateAccountMutation.isPending}
                 onClick={() => updateAccountMutation.mutate({ name: currentName })}
               >
@@ -119,13 +124,12 @@ export function AccountSection() {
                 type="email"
                 placeholder="输入你的邮箱"
                 value={currentEmail}
-                onChange={(e) => setEmailDraft(e.target.value)}
+                onChange={(value) => setEmailDraft(value)}
                 autoComplete="email"
-                className="h-10 flex-1 bg-muted"
+                className="flex-1"
               />
               <Button
                 size="sm"
-                className="rounded-md"
                 disabled={updateAccountMutation.isPending}
                 onClick={() => updateAccountMutation.mutate({ email: currentEmail })}
               >

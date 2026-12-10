@@ -33,7 +33,14 @@ function deps(overrides: Partial<Parameters<typeof ensureArticlesTagged>[2]> = {
   return {
     getLlmConfig: vi.fn(async () => llm),
     getEnrichable: vi.fn(async (ids: string[]) =>
-      ids.map((id) => ({ id, title: `T-${id}`, summary: null, aiSummary: null, contentText: "body", contentHtml: null })),
+      ids.map((id) => ({
+        id,
+        title: `T-${id}`,
+        summary: null,
+        aiSummary: null,
+        contentText: "body",
+        contentHtml: null,
+      })),
     ),
     tagBatch: vi.fn(async () => ({ attempted: 1, tagged: 1, failed: 0, rateLimited: false })),
     ...overrides,

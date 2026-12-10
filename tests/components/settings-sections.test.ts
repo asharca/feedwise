@@ -14,7 +14,7 @@ vi.mock("next-themes", () => ({
   useTheme: () => ({ theme: "dark", setTheme: vi.fn() }),
 }));
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: {
     success: vi.fn(),
     error: vi.fn(),
@@ -73,13 +73,13 @@ describe("SettingsContent navigation", () => {
     });
 
     renderWithQuery(createElement(SettingsContent, { initialSection: "appearance" }));
-    expect(screen.getByRole("button", { name: "规则" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "通知渠道" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "第三方客户端" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "RSS 输出" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "MCP / AI 助手" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "规则" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "通知渠道" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "第三方客户端" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "RSS 输出" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "MCP / AI 助手" })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "MCP / AI 助手" }));
+    fireEvent.click(screen.getByRole("tab", { name: "MCP / AI 助手" }));
     await waitFor(() => {
       expect(screen.getAllByText(/\/api\/mcp/).length).toBeGreaterThanOrEqual(2);
     });
@@ -96,9 +96,9 @@ describe("SettingsContent navigation", () => {
       }),
     );
 
-    const rulesButton = await screen.findByRole("button", { name: "规则" });
-    const appearanceButton = screen.getByRole("button", { name: "外观" });
-    expect(rulesButton.getAttribute("aria-current")).toBe("page");
+    const rulesButton = await screen.findByRole("tab", { name: "规则" });
+    const appearanceButton = screen.getByRole("tab", { name: "外观" });
+    expect(rulesButton.getAttribute("aria-selected")).toBe("true");
 
     await waitFor(() => {
       expect(document.activeElement).toBe(rulesButton);

@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { BookOpen, CheckCheck, CircleAlert, RefreshCw } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { ContentView } from "@/lib/db/schema-types";
 import { ArticleDrawer } from "@/components/article/article-drawer";
 import { useReaderShortcuts } from "@/components/article/article-list-controls";
@@ -12,8 +12,8 @@ import { DatedArticleListPane } from "@/components/article/dated-article-list-pa
 import { ListReaderShell } from "@/components/article/list-reader-shell";
 import { ReaderSkeleton } from "@/components/article/reader-skeleton";
 import { NewsDashboard } from "@/components/dashboard/news-dashboard";
-import { Button } from "@/components/ui/button";
-import { SidebarTrigger } from "@/components/ui/sidebar";
+import { Button } from "@/components/motion/button";
+import { SidebarToggle } from "@/components/layout/sidebar-toggle";
 import { useArticleDetail } from "@/lib/hooks/use-article-detail";
 import { useAutoSummarize } from "@/lib/hooks/use-auto-summarize";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
@@ -246,7 +246,7 @@ function ReaderContent() {
             renderActiveReader(`"${search}"`)
           ) : (
             <div className="flex h-full flex-col items-center justify-center gap-3 text-muted-foreground">
-              <div className="flex size-14 items-center justify-center rounded-lg bg-muted">
+              <div className="flex size-14 items-center justify-center rounded-xl bg-muted">
                 <BookOpen className="size-6 text-muted-foreground/40" />
               </div>
               <p className="text-sm">选择一篇文章开始阅读</p>
@@ -262,7 +262,7 @@ function ReaderContent() {
       <>
         <div className="flex h-full flex-col">
           <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border/50 px-4 md:hidden">
-            <SidebarTrigger />
+            <SidebarToggle />
           </div>
           <div className="min-h-0 flex-1">
             <NewsDashboard onSelectArticle={openArticle} />
@@ -305,7 +305,7 @@ function ReaderContent() {
           disabled={markAllReadMutation.isPending}
           title="全部标为已读"
           aria-label="全部标为已读"
-          className="inline-flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-50 md:size-7"
+          className="inline-flex size-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground disabled:pointer-events-none disabled:opacity-50 md:size-7"
         >
           {markAllReadMutation.isPending ? (
             <span className="size-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
@@ -367,7 +367,7 @@ function ArticleDetailError({
       role="alert"
       className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center"
     >
-      <div className="flex size-14 items-center justify-center rounded-lg bg-destructive/10">
+      <div className="flex size-14 items-center justify-center rounded-xl bg-destructive/10">
         <CircleAlert className="size-6 text-destructive" />
       </div>
       <div className="space-y-1">

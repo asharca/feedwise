@@ -19,7 +19,16 @@ const h = vi.hoisted(() => {
     }),
     select: () => ({
       from: () => ({
-        where: async () => [{ id: "u1", email: "a@e.com", name: "N", image: null, createdAt: new Date(), settings: { theme: "dark" } }],
+        where: async () => [
+          {
+            id: "u1",
+            email: "a@e.com",
+            name: "N",
+            image: null,
+            createdAt: new Date(),
+            settings: { theme: "dark" },
+          },
+        ],
       }),
     }),
   };

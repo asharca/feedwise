@@ -44,7 +44,7 @@ export function AudioArticleItem({
       data-article-id={article.id}
       data-content-view="audio"
       className={cn(
-        "group relative flex scroll-mt-8 flex-col gap-2 rounded-lg border bg-card p-3 text-left transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30",
+        "group relative flex scroll-mt-8 flex-col gap-2 rounded-xl border bg-card p-3 text-left transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30",
         active
           ? "border-primary bg-primary/10 ring-1 ring-primary/30"
           : "border-border hover:border-foreground/30",
@@ -57,11 +57,11 @@ export function AudioArticleItem({
         aria-current={active ? "true" : undefined}
         aria-label={`收听：${article.title ?? "无标题"}`}
         onClick={() => onSelect(article.id)}
-        className="absolute inset-0 z-10 rounded-lg outline-none"
+        className="absolute inset-0 z-10 rounded-xl outline-none"
       />
 
       <div className="flex items-start gap-2.5 pr-8">
-        <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+        <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
           <Headphones className="size-4" aria-hidden="true" />
         </div>
         <div className="min-w-0 flex-1">
@@ -73,12 +73,12 @@ export function AudioArticleItem({
                 src={proxyImg(article.feedIconUrl, 96)}
                 alt=""
                 decoding="async"
-                className="size-3 shrink-0 rounded-sm"
+                className="size-3 shrink-0 rounded-md"
               />
             )}
             <span className="truncate font-medium">{article.feedTitle ?? "未知来源"}</span>
             {durationLabel && (
-              <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] tabular-nums">
+              <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[10px] tabular-nums">
                 {durationLabel}
               </span>
             )}
@@ -121,7 +121,7 @@ export function AudioArticleItem({
           aria-label={article.isStarred ? "取消收藏" : "收藏文章"}
           aria-pressed={Boolean(article.isStarred)}
           className={cn(
-            "absolute right-1.5 top-1.5 z-20 inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-yellow-500",
+            "absolute right-1.5 top-1.5 z-20 inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted/60 hover:text-yellow-500",
             article.isStarred && "text-yellow-500",
           )}
         >

@@ -6,10 +6,11 @@ import { Search, Rss, Hash, X } from "lucide-react";
 import { ArticleList } from "@/components/article/article-list";
 import { SearchFilterBar } from "@/components/search/search-filter-bar";
 import { SearchSnippet } from "@/components/search/search-snippet";
-import { SidebarTrigger } from "@/components/ui/sidebar";
+import { SidebarToggle } from "@/components/layout/sidebar-toggle";
 import type { Article } from "./types";
 import { usePageSearch } from "./use-page-search";
 import { cn } from "@/lib/utils";
+import { Input } from "@/components/motion/input";
 
 interface Props {
   search: string;
@@ -143,42 +144,43 @@ export function SearchResultsPage({
   return (
     <div className="flex h-full w-full shrink-0 flex-col border-r border-border bg-background xl:w-[28rem]">
       <div className="flex h-12 shrink-0 items-center gap-1 border-b border-border px-1 md:h-11 md:gap-2 md:px-3">
-        <SidebarTrigger className="md:hidden" />
-        <div className="relative flex-1 min-w-0">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground/70 pointer-events-none" />
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                commitQuery(query);
-              } else if (e.key === "Escape" && query) {
-                e.preventDefault();
-                setQuery("");
-                commitQuery("");
-              }
-            }}
-            placeholder="Search articles…"
-            className="h-11 w-full rounded-md border border-input bg-background pl-8 pr-11 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 md:h-8 md:pr-7 md:text-sm"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => {
-                setQuery("");
-                commitQuery("");
-                inputRef.current?.focus();
-              }}
-              className="absolute right-0 top-1/2 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring md:right-1 md:size-6"
-              aria-label="Clear search"
-            >
-              <X className="size-3.5" />
-            </button>
-          )}
-        </div>
+        <SidebarToggle className="md:hidden" />
+        <Input
+          ref={inputRef}
+          type="text"
+          value={query}
+          onChange={(value) => setQuery(value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              commitQuery(query);
+            } else if (e.key === "Escape" && query) {
+              e.preventDefault();
+              setQuery("");
+              commitQuery("");
+            }
+          }}
+          placeholder="Search articles…"
+          aria-label="Search articles"
+          className="min-w-0 flex-1"
+          classNames={{ field: "h-10", input: "text-sm" }}
+          leftIcon={<Search aria-hidden="true" />}
+          rightIcon={
+            query ? (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => {
+                  setQuery("");
+                  commitQuery("");
+                  inputRef.current?.focus();
+                }}
+              >
+                <X />
+              </button>
+            ) : undefined
+          }
+        />
       </div>
       <div className="px-3 py-1.5 text-[10px] text-muted-foreground border-b border-border flex items-center gap-3">
         <span>{articleCount} articles</span>
@@ -232,11 +234,11 @@ export function SearchResultsPage({
                   key={f.feedId}
                   type="button"
                   onClick={() => navigateToFeed(f.feedId)}
-                  className="flex min-h-10 w-full items-center gap-2 rounded-none border-b border-border/50 px-3 py-1.5 text-left text-sm outline-none transition-colors hover:bg-accent/50 focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  className="flex min-h-10 w-full items-center gap-2 rounded-none border-b border-border/50 px-3 py-1.5 text-left text-sm outline-none transition-colors hover:bg-muted/40 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
                   {f.iconUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={f.iconUrl} alt="" className="size-4 rounded-sm shrink-0" />
+                    <img src={f.iconUrl} alt="" className="size-4 rounded-md shrink-0" />
                   ) : (
                     <Rss className="size-4 text-muted-foreground shrink-0" />
                   )}
@@ -257,7 +259,7 @@ export function SearchResultsPage({
                   key={t.id}
                   type="button"
                   onClick={() => navigateToTag(t.id)}
-                  className="flex min-h-10 w-full items-center gap-2 rounded-none border-b border-border/50 px-3 py-1.5 text-left text-sm outline-none transition-colors hover:bg-accent/50 focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  className="flex min-h-10 w-full items-center gap-2 rounded-none border-b border-border/50 px-3 py-1.5 text-left text-sm outline-none transition-colors hover:bg-muted/40 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
                   <span
                     className="size-2 rounded-full shrink-0"
@@ -296,14 +298,14 @@ export function SearchResultsPage({
                 type="button"
                 onClick={() => onSelect(a.id)}
                 className={cn(
-                  "border-b border-border/50 px-3 py-2 text-left outline-none transition-colors hover:bg-accent/50 focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  "border-b border-border/50 px-3 py-2 text-left outline-none transition-colors hover:bg-muted/40 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                   activeArticle?.id === a.id && "bg-accent",
                 )}
               >
                 <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground/80 mb-0.5">
                   {a.feedIconUrl && (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={a.feedIconUrl} alt="" className="size-3 rounded-sm" />
+                    <img src={a.feedIconUrl} alt="" className="size-3 rounded-md" />
                   )}
                   <span className="font-medium truncate">{a.feedTitle ?? "Unknown"}</span>
                   {a.publishedAt && (

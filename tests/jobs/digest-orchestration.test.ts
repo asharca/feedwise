@@ -23,7 +23,11 @@ vi.mock("@/lib/digest/tag-gate", () => ({
 
 import { getAllActiveSubscriptions, getUserEmail } from "@/lib/email/subscription-settings";
 import { getArticlesForEmail } from "@/lib/email/digest-articles";
-import { getLastDigestSentDate, recordDigestSent, logDigestSendWithArticles } from "@/lib/email/digest-log";
+import {
+  getLastDigestSentDate,
+  recordDigestSent,
+  logDigestSendWithArticles,
+} from "@/lib/email/digest-log";
 import { sendDailyDigest } from "@/lib/email/sender";
 import { ensureArticlesTagged } from "@/lib/digest/tag-gate";
 import { processDailyDigests } from "@/lib/jobs/workers/digest-worker";
@@ -67,8 +71,12 @@ beforeEach(() => {
   vi.mocked(getAllActiveSubscriptions).mockResolvedValue([SUB]);
   vi.mocked(getUserEmail).mockResolvedValue("u@example.com");
   vi.mocked(getLastDigestSentDate).mockResolvedValue(new Date(2026, 5, 10, 11, 29, 0));
-  vi.mocked(getArticlesForEmail).mockClear().mockResolvedValue([digestArticle("a1")]);
-  vi.mocked(ensureArticlesTagged).mockClear().mockResolvedValue({ status: "ready", retagged: false });
+  vi.mocked(getArticlesForEmail)
+    .mockClear()
+    .mockResolvedValue([digestArticle("a1")]);
+  vi.mocked(ensureArticlesTagged)
+    .mockClear()
+    .mockResolvedValue({ status: "ready", retagged: false });
   vi.mocked(sendDailyDigest).mockClear().mockResolvedValue(undefined);
   vi.mocked(recordDigestSent).mockClear().mockResolvedValue("log-1");
   vi.mocked(logDigestSendWithArticles).mockClear().mockResolvedValue("log-1");

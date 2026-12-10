@@ -1,8 +1,16 @@
 // app/api/settings/email/history/[logId]/resend/route.ts
 import { NextResponse } from "next/server";
 import { withAuth } from "@/lib/api/with-auth";
-import { getArticlesForLog, getDigestLogById, logDigestSendWithArticles } from "@/lib/email/digest-log";
-import { getSubscriptionSettings, getUserEmail, getUserSMTPConfig } from "@/lib/email/subscription-settings";
+import {
+  getArticlesForLog,
+  getDigestLogById,
+  logDigestSendWithArticles,
+} from "@/lib/email/digest-log";
+import {
+  getSubscriptionSettings,
+  getUserEmail,
+  getUserSMTPConfig,
+} from "@/lib/email/subscription-settings";
 import {
   assembleDigestForSubscription,
   sendDailyDigestWithRetry,

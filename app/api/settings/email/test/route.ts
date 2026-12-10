@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { withAuth } from "@/lib/api/with-auth";
-import { getUserEmail, getUserSMTPConfig, getSubscriptionSettings } from "@/lib/email/subscription-settings";
+import {
+  getUserEmail,
+  getUserSMTPConfig,
+  getSubscriptionSettings,
+} from "@/lib/email/subscription-settings";
 import { getArticlesForEmail } from "@/lib/email/digest-articles";
 import { sendDailyDigest } from "@/lib/email/sender";
 import { renderFallbackHtml } from "@/lib/email/templates/digest-fallback-html";
