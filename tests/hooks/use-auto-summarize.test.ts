@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { useAutoSummarize } from "@/lib/hooks/use-auto-summarize";
-import { createQueryWrapper } from "../reader/query-wrapper";
+import { queryKeys } from "@/lib/query/keys";
+import { createQueryWrapper, createTestQueryClient } from "../reader/query-wrapper";
 
 const fetchMock = vi.fn();
 
@@ -28,8 +29,28 @@ describe("useAutoSummarize", () => {
     await waitFor(() => expect(result.current).toBe(true));
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/email/llm/config",
-      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      expect.objectContaining({ method: "GET" }),
     );
+  });
+
+  it("keeps the full LLM config in the shared cache for the settings page", async () => {
+    const config = {
+      enabled: true,
+      baseUrl: "https://api.example.test/v1",
+      apiKeyMask: "sk-t…7890",
+      model: "gpt-4o-mini",
+      format: "openai",
+      autoSummarize: true,
+      autoTag: false,
+    };
+    fetchMock.mockReturnValueOnce(jsonResponse(config));
+    const client = createTestQueryClient();
+    const { result } = renderHook(() => useAutoSummarize(), {
+      wrapper: createQueryWrapper(client),
+    });
+    await waitFor(() => expect(result.current).toBe(true));
+    // The settings page reads this same key and needs the object, not a boolean.
+    expect(client.getQueryData(queryKeys.settings.llm())).toEqual(config);
   });
 
   it("is false when LLM is enabled but auto-summarize is off", async () => {
