@@ -37,6 +37,9 @@ function emit(status: ToastStatus, title: ReactNode, options: ToastOptions = {})
 export const toast = {
   message: (title: ReactNode, options?: ToastOptions) => emit("neutral", title, options),
   info: (title: ReactNode, options?: ToastOptions) => emit("info", title, options),
+  /** Stays until replaced: emit another toast with the same `id` to resolve it. */
+  loading: (title: ReactNode, options?: ToastOptions) =>
+    emit("loading", title, { duration: 0, ...options }),
   success: (title: ReactNode, options?: ToastOptions) => emit("success", title, options),
   error: (title: ReactNode, options?: ToastOptions) => emit("error", title, options),
   // beUI has no warning tone; warnings use the neutral surface.

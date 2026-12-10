@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { FeedwiseEvent } from "@/lib/events/types";
 import { useSSE } from "@/lib/hooks/use-sse";
+import { settleManualRefresh } from "@/lib/feeds/pending-refresh";
 import { queryKeys } from "@/lib/query/keys";
 
 /**
@@ -36,6 +37,7 @@ export function RealtimeBridge() {
   const handleEvent = useCallback(
     (event: FeedwiseEvent) => {
       invalidateForEvent(queryClient, event);
+      settleManualRefresh(event);
     },
     [queryClient],
   );

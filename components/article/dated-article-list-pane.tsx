@@ -51,6 +51,8 @@ interface Props {
   title: string;
   headerIcon?: React.ComponentType<{ className?: string }>;
   headerActions?: React.ReactNode;
+  /** Rendered between the header and the search field (e.g. a feed error). */
+  notice?: React.ReactNode;
 
   search: string;
   onSearchChange: (value: string) => void;
@@ -122,6 +124,7 @@ export function DatedArticleListPane({
   title,
   headerIcon: Icon,
   headerActions,
+  notice,
   search,
   onSearchChange,
   searchPlaceholder = "筛选文章…",
@@ -242,6 +245,8 @@ export function DatedArticleListPane({
         <h2 className="truncate text-sm font-semibold tracking-tight">{title}</h2>
         {headerActions && <div className="ml-auto flex items-center gap-1">{headerActions}</div>}
       </div>
+
+      {notice}
 
       <div className="shrink-0 space-y-2 px-3 pb-2 pt-3">
         <Input
