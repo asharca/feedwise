@@ -76,11 +76,6 @@ export function SidebarFeedsSection({
 
   return (
     <>
-      {folderGroups.length > 0 && (
-        <AnimatedSidebarGroup className="px-0">
-          <AnimatedSidebarGroupLabel>文件夹</AnimatedSidebarGroupLabel>
-        </AnimatedSidebarGroup>
-      )}
       <DndContext
         id={dndId}
         sensors={dndSensors}

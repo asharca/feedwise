@@ -32,14 +32,22 @@ export function SidebarFooterSection() {
   return (
     <AnimatedSidebarFooter className="mx-3 w-auto border-border/60 px-0 pt-2">
       <AnimatedSidebarMenu>
-        <AnimatedSidebarMenuItem>
+        <AnimatedSidebarMenuItem
+          className={cn("flex gap-1", compact ? "flex-col items-center" : "items-center")}
+        >
           <AnimatedSidebarMenuButton
             icon={<Settings className="size-4" />}
             isActive={pathname === "/settings"}
             onSelect={openSettings}
+            className={!compact ? "flex-1" : undefined}
           >
             设置
           </AnimatedSidebarMenuButton>
+          <ThemeToggle
+            variant="circle-blur"
+            className="size-9 shrink-0 rounded-xl text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
+            iconClassName="size-4"
+          />
         </AnimatedSidebarMenuItem>
         <AnimatedSidebarMenuItem>
           <AnimatedSidebarMenuButton
@@ -50,19 +58,6 @@ export function SidebarFooterSection() {
           </AnimatedSidebarMenuButton>
         </AnimatedSidebarMenuItem>
       </AnimatedSidebarMenu>
-      <div
-        className={cn(
-          "flex items-center gap-2 px-3 pt-1 text-xs text-muted-foreground",
-          compact && "justify-center px-0",
-        )}
-      >
-        {!compact && <span className="flex-1">外观</span>}
-        <ThemeToggle
-          variant="circle-blur"
-          className="size-8 rounded-xl text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
-          iconClassName="size-4"
-        />
-      </div>
     </AnimatedSidebarFooter>
   );
 }

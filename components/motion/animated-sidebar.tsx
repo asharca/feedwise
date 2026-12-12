@@ -25,7 +25,6 @@ import {
   useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
-import { SharedLayoutBg } from "@/components/motion/shared-layout-bg";
 import { EASE_DRAWER, EASE_OUT, SPRING_LAYOUT, SPRING_PRESS } from "@/lib/ease";
 import { cn } from "@/lib/utils";
 
@@ -748,18 +747,14 @@ export const AnimatedSidebarGroupContent = forwardRef<
 export const AnimatedSidebarMenu = forwardRef<HTMLUListElement, HTMLAttributes<HTMLUListElement>>(
   function AnimatedSidebarMenu({ children, className, ...props }, forwardedRef) {
     return (
-      <SharedLayoutBg
+      <ul
         {...props}
-        ref={forwardedRef as React.Ref<HTMLElement>}
-        as="ul"
-        inset={0}
-        pillClassName="rounded-xl bg-muted/70"
-        pillContainerClassName="inset-y-auto top-0 h-9"
+        ref={forwardedRef}
         data-slot="sidebar-menu"
         className={cn("flex w-full min-w-0 list-none flex-col gap-0.5", className)}
       >
         {children}
-      </SharedLayoutBg>
+      </ul>
     );
   },
 );
@@ -1023,7 +1018,7 @@ export function AnimatedSidebarMenuButton({
 
   const interactiveClassName = cn(
     "relative flex min-h-9 w-full min-w-0 items-center gap-2.5 overflow-hidden rounded-xl px-3 text-left text-sm font-medium outline-none",
-    "text-muted-foreground transition-colors hover:text-foreground",
+    "text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground",
     "focus-visible:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring",
     isActive && "text-foreground",
     disabled && "cursor-not-allowed opacity-40",

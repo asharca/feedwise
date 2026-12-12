@@ -65,61 +65,63 @@ export function SortableFolderGroup(props: FolderGroupProps) {
       title="点击折叠或展开，拖拽排序"
     >
       <AnimatedSidebarMenu>
-        <AnimatedSidebarMenuItem className="group/feed">
-          <AnimatedSidebarMenuButton
-            icon={
-              isCollapsed ? <FolderIcon className="size-4" /> : <FolderOpen className="size-4" />
-            }
-            isActive={isActiveFolder}
-            ariaExpanded={!isCollapsed}
-            badge={
-              unreadCount > 0 ? (
-                <span className="tabular-nums transition-opacity md:group-hover/feed:opacity-0">
-                  {unreadCount}
-                </span>
-              ) : undefined
-            }
-            onSelect={() => onToggle(folder.id)}
-            className="max-md:pr-9"
-          >
-            {folder.name}
-          </AnimatedSidebarMenuButton>
-          {!compact && (
-            <div className="absolute top-[1.125rem] right-7 z-20 -translate-y-1/2 opacity-0 transition-opacity group-hover/feed:opacity-100 group-focus-within/feed:opacity-100 has-[[aria-expanded=true]]:opacity-100 max-md:opacity-100">
-              <AnimatedDropdown
-                ariaLabel={`${folder.name} 操作`}
-                align="end"
-                menuWidth={208}
-                triggerClassName="inline-flex size-6 items-center justify-center p-0 [&>svg:last-child]:hidden border-0 bg-transparent rounded-lg text-muted-foreground outline-none transition-colors hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                trigger={<MoreHorizontal className="size-3.5" />}
-                items={[
-                  {
-                    id: "view",
-                    label: "查看文件夹全部文章",
-                    textValue: "查看文件夹全部文章",
-                    icon: <FolderOpen className="size-4" />,
-                    onSelect: () => onViewAll(folder),
-                  },
-                  {
-                    id: "rename",
-                    label: "重命名",
-                    textValue: "重命名",
-                    icon: <Pencil className="size-4" />,
-                    onSelect: () => onRename(folder),
-                  },
-                  { id: "sep", kind: "separator" },
-                  {
-                    id: "delete",
-                    label: "删除文件夹",
-                    textValue: "删除文件夹",
-                    destructive: true,
-                    icon: <Trash2 className="size-4" />,
-                    onSelect: () => onDelete(folder),
-                  },
-                ]}
-              />
-            </div>
-          )}
+        <AnimatedSidebarMenuItem>
+          <div className="group/folder relative">
+            <AnimatedSidebarMenuButton
+              icon={
+                isCollapsed ? <FolderIcon className="size-4" /> : <FolderOpen className="size-4" />
+              }
+              isActive={isActiveFolder}
+              ariaExpanded={!isCollapsed}
+              badge={
+                unreadCount > 0 ? (
+                  <span className="tabular-nums transition-opacity md:group-hover/folder:opacity-0">
+                    {unreadCount}
+                  </span>
+                ) : undefined
+              }
+              onSelect={() => onToggle(folder.id)}
+              className="group-hover/folder:bg-muted/70 group-hover/folder:text-foreground max-md:pr-9"
+            >
+              {folder.name}
+            </AnimatedSidebarMenuButton>
+            {!compact && (
+              <div className="absolute top-1/2 right-7 z-20 -translate-y-1/2 opacity-0 transition-opacity group-hover/folder:opacity-100 group-focus-within/folder:opacity-100 has-[[aria-expanded=true]]:opacity-100 max-md:opacity-100">
+                <AnimatedDropdown
+                  ariaLabel={`${folder.name} 操作`}
+                  align="end"
+                  menuWidth={208}
+                  triggerClassName="inline-flex size-6 items-center justify-center p-0 [&>svg:last-child]:hidden border-0 bg-transparent rounded-lg text-muted-foreground outline-none transition-colors hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  trigger={<MoreHorizontal className="size-3.5" />}
+                  items={[
+                    {
+                      id: "view",
+                      label: "查看文件夹全部文章",
+                      textValue: "查看文件夹全部文章",
+                      icon: <FolderOpen className="size-4" />,
+                      onSelect: () => onViewAll(folder),
+                    },
+                    {
+                      id: "rename",
+                      label: "重命名",
+                      textValue: "重命名",
+                      icon: <Pencil className="size-4" />,
+                      onSelect: () => onRename(folder),
+                    },
+                    { id: "sep", kind: "separator" },
+                    {
+                      id: "delete",
+                      label: "删除文件夹",
+                      textValue: "删除文件夹",
+                      destructive: true,
+                      icon: <Trash2 className="size-4" />,
+                      onSelect: () => onDelete(folder),
+                    },
+                  ]}
+                />
+              </div>
+            )}
+          </div>
           <AnimatedSidebarMenuSub open={!isCollapsed} className="ml-4 pl-1.5">
             {folderSubs.length > 0 ? (
               folderSubs.map((sub) => (

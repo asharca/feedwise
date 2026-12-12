@@ -158,7 +158,7 @@ export function FeedItem({ sub, folders, isActive, actions }: FeedItemProps) {
         isActive={isActive}
         badge={badge}
         onSelect={() => actions.onNavigate(sub)}
-        className="max-md:pr-9"
+        className="group-hover/feed:bg-muted/70 group-hover/feed:text-foreground max-md:pr-9"
       >
         {name}
       </AnimatedSidebarMenuButton>

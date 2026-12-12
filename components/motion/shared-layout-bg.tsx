@@ -95,7 +95,9 @@ export const SharedLayoutBg = forwardRef<HTMLElement, SharedLayoutBgProps>(funct
           // item brings the pill to it for keyboard users too.
           onFocus: (event: FocusEvent<HTMLElement>) => {
             el.props.onFocus?.(event);
-            setActiveId(childKey);
+            if (event.target instanceof HTMLElement && event.target.matches(":focus-visible")) {
+              setActiveId(childKey);
+            }
           },
         },
         <>
@@ -130,8 +132,13 @@ export const SharedLayoutBg = forwardRef<HTMLElement, SharedLayoutBgProps>(funct
 
   const handleMouseLeave = (event: MouseEvent<HTMLElement>) => {
     hovering.current = false;
-    // Keep the pill on a focused item so keyboard position stays visible.
-    if (!event.currentTarget.contains(document.activeElement)) setActiveId(null);
+    // Keep the pill on a keyboard-focused item so keyboard position stays visible.
+    const active = document.activeElement;
+    const hasKeyboardFocus =
+      active instanceof HTMLElement &&
+      event.currentTarget.contains(active) &&
+      active.matches(":focus-visible");
+    if (!hasKeyboardFocus) setActiveId(null);
     onMouseLeave?.(event);
   };
 
