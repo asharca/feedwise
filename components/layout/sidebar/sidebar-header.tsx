@@ -11,7 +11,7 @@ import { AnimatedDropdown } from "@/components/motion/animated-dropdown";
 import { cn } from "@/lib/utils";
 
 export interface SidebarHeaderSectionProps {
-  onOpenAiSearch: () => void;
+  onOpenAiChat: () => void;
   onOpenAddFeed: () => void;
   onOpenCreateFolder: () => void;
 }
@@ -20,7 +20,7 @@ const ICON_BUTTON =
   "inline-flex size-8 items-center justify-center rounded-xl text-muted-foreground outline-none transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
 export function SidebarHeaderSection({
-  onOpenAiSearch,
+  onOpenAiChat,
   onOpenAddFeed,
   onOpenCreateFolder,
 }: SidebarHeaderSectionProps) {
@@ -55,11 +55,11 @@ export function SidebarHeaderSection({
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={onOpenAiSearch}
+            onClick={onOpenAiChat}
             className="press flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full border border-border bg-background px-3 text-xs text-muted-foreground outline-none transition-colors hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Sparkles className="size-3.5 shrink-0" />
-            <span className="truncate">AI 问答</span>
+            <span className="truncate">AI 对话</span>
           </button>
           <AnimatedDropdown
             ariaLabel="添加订阅或文件夹"

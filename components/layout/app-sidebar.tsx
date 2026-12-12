@@ -7,7 +7,7 @@ import {
   AnimatedSidebarContent,
   useAnimatedSidebar,
 } from "@/components/motion/animated-sidebar";
-import { AiSearchDialog } from "@/components/ai-search-dialog";
+import { AiChatDialog } from "@/components/ai-chat-dialog";
 import { AddFeedDialog } from "./sidebar/add-feed-dialog";
 import { FeedSettingsDialog } from "./sidebar/feed-settings-dialog";
 import { CreateFolderDialog, RenameFolderDialog } from "./sidebar/folder-dialogs";
@@ -72,7 +72,7 @@ export function AppSidebar({
   } = useSidebarData(initialSubs, initialFolders);
 
   // Dialog open/target state
-  const [aiSearchOpen, setAiSearchOpen] = useState(false);
+  const [aiChatOpen, setAiChatOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [settingsTargetId, setSettingsTargetId] = useState<string | null>(null);
   const [folderCreateOpen, setFolderCreateOpen] = useState(false);
@@ -137,7 +137,7 @@ export function AppSidebar({
       panelClassName="static m-0 h-full rounded-none bg-transparent"
     >
       <SidebarHeaderSection
-        onOpenAiSearch={() => setAiSearchOpen(true)}
+        onOpenAiChat={() => setAiChatOpen(true)}
         onOpenAddFeed={() => setAddOpen(true)}
         onOpenCreateFolder={() => setFolderCreateOpen(true)}
       />
@@ -161,7 +161,7 @@ export function AppSidebar({
 
       <SidebarFooterSection />
 
-      <AiSearchDialog open={aiSearchOpen} onOpenChange={setAiSearchOpen} />
+      <AiChatDialog open={aiChatOpen} onOpenChange={setAiChatOpen} />
       <AddFeedDialog open={addOpen} onOpenChange={setAddOpen} />
       <FeedSettingsDialog
         open={settingsTarget !== null}
