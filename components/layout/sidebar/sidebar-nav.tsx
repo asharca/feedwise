@@ -1,6 +1,6 @@
 "use client";
 
-import { Home, CircleDot, Star, Search, Tag, Clock, Compass, Flame } from "lucide-react";
+import { Home, CircleDot, Star, Search, Tag, Clock, Compass, Flame, TrendingUp } from "lucide-react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import {
   AnimatedSidebarGroup,
@@ -22,6 +22,7 @@ const navLinks = [
   { href: "/reader/tags", label: "Tags", icon: Tag },
   { href: "/reader/history", label: "History", icon: Clock },
   { href: "/discover", label: "Discover", icon: Compass },
+  { href: "/market", label: "Market", icon: TrendingUp },
 ] as const;
 
 export interface SidebarNavProps {

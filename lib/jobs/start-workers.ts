@@ -9,12 +9,16 @@ import { scheduleFeedRefreshes } from "./scheduler";
 import { processDailyDigests } from "./workers/digest-worker";
 import { runAutoTagging, runAutoSummarizing } from "./workers/enrichment-worker";
 import { scheduleHotRefreshes, startHotWorker } from "./workers/hot-worker";
+import { scheduleMarketRefreshes, startMarketWorker } from "./workers/market-worker";
+import { refreshFxRates } from "@/lib/market/fx";
 import { closeJobQueues, getConnection, getMaintenanceQueue } from "./queue";
 
 const minute = 60_000;
 const tasks = new Map<string, { every: number; run: () => Promise<unknown> }>([
   ["feed-schedule", { every: minute, run: scheduleFeedRefreshes }],
   ["hot-schedule", { every: 5 * minute, run: scheduleHotRefreshes }],
+  ["market-schedule", { every: minute, run: scheduleMarketRefreshes }],
+  ["market-fx", { every: 12 * 60 * minute, run: refreshFxRates }],
   ["digest", { every: minute, run: processDailyDigests }],
   ["auto-tag", { every: 5 * minute, run: runAutoTagging }],
   ["auto-summary", { every: 5 * minute, run: runAutoSummarizing }],
@@ -48,7 +52,13 @@ async function start() {
   );
   maintenance.on("failed", (job, err) => console.error(`[maintenance] ${job?.name} failed:`, err));
   workers.push(maintenance);
-  for (const create of [startFeedWorker, startHotWorker, startFullTextWorker, startNotifyWorker]) {
+  for (const create of [
+    startFeedWorker,
+    startHotWorker,
+    startMarketWorker,
+    startFullTextWorker,
+    startNotifyWorker,
+  ]) {
     workers.push(create());
   }
   console.log("[workers] Feed, hot, full text, notify and maintenance workers started");

@@ -31,6 +31,12 @@ import type {
   RuleMatchMode,
   RuleScope,
   ShareFeedFilter,
+  MarketAlertKind,
+  MarketAssetSpecs,
+  MarketCategory,
+  MarketCurrency,
+  MarketProvider,
+  MarketRegion,
 } from "./schema-types";
 
 const tsvector = customType<{ data: string }>({
@@ -554,4 +560,101 @@ export const shareFeeds = pgTable(
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (t) => [index("share_feeds_user_idx").on(t.userId)],
+);
+
+// ─── Market (Crypto / GPU / RAM price tracking) ───────────────
+export const marketAssets = pgTable(
+  "market_assets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    slug: varchar("slug", { length: 80 }).notNull().unique(),
+    category: varchar("category", { length: 16 }).$type<MarketCategory>().notNull(),
+    name: varchar("name", { length: 160 }).notNull(),
+    symbol: varchar("symbol", { length: 32 }),
+    specs: jsonb("specs").$type<MarketAssetSpecs>().notNull().default({}),
+    position: integer("position").notNull().default(0),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [index("market_assets_category_idx").on(t.category, t.position)],
+);
+
+export const marketTickers = pgTable(
+  "market_tickers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    assetId: uuid("asset_id")
+      .references(() => marketAssets.id, { onDelete: "cascade" })
+      .notNull(),
+    region: varchar("region", { length: 16 }).$type<MarketRegion>().notNull(),
+    currency: varchar("currency", { length: 8 }).$type<MarketCurrency>().notNull(),
+    provider: varchar("provider", { length: 24 }).$type<MarketProvider>().notNull(),
+    /** Provider-specific identifier (e.g. BTC, rtx-5080, DDR5 16Gb (2Gx8) 4800/5600). */
+    externalId: varchar("external_id", { length: 160 }).notNull(),
+    label: varchar("label", { length: 120 }).notNull(),
+    sourceUrl: text("source_url"),
+    pollIntervalMinutes: integer("poll_interval_minutes").notNull().default(360),
+    lastFetchedAt: timestamp("last_fetched_at"),
+    nextFetchAt: timestamp("next_fetch_at"),
+    lastError: text("last_error"),
+    consecutiveFailures: integer("consecutive_failures").notNull().default(0),
+    enabled: boolean("enabled").notNull().default(true),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [
+    unique().on(t.assetId, t.region, t.provider, t.externalId),
+    index("market_tickers_next_fetch_idx").on(t.nextFetchAt),
+    index("market_tickers_asset_idx").on(t.assetId),
+  ],
+);
+
+export const marketPoints = pgTable(
+  "market_points",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    tickerId: uuid("ticker_id")
+      .references(() => marketTickers.id, { onDelete: "cascade" })
+      .notNull(),
+    capturedAt: timestamp("captured_at").notNull().defaultNow(),
+    price: doublePrecision("price").notNull(),
+    currency: varchar("currency", { length: 8 }).$type<MarketCurrency>().notNull(),
+    priceUsd: doublePrecision("price_usd").notNull(),
+    priceCny: doublePrecision("price_cny").notNull(),
+    change24hPct: doublePrecision("change_24h_pct"),
+    inStock: boolean("in_stock"),
+    meta: jsonb("meta").$type<Record<string, unknown>>(),
+  },
+  (t) => [index("market_points_ticker_captured_idx").on(t.tickerId, t.capturedAt.desc())],
+);
+
+export const fxRates = pgTable("fx_rates", {
+  pair: varchar("pair", { length: 16 }).primaryKey(),
+  rate: doublePrecision("rate").notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const marketAlerts = pgTable(
+  "market_alerts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    assetId: uuid("asset_id")
+      .references(() => marketAssets.id, { onDelete: "cascade" })
+      .notNull(),
+    region: varchar("region", { length: 16 }).$type<MarketRegion>(),
+    kind: varchar("kind", { length: 24 }).$type<MarketAlertKind>().notNull(),
+    threshold: doublePrecision("threshold").notNull(),
+    currency: varchar("currency", { length: 8 }).$type<MarketCurrency>().notNull().default("CNY"),
+    channelIds: jsonb("channel_ids").$type<string[]>().notNull().default([]),
+    cooldownMinutes: integer("cooldown_minutes").notNull().default(360),
+    lastTriggeredAt: timestamp("last_triggered_at"),
+    enabled: boolean("enabled").notNull().default(true),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => [
+    index("market_alerts_user_idx").on(t.userId),
+    index("market_alerts_asset_idx").on(t.assetId),
+  ],
 );

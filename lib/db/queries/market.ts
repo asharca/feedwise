@@ -1,0 +1,410 @@
+import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { db } from "@/lib/db";
+import {
+  fxRates,
+  marketAlerts,
+  marketAssets,
+  marketPoints,
+  marketTickers,
+  notificationChannels,
+} from "@/lib/db/schema";
+import type {
+  MarketAlertKind,
+  MarketAssetSpecs,
+  MarketCategory,
+  MarketCurrency,
+  MarketProvider,
+  MarketRegion,
+} from "@/lib/db/schema-types";
+
+export interface UpsertAssetInput {
+  slug: string;
+  category: MarketCategory;
+  name: string;
+  symbol?: string | null;
+  specs: MarketAssetSpecs;
+  position: number;
+}
+
+export interface UpsertTickerInput {
+  assetId: string;
+  region: MarketRegion;
+  currency: MarketCurrency;
+  provider: MarketProvider;
+  externalId: string;
+  label: string;
+  sourceUrl?: string | null;
+  pollIntervalMinutes: number;
+}
+
+export async function upsertMarketAsset(input: UpsertAssetInput) {
+  const [row] = await db
+    .insert(marketAssets)
+    .values({
+      slug: input.slug,
+      category: input.category,
+      name: input.name,
+      symbol: input.symbol ?? null,
+      specs: input.specs,
+      position: input.position,
+    })
+    .onConflictDoUpdate({
+      target: marketAssets.slug,
+      set: {
+        name: input.name,
+        symbol: input.symbol ?? null,
+        specs: input.specs,
+        position: input.position,
+      },
+    })
+    .returning();
+  return row;
+}
+
+export async function upsertMarketTicker(input: UpsertTickerInput) {
+  const [row] = await db
+    .insert(marketTickers)
+    .values({
+      assetId: input.assetId,
+      region: input.region,
+      currency: input.currency,
+      provider: input.provider,
+      externalId: input.externalId,
+      label: input.label,
+      sourceUrl: input.sourceUrl ?? null,
+      pollIntervalMinutes: input.pollIntervalMinutes,
+    })
+    .onConflictDoUpdate({
+      target: [
+        marketTickers.assetId,
+        marketTickers.region,
+        marketTickers.provider,
+        marketTickers.externalId,
+      ],
+      set: {
+        label: input.label,
+        sourceUrl: input.sourceUrl ?? null,
+        pollIntervalMinutes: input.pollIntervalMinutes,
+      },
+    })
+    .returning();
+  return row;
+}
+
+export async function countMarketAssets(): Promise<number> {
+  const [row] = await db.select({ count: sql<number>`count(*)::int` }).from(marketAssets);
+  return row?.count ?? 0;
+}
+
+export async function listMarketAssets(category?: MarketCategory) {
+  return db
+    .select()
+    .from(marketAssets)
+    .where(category ? eq(marketAssets.category, category) : undefined)
+    .orderBy(asc(marketAssets.position), asc(marketAssets.name));
+}
+
+export async function getMarketAssetBySlug(slug: string) {
+  const [row] = await db.select().from(marketAssets).where(eq(marketAssets.slug, slug)).limit(1);
+  return row ?? null;
+}
+
+export async function getMarketAssetById(id: string) {
+  const [row] = await db.select().from(marketAssets).where(eq(marketAssets.id, id)).limit(1);
+  return row ?? null;
+}
+
+export async function listMarketTickers(assetIds?: string[]) {
+  return db
+    .select()
+    .from(marketTickers)
+    .where(
+      assetIds?.length
+        ? and(eq(marketTickers.enabled, true), inArray(marketTickers.assetId, assetIds))
+        : eq(marketTickers.enabled, true),
+    )
+    .orderBy(asc(marketTickers.region), asc(marketTickers.provider));
+}
+
+export async function getMarketTickerById(id: string) {
+  const [row] = await db.select().from(marketTickers).where(eq(marketTickers.id, id)).limit(1);
+  return row ?? null;
+}
+
+export async function findOrCreateWebhookTicker(params: {
+  assetId: string;
+  region: MarketRegion;
+  currency: MarketCurrency;
+  label: string;
+  externalId: string;
+  sourceUrl?: string | null;
+}) {
+  return upsertMarketTicker({
+    assetId: params.assetId,
+    region: params.region,
+    currency: params.currency,
+    provider: "webhook",
+    externalId: params.externalId,
+    label: params.label,
+    sourceUrl: params.sourceUrl ?? null,
+    pollIntervalMinutes: 1440,
+  });
+}
+
+export async function claimDueMarketTickers(limit = 50) {
+  const { rows } = await db.execute<{ id: string }>(sql`
+    with due as materialized (
+      select id from market_tickers
+      where enabled = true
+        and provider <> 'webhook'
+        and (next_fetch_at is null or next_fetch_at <= now())
+      order by next_fetch_at nulls first, id
+      limit ${limit} for update skip locked
+    )
+    update market_tickers
+    set next_fetch_at = now() + interval '10 minutes'
+    where id in (select id from due)
+    returning id
+  `);
+  return rows;
+}
+
+export async function recordMarketTickerSuccess(
+  tickerId: string,
+  pollIntervalMinutes: number,
+  now = new Date(),
+) {
+  const nextFetchAt = new Date(now.getTime() + pollIntervalMinutes * 60_000);
+  await db
+    .update(marketTickers)
+    .set({
+      lastFetchedAt: now,
+      nextFetchAt,
+      lastError: null,
+      consecutiveFailures: 0,
+    })
+    .where(eq(marketTickers.id, tickerId));
+}
+
+export async function recordMarketTickerFailure(
+  tickerId: string,
+  errorMessage: string,
+  pollIntervalMinutes: number,
+  consecutiveFailures: number,
+  now = new Date(),
+) {
+  const failures = consecutiveFailures + 1;
+  const backoffMinutes = Math.min(pollIntervalMinutes * Math.pow(2, Math.min(failures, 4)), 1440);
+  const nextFetchAt = new Date(now.getTime() + backoffMinutes * 60_000);
+  await db
+    .update(marketTickers)
+    .set({
+      lastFetchedAt: now,
+      nextFetchAt,
+      lastError: errorMessage.slice(0, 500),
+      consecutiveFailures: failures,
+    })
+    .where(eq(marketTickers.id, tickerId));
+}
+
+export async function insertMarketPoint(input: {
+  tickerId: string;
+  capturedAt: Date;
+  price: number;
+  currency: MarketCurrency;
+  priceUsd: number;
+  priceCny: number;
+  change24hPct?: number | null;
+  inStock?: boolean | null;
+  meta?: Record<string, unknown> | null;
+}) {
+  const [row] = await db
+    .insert(marketPoints)
+    .values({
+      tickerId: input.tickerId,
+      capturedAt: input.capturedAt,
+      price: input.price,
+      currency: input.currency,
+      priceUsd: input.priceUsd,
+      priceCny: input.priceCny,
+      change24hPct: input.change24hPct ?? null,
+      inStock: input.inStock ?? null,
+      meta: input.meta ?? null,
+    })
+    .returning();
+  return row;
+}
+
+export async function getRecentMarketPoints(tickerIds: string[], since: Date) {
+  if (!tickerIds.length) return [];
+  return db
+    .select()
+    .from(marketPoints)
+    .where(and(inArray(marketPoints.tickerId, tickerIds), gte(marketPoints.capturedAt, since)))
+    .orderBy(asc(marketPoints.capturedAt));
+}
+
+export async function getLatestMarketPoints(tickerIds: string[]) {
+  if (!tickerIds.length) return [];
+  const { rows } = await db.execute<{
+    id: number;
+    ticker_id: string;
+    captured_at: Date;
+    price: number;
+    currency: MarketCurrency;
+    price_usd: number;
+    price_cny: number;
+    change_24h_pct: number | null;
+    in_stock: boolean | null;
+    meta: Record<string, unknown> | null;
+  }>(sql`
+    select distinct on (ticker_id)
+      id, ticker_id, captured_at, price, currency, price_usd, price_cny, change_24h_pct, in_stock, meta
+    from market_points
+    where ticker_id = any(${sql.raw(`ARRAY[${tickerIds.map((id) => `'${id}'::uuid`).join(",")}]`)})
+    order by ticker_id, captured_at desc
+  `);
+  return rows.map((r) => ({
+    id: r.id,
+    tickerId: r.ticker_id,
+    capturedAt: new Date(r.captured_at),
+    price: r.price,
+    currency: r.currency,
+    priceUsd: r.price_usd,
+    priceCny: r.price_cny,
+    change24hPct: r.change_24h_pct,
+    inStock: r.in_stock,
+    meta: r.meta,
+  }));
+}
+
+export async function getMarketPointBefore(tickerId: string, before: Date) {
+  const [row] = await db
+    .select()
+    .from(marketPoints)
+    .where(and(eq(marketPoints.tickerId, tickerId), lte(marketPoints.capturedAt, before)))
+    .orderBy(desc(marketPoints.capturedAt))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function pruneOldCryptoPoints(cutoff: Date) {
+  await db.execute(sql`
+    delete from market_points mp
+    using market_tickers mt
+    where mp.ticker_id = mt.id
+      and mt.provider = 'crypto'
+      and mp.captured_at < ${cutoff}
+      and extract(minute from mp.captured_at) <> 0
+  `);
+}
+
+// ─── FX Rates ─────────────────────────────────────────────────
+
+export async function getAllFxRates() {
+  return db.select().from(fxRates);
+}
+
+export async function upsertFxRate(pair: string, rate: number, now = new Date()) {
+  await db
+    .insert(fxRates)
+    .values({ pair, rate, updatedAt: now })
+    .onConflictDoUpdate({
+      target: fxRates.pair,
+      set: { rate, updatedAt: now },
+    });
+}
+
+// ─── Market Alerts ────────────────────────────────────────────
+
+export async function listUserMarketAlerts(userId: string) {
+  return db
+    .select({
+      alert: marketAlerts,
+      assetSlug: marketAssets.slug,
+      assetName: marketAssets.name,
+      assetCategory: marketAssets.category,
+    })
+    .from(marketAlerts)
+    .innerJoin(marketAssets, eq(marketAlerts.assetId, marketAssets.id))
+    .where(eq(marketAlerts.userId, userId))
+    .orderBy(desc(marketAlerts.createdAt));
+}
+
+export async function listEnabledAlertsForAsset(assetId: string) {
+  return db
+    .select()
+    .from(marketAlerts)
+    .where(and(eq(marketAlerts.assetId, assetId), eq(marketAlerts.enabled, true)));
+}
+
+export async function ownsNotificationChannels(userId: string, channelIds: string[]) {
+  if (!channelIds.length) return true;
+  const rows = await db
+    .select({ id: notificationChannels.id })
+    .from(notificationChannels)
+    .where(
+      and(eq(notificationChannels.userId, userId), inArray(notificationChannels.id, channelIds)),
+    );
+  return rows.length === new Set(channelIds).size;
+}
+
+export async function createMarketAlert(input: {
+  userId: string;
+  assetId: string;
+  region?: MarketRegion | null;
+  kind: MarketAlertKind;
+  threshold: number;
+  currency: MarketCurrency;
+  channelIds: string[];
+  cooldownMinutes: number;
+}) {
+  const [row] = await db
+    .insert(marketAlerts)
+    .values({
+      userId: input.userId,
+      assetId: input.assetId,
+      region: input.region ?? null,
+      kind: input.kind,
+      threshold: input.threshold,
+      currency: input.currency,
+      channelIds: input.channelIds,
+      cooldownMinutes: input.cooldownMinutes,
+    })
+    .returning();
+  return row;
+}
+
+export async function updateMarketAlert(
+  userId: string,
+  alertId: string,
+  patch: Partial<{
+    enabled: boolean;
+    threshold: number;
+    cooldownMinutes: number;
+    channelIds: string[];
+    region: MarketRegion | null;
+  }>,
+) {
+  const [row] = await db
+    .update(marketAlerts)
+    .set({ ...patch, updatedAt: new Date() })
+    .where(and(eq(marketAlerts.id, alertId), eq(marketAlerts.userId, userId)))
+    .returning();
+  return row ?? null;
+}
+
+export async function deleteMarketAlert(userId: string, alertId: string) {
+  const [row] = await db
+    .delete(marketAlerts)
+    .where(and(eq(marketAlerts.id, alertId), eq(marketAlerts.userId, userId)))
+    .returning({ id: marketAlerts.id });
+  return Boolean(row);
+}
+
+export async function markAlertTriggered(alertId: string, now = new Date()) {
+  await db
+    .update(marketAlerts)
+    .set({ lastTriggeredAt: now, updatedAt: now })
+    .where(and(eq(marketAlerts.id, alertId), or(isNull(marketAlerts.lastTriggeredAt), lte(marketAlerts.lastTriggeredAt, now))));
+}

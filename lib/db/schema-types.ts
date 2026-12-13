@@ -100,3 +100,34 @@ export interface ShareFeedFilter {
   starred?: boolean;
   view?: ContentView;
 }
+
+// ─── Market (Crypto / GPU / RAM price tracking) ───────────────
+
+export type MarketCategory = "crypto" | "gpu" | "ram";
+export type MarketRegion = "global" | "cn" | "us" | "eu" | "jp";
+export type MarketCurrency = "USD" | "CNY" | "EUR" | "JPY";
+export type MarketProvider =
+  | "crypto"
+  | "trendforce"
+  | "vramglass"
+  | "webhook";
+
+export interface MarketAssetSpecs {
+  msrpUsd?: number;
+  msrpCny?: number;
+  vramGb?: number;
+  memoryType?: string;
+  gen?: string;
+  capacityGb?: number;
+  freqMhz?: number;
+  unit?: string;
+}
+
+export type MarketAlertKind =
+  | "price_below"
+  | "price_above"
+  | "pct_drop_24h"
+  | "pct_rise_24h"
+  | "pct_drop_7d"
+  | "msrp_premium_below"
+  | "cn_us_spread_above";

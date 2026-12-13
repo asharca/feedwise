@@ -24,6 +24,7 @@ export function getJobQueue(name: string): Queue {
 
 export const getFeedFetchQueue = () => getJobQueue("feed.fetch");
 export const getHotFetchQueue = () => getJobQueue("hot.fetch");
+export const getMarketFetchQueue = () => getJobQueue("market.fetch");
 export const getMaintenanceQueue = () => getJobQueue("maintenance");
 
 /** Call after workers have drained: active jobs may still enqueue more work. */
@@ -44,6 +45,19 @@ export function enqueueHotFetch(key: string) {
     {
       jobId: `hot-${key}`,
       // Failed sources are retried by the scheduler with source-level backoff.
+      attempts: 1,
+      removeOnComplete: true,
+      removeOnFail: true,
+    },
+  );
+}
+
+export function enqueueMarketFetch(tickerId: string) {
+  return getMarketFetchQueue().add(
+    "fetch",
+    { tickerId },
+    {
+      jobId: `market-${tickerId}`,
       attempts: 1,
       removeOnComplete: true,
       removeOnFail: true,

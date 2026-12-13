@@ -33,6 +33,12 @@ export const queryKeys = {
     boards: (category: string) => ["hot", "boards", category] as const,
     trending: () => ["hot", "trending"] as const,
   },
+  market: {
+    all: ["market"] as const,
+    overview: (category: string, region: string) => ["market", "overview", category, region] as const,
+    history: (slug: string, range: string) => ["market", "history", slug, range] as const,
+    alerts: () => ["market", "alerts"] as const,
+  },
   search: {
     all: ["search"] as const,
     query: (params: Record<string, unknown>) => ["search", params] as const,
