@@ -183,10 +183,12 @@ export async function getArticleById(userId: string, articleId: string) {
       summary: articles.summary,
       aiSummary: articles.aiSummary,
       importance: articles.importance,
+      imageUrl: articles.imageUrl,
       publishedAt: articles.publishedAt,
       createdAt: articles.createdAt,
       isRead: sql<boolean>`coalesce(${userArticles.isRead}, false)`,
       isStarred: sql<boolean>`coalesce(${userArticles.isStarred}, false)`,
+      readProgress: sql<number>`coalesce(${userArticles.readProgress}, 0)`,
     })
     .from(articles)
     .innerJoin(feeds, eq(articles.feedId, feeds.id))
@@ -365,19 +367,22 @@ export async function markArticle(
   articleId: string,
   data: { isRead?: boolean; isStarred?: boolean; readProgress?: number },
 ) {
+  const now = new Date();
   await db
     .insert(userArticles)
     .values({
       userId,
       articleId,
       ...data,
-      ...(data.isRead ? { readAt: new Date() } : {}),
+      ...(data.isRead ? { readAt: now } : {}),
+      updatedAt: now,
     })
     .onConflictDoUpdate({
       target: [userArticles.userId, userArticles.articleId],
       set: {
         ...data,
-        ...(data.isRead ? { readAt: new Date() } : {}),
+        ...(data.isRead ? { readAt: now } : {}),
+        updatedAt: now,
       },
       setWhere: visibleState,
     });
@@ -509,12 +514,15 @@ export async function markAllRead(userId: string, feedId?: string, folderId?: st
 
   if (unread.length === 0) return;
 
+  const now = new Date();
   await db
     .insert(userArticles)
-    .values(unread.map((a) => ({ userId, articleId: a.id, isRead: true, readAt: new Date() })))
+    .values(
+      unread.map((a) => ({ userId, articleId: a.id, isRead: true, readAt: now, updatedAt: now })),
+    )
     .onConflictDoUpdate({
       target: [userArticles.userId, userArticles.articleId],
-      set: { isRead: true, readAt: new Date() },
+      set: { isRead: true, readAt: now, updatedAt: now },
       setWhere: visibleState,
     });
 }

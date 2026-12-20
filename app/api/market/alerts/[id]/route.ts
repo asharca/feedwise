@@ -14,22 +14,22 @@ const PatchAlertSchema = z.object({
   channelIds: z.array(z.string().uuid()).min(1).optional(),
 });
 
-export const PATCH = withAuth(async (req, { user, params }) => {
-  const { id } = await params;
+export const PATCH = withAuth(async (req, session, ctx) => {
+  const { id } = await ctx.params;
   const input = PatchAlertSchema.parse(await req.json().catch(() => null));
-  if (input.channelIds && !(await ownsNotificationChannels(user.id, input.channelIds))) {
+  if (input.channelIds && !(await ownsNotificationChannels(session.user.id, input.channelIds))) {
     return NextResponse.json({ success: false, error: "通知渠道不存在" }, { status: 400 });
   }
-  const updated = await updateMarketAlert(user.id, id, input);
+  const updated = await updateMarketAlert(session.user.id, id, input);
   if (!updated) {
     return NextResponse.json({ success: false, error: "告警不存在" }, { status: 404 });
   }
   return NextResponse.json({ success: true, data: updated });
 });
 
-export const DELETE = withAuth(async (_req, { user, params }) => {
-  const { id } = await params;
-  const deleted = await deleteMarketAlert(user.id, id);
+export const DELETE = withAuth(async (_req, session, ctx) => {
+  const { id } = await ctx.params;
+  const deleted = await deleteMarketAlert(session.user.id, id);
   if (!deleted) {
     return NextResponse.json({ success: false, error: "告警不存在" }, { status: 404 });
   }

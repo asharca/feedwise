@@ -1,6 +1,7 @@
 import { networkInterfaces } from "node:os";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { bearer } from "better-auth/plugins";
 import { db } from "@/lib/db";
 import { users, sessions, accounts, verifications } from "@/lib/db/schema";
 import { devLoginPlugin } from "./dev-login";
@@ -118,8 +119,9 @@ export function getAuth() {
         disableCSRFCheck: process.env.NODE_ENV !== "production",
       },
       trustedOrigins: buildTrustedOrigins(),
-      // Dev-only password-less user switcher. Empty in prod → endpoints 404.
-      plugins: DEV_LOGIN_ENABLED ? [devLoginPlugin()] : [],
+      // Enable bearer tokens for native mobile clients alongside cookie sessions.
+      // Dev-only password-less user switcher is never mounted in prod.
+      plugins: DEV_LOGIN_ENABLED ? [bearer(), devLoginPlugin()] : [bearer()],
     });
   }
   return _auth;

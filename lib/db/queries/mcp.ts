@@ -46,7 +46,16 @@ export async function searchArticles(userId: string, query: string, limit: numbe
     order by ts_rank_cd(a.search_tsv, ${tsquery}) desc, a.sort_at desc, a.id desc limit ${limit}`)
   ).rows;
 }
-export async function getArticle(userId: string, id: string) {
+export async function getArticle(
+  userId: string,
+  id: string,
+): Promise<{
+  id: string;
+  summary: string | null;
+  fullContentHtml: string | null;
+  contentHtml: string | null;
+  contentText: string | null;
+} | null> {
   const result = await db.execute<{
     id: string;
     summary: string | null;

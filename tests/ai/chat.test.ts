@@ -5,12 +5,13 @@ import type { LlmConfig } from "@/lib/digest/llm-config";
 import type { callChatWithTools } from "@/lib/digest/llm-chat";
 
 const llmConfig: LlmConfig = {
+  enabled: true,
   baseUrl: "https://api.example.com/v1",
   apiKey: "sk-test",
   model: "gpt-4o-mini",
   format: "openai",
-  cron: "0 8 * * *",
-  timezone: "Asia/Shanghai",
+  autoSummarize: true,
+  autoTag: false,
 };
 
 function makeDeps(overrides: Partial<ChatToolDeps> = {}): ChatToolDeps {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth/session";
 import { pickWidthTier, resizeImage } from "@/lib/images/resize-image";
+import { verifyImageProxySignature } from "@/lib/images/sign";
 import { readLimitedBytes, safeFetch } from "@/lib/net/safe-fetch";
 
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
@@ -31,13 +32,20 @@ function placeholderResponse() {
 }
 
 export async function GET(req: NextRequest) {
-  try {
-    await requireSession();
-  } catch {
-    return new NextResponse("Unauthorized", { status: 401 });
+  const url = req.nextUrl.searchParams.get("url");
+  const w = req.nextUrl.searchParams.get("w");
+  const exp = req.nextUrl.searchParams.get("exp");
+  const sig = req.nextUrl.searchParams.get("sig");
+
+  const hasValidSignature = Boolean(url) && verifyImageProxySignature(url!, w, exp, sig);
+  if (!hasValidSignature) {
+    try {
+      await requireSession();
+    } catch {
+      return new NextResponse("Unauthorized", { status: 401 });
+    }
   }
 
-  const url = req.nextUrl.searchParams.get("url");
   if (!url) {
     return new NextResponse("Missing url", { status: 400 });
   }

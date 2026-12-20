@@ -59,7 +59,9 @@ export async function getFeedFromSubscription(
   return row ?? null;
 }
 
-export async function findFeedByUrl(url: string) {
+export async function findFeedByUrl(
+  url: string,
+): Promise<{ id: string; url: string; lastFetchedAt: Date | null } | null> {
   const [feed] = await db
     .select({
       id: feeds.id,

@@ -5,7 +5,7 @@ import { getAssetHistory } from "@/lib/market/overview";
 
 const RangeSchema = z.enum(["24h", "7d", "30d", "90d"]);
 
-export const GET = withAuth(async (req, ctx) => {
+export const GET = withAuth(async (req, _session, ctx) => {
   const { slug } = await ctx.params;
   const range = RangeSchema.parse(new URL(req.url).searchParams.get("range") ?? "30d");
   const data = await getAssetHistory(slug, range);

@@ -243,10 +243,12 @@ export const userArticles = pgTable(
     readProgress: real("read_progress").default(0),
     /** Set by "hide" rule actions; hidden articles are excluded from lists and counts. */
     isHidden: boolean("is_hidden").notNull().default(false),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
   (t) => [
     unique().on(t.userId, t.articleId),
     index("user_articles_unread_idx").on(t.userId, t.isRead),
+    index("user_articles_user_updated_idx").on(t.userId, t.updatedAt),
   ],
 );
 
