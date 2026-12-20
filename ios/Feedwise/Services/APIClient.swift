@@ -1,0 +1,271 @@
+import Foundation
+
+enum APIError: LocalizedError {
+    case invalidURL
+    case unauthorized
+    case server(status: Int, message: String)
+    case decoding(Error)
+    case network(Error)
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidURL:
+            return "服务器地址无效"
+        case .unauthorized:
+            return "登录已过期，请重新登录"
+        case .server(_, let message):
+            return message
+        case .decoding(let error):
+            return "数据解析失败：\(error.localizedDescription)"
+        case .network(let error):
+            return error.localizedDescription
+        }
+    }
+}
+
+final class APIClient {
+    private let session: URLSession
+    private let baseURLProvider: () -> String
+    private let tokenProvider: () -> String?
+
+    init(
+        session: URLSession = .shared,
+        baseURLProvider: @escaping () -> String = { AppPreferences.serverURL },
+        tokenProvider: @escaping () -> String? = { KeychainStore.loadToken() }
+    ) {
+        self.session = session
+        self.baseURLProvider = baseURLProvider
+        self.tokenProvider = tokenProvider
+    }
+
+    private func makeURL(path: String, query: [URLQueryItem] = [], overrideBaseURL: String? = nil) throws -> URL {
+        let base = AppPreferences.normalizeServerURL(overrideBaseURL ?? baseURLProvider())
+        guard var components = URLComponents(string: base + path) else {
+            throw APIError.invalidURL
+        }
+        if !query.isEmpty {
+            components.queryItems = query
+        }
+        guard let url = components.url, let scheme = url.scheme, scheme == "http" || scheme == "https" else {
+            throw APIError.invalidURL
+        }
+        return url
+    }
+
+    private func request<T: Decodable>(
+        method: String = "GET",
+        path: String,
+        query: [URLQueryItem] = [],
+        body: Data? = nil,
+        authenticated: Bool = true
+    ) async throws -> T {
+        let url = try makeURL(path: path, query: query)
+        var req = URLRequest(url: url)
+        req.httpMethod = method
+        req.timeoutInterval = 45
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        if body != nil {
+            req.httpBody = body
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        if authenticated, let token = tokenProvider(), !token.isEmpty {
+            req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+
+        let (data, response): (Data, URLResponse)
+        do {
+            (data, response) = try await session.data(for: req)
+        } catch {
+            throw APIError.network(error)
+        }
+
+        guard let http = response as? HTTPURLResponse else {
+            throw APIError.server(status: 0, message: "无效的服务器响应")
+        }
+        if http.statusCode == 401 {
+            throw APIError.unauthorized
+        }
+
+        let decoder = FeedwiseDateDecoder.decoder
+        if let envelope = try? decoder.decode(APIEnvelope<T>.self, from: data) {
+            if !envelope.success || http.statusCode >= 400 {
+                throw APIError.server(
+                    status: http.statusCode,
+                    message: envelope.error ?? "请求失败（HTTP \(http.statusCode)）"
+                )
+            }
+            if let payload = envelope.data {
+                return payload
+            }
+            if let empty = EmptyData() as? T {
+                return empty
+            }
+            throw APIError.server(status: http.statusCode, message: "响应缺少 data 字段")
+        }
+
+        if http.statusCode >= 400 {
+            throw APIError.server(status: http.statusCode, message: "请求失败（HTTP \(http.statusCode)）")
+        }
+
+        do {
+            return try decoder.decode(T.self, from: data)
+        } catch {
+            throw APIError.decoding(error)
+        }
+    }
+
+    // MARK: - Auth
+
+    struct SignInBody: Encodable {
+        let email: String
+        let password: String
+        let rememberMe: Bool
+    }
+
+    struct AuthErrorBody: Decodable {
+        let message: String?
+        let error: String?
+    }
+
+    func signInWithEmail(serverURL: String, email: String, password: String) async throws -> String {
+        let url = try makeURL(path: "/api/auth/sign-in/email", overrideBaseURL: serverURL)
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 30
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        req.setValue(AppPreferences.normalizeServerURL(serverURL), forHTTPHeaderField: "Origin")
+        req.httpBody = try JSONEncoder().encode(SignInBody(email: email, password: password, rememberMe: true))
+
+        let (data, response): (Data, URLResponse)
+        do {
+            (data, response) = try await session.data(for: req)
+        } catch {
+            throw APIError.network(error)
+        }
+
+        guard let http = response as? HTTPURLResponse else {
+            throw APIError.server(status: 0, message: "无效的服务器响应")
+        }
+
+        if http.statusCode >= 400 {
+            let parsed = try? JSONDecoder().decode(AuthErrorBody.self, from: data)
+            throw APIError.server(
+                status: http.statusCode,
+                message: parsed?.message ?? parsed?.error ?? "登录失败（HTTP \(http.statusCode)）"
+            )
+        }
+
+        if let token = http.value(forHTTPHeaderField: "set-auth-token"), !token.isEmpty {
+            return token
+        }
+
+        struct SignInResponse: Decodable {
+            let token: String?
+        }
+        if let decoded = try? JSONDecoder().decode(SignInResponse.self, from: data),
+           let token = decoded.token, !token.isEmpty {
+            return token
+        }
+
+        throw APIError.server(status: http.statusCode, message: "服务器未返回 Bearer Token，请确认后端已启用 bearer 插件")
+    }
+
+    func fetchMe() async throws -> MobileMeResponse {
+        try await request(path: "/api/mobile/auth/me")
+    }
+
+    // MARK: - Sync & Mutations
+
+    func sync(cursor: String? = nil, afterSeq: Int? = nil, limit: Int = 100) async throws -> MobileSyncResponse {
+        var query = [URLQueryItem(name: "limit", value: String(limit))]
+        if let cursor {
+            query.append(URLQueryItem(name: "cursor", value: cursor))
+        }
+        if let afterSeq {
+            query.append(URLQueryItem(name: "afterSeq", value: String(afterSeq)))
+        }
+        return try await request(path: "/api/mobile/sync", query: query)
+    }
+
+    func pushMutations(_ mutations: [MobileMutationInput]) async throws -> MobileMutationsBatchResponse {
+        let body = try JSONEncoder().encode(MobileMutationsBatchRequest(mutations: mutations))
+        return try await request(method: "POST", path: "/api/mobile/mutations", body: body)
+    }
+
+    // MARK: - Articles
+
+    func fetchArticleDetail(id: String) async throws -> ArticleDetailDTO {
+        try await request(
+            path: "/api/articles/\(id)",
+            query: [URLQueryItem(name: "signImages", value: "1")]
+        )
+    }
+
+    func fetchFullText(id: String) async throws -> FullTextResponseDTO {
+        try await request(method: "POST", path: "/api/articles/\(id)/full-content")
+    }
+
+    func summarizeArticle(id: String) async throws -> SummarizeResponseDTO {
+        try await request(method: "POST", path: "/api/articles/\(id)/summarize")
+    }
+
+    func markAllRead(feedId: String? = nil, folderId: String? = nil) async throws {
+        var query: [URLQueryItem] = []
+        if let feedId { query.append(URLQueryItem(name: "feedId", value: feedId)) }
+        if let folderId { query.append(URLQueryItem(name: "folderId", value: folderId)) }
+        let _: EmptyData = try await request(method: "POST", path: "/api/articles/mark-all-read", query: query)
+    }
+
+    func searchArticles(query: String, unreadOnly: Bool = false, starredOnly: Bool = false) async throws -> ArticleListPageDTO {
+        var items = [
+            URLQueryItem(name: "search", value: query),
+            URLQueryItem(name: "limit", value: "50"),
+        ]
+        if unreadOnly { items.append(URLQueryItem(name: "unread", value: "true")) }
+        if starredOnly { items.append(URLQueryItem(name: "starred", value: "true")) }
+        return try await request(path: "/api/articles", query: items)
+    }
+
+    // MARK: - Feeds
+
+    func subscribeFeed(url: String, folderId: String? = nil) async throws -> SubscribeFeedResponseDTO {
+        var dict: [String: String] = ["url": url]
+        if let folderId { dict["folderId"] = folderId }
+        let body = try JSONSerialization.data(withJSONObject: dict)
+        return try await request(method: "POST", path: "/api/feeds", body: body)
+    }
+
+    func refreshFeed(id: String) async throws {
+        let _: EmptyData = try await request(method: "POST", path: "/api/feeds/\(id)/refresh")
+    }
+
+    // MARK: - Hot Lists
+
+    func fetchHotBoards(category: String = "all") async throws -> HotBoardsResponseDTO {
+        try await request(path: "/api/hot", query: [URLQueryItem(name: "category", value: category)])
+    }
+
+    func fetchHotTrending() async throws -> HotTrendingResponseDTO {
+        try await request(path: "/api/hot/trending")
+    }
+
+    // MARK: - Market
+
+    func fetchMarketOverview(category: String = "all", region: String = "all") async throws -> MarketOverviewResponseDTO {
+        try await request(
+            path: "/api/market/overview",
+            query: [
+                URLQueryItem(name: "category", value: category),
+                URLQueryItem(name: "region", value: region),
+            ]
+        )
+    }
+
+    func fetchMarketHistory(slug: String, range: String = "30d") async throws -> MarketHistoryResponseDTO {
+        try await request(
+            path: "/api/market/assets/\(slug)/history",
+            query: [URLQueryItem(name: "range", value: range)]
+        )
+    }
+}
