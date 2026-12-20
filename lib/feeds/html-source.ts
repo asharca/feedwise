@@ -3,6 +3,7 @@ import type { HtmlSourceConfig } from "@/lib/db/schema-types";
 import { absoluteUrl, sha1 } from "./item";
 import { fetchFeed } from "./fetcher";
 import { FeedError } from "./feed-error";
+import { getDefaultTimeoutMs } from "@/lib/net/safe-fetch";
 import type { ParsedFeed, ParsedArticle } from "./parser";
 
 export function parseHtmlSource(
@@ -61,7 +62,11 @@ export function parseHtmlSource(
   };
 }
 
-export async function previewHtmlSource(url: string, config: HtmlSourceConfig, timeoutMs = 15_000) {
+export async function previewHtmlSource(
+  url: string,
+  config: HtmlSourceConfig,
+  timeoutMs = getDefaultTimeoutMs(),
+) {
   const page = await fetchFeed(url, { html: true, timeoutMs });
   return parseHtmlSource(page.body ?? "", page.url, config, 20);
 }

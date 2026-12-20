@@ -1,3 +1,5 @@
+import { getDefaultTimeoutMs } from "@/lib/net/safe-fetch";
+
 const CACHE_TTL_MS = 1000 * 60 * 60 * 6; // 6 hours
 
 export interface RsshubRouteEntry {
@@ -29,9 +31,7 @@ export function getRsshubBaseUrl(): string {
   return (process.env.RSSHUB_BASE_URL || "https://rsshub.app").replace(/\/+$/, "");
 }
 
-export function flattenNamespaceRoutes(
-  json: Record<string, NamespacePayload>,
-): FlatRsshubRouteMap {
+export function flattenNamespaceRoutes(json: Record<string, NamespacePayload>): FlatRsshubRouteMap {
   const result: FlatRsshubRouteMap = {};
   for (const [nsKey, ns] of Object.entries(json)) {
     if (!ns.routes) continue;
@@ -48,16 +48,14 @@ export function clearRsshubCache(): void {
   cache = null;
 }
 
-export async function getRsshubCatalog(
-  fetchImpl: typeof fetch = fetch,
-): Promise<RsshubCatalog> {
+export async function getRsshubCatalog(fetchImpl: typeof fetch = fetch): Promise<RsshubCatalog> {
   const baseUrl = getRsshubBaseUrl();
   if (cache && cache.data.baseUrl === baseUrl && Date.now() - cache.at < CACHE_TTL_MS) {
     return cache.data;
   }
 
   const res = await fetchImpl(`${baseUrl}/api/namespace`, {
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(getDefaultTimeoutMs()),
   });
   if (!res.ok) {
     throw new Error(`RSSHub responded ${res.status}`);
@@ -95,11 +93,7 @@ export function filterRsshubRoutes(
   query: string,
   limit = 12,
 ): RsshubRouteEntry[] {
-  const terms = query
-    .trim()
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean);
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (terms.length === 0) return [];
 
   const scored: Array<{ entry: RsshubRouteEntry; score: number }> = [];

@@ -27,9 +27,16 @@ export class ResponseTooLargeError extends Error {
   }
 }
 
-export const DEFAULT_TIMEOUT_MS = 15_000;
+export const DEFAULT_TIMEOUT_MS = 45_000;
+const MIN_TIMEOUT_MS = 1_000;
+const AGENT_TIMEOUT_MS = 120_000;
 export const DEFAULT_MAX_BYTES = 10 * 1024 * 1024;
 const DEFAULT_MAX_REDIRECTS = 5;
+
+export function getDefaultTimeoutMs(): number {
+  const raw = Number(process.env.FEED_FETCH_TIMEOUT_MS);
+  return Number.isFinite(raw) && raw >= MIN_TIMEOUT_MS ? Math.floor(raw) : DEFAULT_TIMEOUT_MS;
+}
 
 /** True for globally routable unicast addresses only (IPv4-mapped IPv6 is unwrapped). */
 export function isPublicAddress(address: string): boolean {
@@ -67,10 +74,11 @@ export function guardedLookup(hostname: string, options: object, callback: Looku
 let _agent: Agent | null = null;
 function getAgent(): Agent {
   if (!_agent) {
+    const agentTimeoutMs = Math.max(AGENT_TIMEOUT_MS, getDefaultTimeoutMs());
     _agent = new Agent({
       connect: { lookup: guardedLookup as never },
-      headersTimeout: DEFAULT_TIMEOUT_MS,
-      bodyTimeout: DEFAULT_TIMEOUT_MS,
+      headersTimeout: agentTimeoutMs,
+      bodyTimeout: agentTimeoutMs,
     });
   }
   return _agent;
@@ -116,7 +124,7 @@ export async function safeFetch(
   options: SafeFetchOptions = {},
 ): Promise<Response> {
   const {
-    timeoutMs = DEFAULT_TIMEOUT_MS,
+    timeoutMs = getDefaultTimeoutMs(),
     maxRedirects = DEFAULT_MAX_REDIRECTS,
     signal,
     ...init

@@ -1,6 +1,8 @@
 import { dailyhot, type ProviderEntry } from "./providers/dailyhot";
+import { fetchDirectHotSource, hasDirectHotSource } from "./providers/direct";
 import { newsnow } from "./providers/newsnow";
 import { canonicalizeUrl } from "@/lib/digest/normalize-url";
+import { getDefaultTimeoutMs } from "@/lib/net/safe-fetch";
 import type { NormalizedHotItem } from "./types";
 
 function selectProvider(name = "dailyhot") {
@@ -50,6 +52,8 @@ export interface HotClientDeps {
   fetch: typeof fetch;
   baseUrl: string;
   provider?: string;
+  directFallback?: boolean;
+  timeoutMs?: number;
 }
 
 export async function fetchHotSource(
@@ -58,24 +62,44 @@ export async function fetchHotSource(
     fetch: globalThis.fetch,
     baseUrl: process.env.HOT_API_URL ?? "http://localhost:6688",
     provider: process.env.HOT_API_PROVIDER,
+    directFallback: true,
   },
 ): Promise<NormalizedHotItem[]> {
   const provider = selectProvider(deps.provider);
-  const response = await deps.fetch(`${deps.baseUrl.replace(/\/+$/, "")}${provider.path(key)}`, {
-    signal: AbortSignal.timeout(15_000),
-    headers: { Accept: "application/json" },
-    cache: "no-store",
-  });
-  if (response.status !== 200) throw new Error(`热榜源请求失败（HTTP ${response.status}）`);
-  let payload: unknown;
+  const timeoutMs = deps.timeoutMs ?? getDefaultTimeoutMs();
+  const canFallback = Boolean(deps.directFallback) && hasDirectHotSource(key);
+
+  let primaryError: unknown = null;
   try {
-    payload = await response.json();
-  } catch {
-    throw new Error("热榜源返回了无效的 JSON 数据");
+    const response = await deps.fetch(`${deps.baseUrl.replace(/\/+$/, "")}${provider.path(key)}`, {
+      signal: AbortSignal.timeout(timeoutMs),
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+    });
+    if (response.status !== 200) throw new Error(`热榜源请求失败（HTTP ${response.status}）`);
+    let payload: unknown;
+    try {
+      payload = await response.json();
+    } catch {
+      throw new Error("热榜源返回了无效的 JSON 数据");
+    }
+    let items: NormalizedHotItem[];
+    try {
+      items = normalizeEntries(provider.entries(payload, key));
+    } catch {
+      throw new Error("热榜源返回了无效的数据格式");
+    }
+    if (items.length > 0 || !canFallback) return items;
+  } catch (err) {
+    if (!canFallback) throw err;
+    primaryError = err;
   }
+
   try {
-    return normalizeEntries(provider.entries(payload, key));
-  } catch {
-    throw new Error("热榜源返回了无效的数据格式");
+    const fallbackItems = normalizeEntries(await fetchDirectHotSource(key, deps.fetch, timeoutMs));
+    if (fallbackItems.length > 0) return fallbackItems;
+    throw new Error(`直连热榜源返回为空：${key}`);
+  } catch (fallbackErr) {
+    throw primaryError ?? fallbackErr;
   }
 }

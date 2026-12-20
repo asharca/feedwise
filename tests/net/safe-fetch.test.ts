@@ -5,6 +5,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { Response } from "undici";
 import {
   assertFetchableUrl,
+  DEFAULT_TIMEOUT_MS,
+  getDefaultTimeoutMs,
   guardedLookup,
   isPublicAddress,
   readLimitedBytes,
@@ -162,4 +164,30 @@ describe("readLimitedBytes", () => {
     });
     expect(await readLimitedText(response)).toBe("你好");
   });
+});
+
+describe("getDefaultTimeoutMs", () => {
+  afterEach(() => {
+    delete process.env.FEED_FETCH_TIMEOUT_MS;
+  });
+
+  it("defaults to 45000ms", () => {
+    expect(DEFAULT_TIMEOUT_MS).toBe(45_000);
+    expect(getDefaultTimeoutMs()).toBe(45_000);
+  });
+
+  it("uses FEED_FETCH_TIMEOUT_MS when valid and >= 1000ms", () => {
+    process.env.FEED_FETCH_TIMEOUT_MS = "60000";
+    expect(getDefaultTimeoutMs()).toBe(60_000);
+    process.env.FEED_FETCH_TIMEOUT_MS = "15000.9";
+    expect(getDefaultTimeoutMs()).toBe(15_000);
+  });
+
+  it.each(["", "abc", "0", "999", "-5000", "NaN"])(
+    "falls back to default for invalid value %j",
+    (value) => {
+      process.env.FEED_FETCH_TIMEOUT_MS = value;
+      expect(getDefaultTimeoutMs()).toBe(45_000);
+    },
+  );
 });
