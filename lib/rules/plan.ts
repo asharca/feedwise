@@ -11,6 +11,7 @@ export interface RuleItem extends RuleSubject {
 interface Rule {
   name: string;
   userId: string;
+  scope?: "article" | "hot";
   matchMode: RuleMatchMode;
   actions: RuleAction[];
   conditions: RuleCondition[];
@@ -19,6 +20,16 @@ interface Rule {
 export function notifications(rule: Rule, hits: RuleItem[], readerUrl: string): NotifyJob[] {
   if (!hits.length) return [];
   const channels = new Set(rule.actions.flatMap((a) => (a.type === "notify" ? a.channelIds : [])));
+  const isHot = rule.scope === "hot" || Boolean(hits[0]?.hotSource);
+  const deepLink = isHot
+    ? hits.length === 1
+      ? `feedwise://hot/${encodeURIComponent(hits[0].hotSource ?? "all")}${
+          hits[0].url ? `?url=${encodeURIComponent(hits[0].url)}` : ""
+        }`
+      : "feedwise://hot"
+    : hits.length === 1
+      ? `feedwise://article/${encodeURIComponent(hits[0].id)}`
+      : "feedwise://reader";
   const message = {
     title: hits.length === 1 ? hits[0].title : `「${rule.name}」命中 ${hits.length} 条`,
     body: hits
@@ -26,6 +37,7 @@ export function notifications(rule: Rule, hits: RuleItem[], readerUrl: string): 
       .map((item) => item.title)
       .join("\n"),
     url: hits.length === 1 ? (hits[0].url ?? readerUrl) : readerUrl,
+    deepLink,
     source: rule.name,
   };
   return Array.from(channels, (channelId) => ({ userId: rule.userId, channelId, message }));

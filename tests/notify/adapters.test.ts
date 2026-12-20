@@ -61,6 +61,21 @@ describe("outbound notification requests", () => {
       url: message.url,
     });
   });
+  it("bark uses deepLink when openInApp is true and falls back to url otherwise", async () => {
+    const t1 = transport({ code: 200 });
+    await channels.bark.send(
+      { deviceKey: "device", openInApp: "true" },
+      { ...message, deepLink: "feedwise://hot/zhihu?url=https%3A%2F%2Fnews.example%2Fitem" },
+      t1.ctx,
+    );
+    expect(JSON.parse(t1.sent().body).url).toBe(
+      "feedwise://hot/zhihu?url=https%3A%2F%2Fnews.example%2Fitem",
+    );
+
+    const t2 = transport({ code: 200 });
+    await channels.bark.send({ deviceKey: "device", openInApp: "true" }, message, t2.ctx);
+    expect(JSON.parse(t2.sent().body).url).toBe(message.url);
+  });
   it("ntfy posts the text body, including a safe UTF-8 Title and optional bearer", async () => {
     const t = transport({});
     await channels.ntfy.send({ topic: "feed", token: "abc" }, message, t.ctx);

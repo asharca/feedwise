@@ -15,11 +15,22 @@ export const secretFields: Record<NotificationChannelType, readonly string[]> = 
   dingtalk: ["webhookUrl", "secret"],
   wecom: ["webhookUrl"],
   webpush: [],
+  apns: [],
 };
 const name = z.string().trim().min(1).max(100);
 const config = z.record(z.string(), z.string());
 export const createSchema = z.strictObject({
-  type: z.enum(["webhook", "telegram", "bark", "ntfy", "feishu", "dingtalk", "wecom", "webpush"]),
+  type: z.enum([
+    "webhook",
+    "telegram",
+    "bark",
+    "ntfy",
+    "feishu",
+    "dingtalk",
+    "wecom",
+    "webpush",
+    "apns",
+  ]),
   name,
   config,
 });
@@ -38,7 +49,7 @@ export function mergeConfig(type: NotificationChannelType, stored: Config, patch
 }
 
 export function sealConfig(type: NotificationChannelType, parsed: Config) {
-  return type === "webpush" ? null : encryptSecret(JSON.stringify(parsed));
+  return type === "webpush" || type === "apns" ? null : encryptSecret(JSON.stringify(parsed));
 }
 export function openConfig(row: ChannelRow): Config {
   return row.config === null ? {} : config.parse(JSON.parse(decryptSecret(row.config)));

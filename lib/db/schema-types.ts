@@ -88,7 +88,8 @@ export type NotificationChannelType =
   | "feishu"
   | "dingtalk"
   | "wecom"
-  | "webpush";
+  | "webpush"
+  | "apns";
 
 // ─── Shared RSS output ────────────────────────────────────────
 
@@ -106,11 +107,7 @@ export interface ShareFeedFilter {
 export type MarketCategory = "crypto" | "gpu" | "ram";
 export type MarketRegion = "global" | "cn" | "us" | "eu" | "jp";
 export type MarketCurrency = "USD" | "CNY" | "EUR" | "JPY";
-export type MarketProvider =
-  | "crypto"
-  | "trendforce"
-  | "vramglass"
-  | "webhook";
+export type MarketProvider = "crypto" | "trendforce" | "vramglass" | "webhook";
 
 export interface MarketAssetSpecs {
   msrpUsd?: number;

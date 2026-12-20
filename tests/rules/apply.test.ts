@@ -47,7 +47,13 @@ describe("ingest integration", () => {
     expect(enqueueNotification).toHaveBeenCalledExactlyOnceWith({
       userId: "u",
       channelId: "c",
-      message: { title: "new", body: "new", url: items[1].url, source: "today" },
+      message: {
+        title: "new",
+        body: "new",
+        url: items[1].url,
+        deepLink: "feedwise://hot/source?url=https%3A%2F%2Fnews.example%2Fnew",
+        source: "today",
+      },
     });
   });
 

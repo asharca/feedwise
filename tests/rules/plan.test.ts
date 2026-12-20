@@ -44,7 +44,13 @@ it("merges states across rules without mixing subscribers or duplicate tag/full-
     {
       userId: "alice",
       channelId: "chan",
-      message: { title: "News 0", body: "News 0", url: items[0].url, source: "books" },
+      message: {
+        title: "News 0",
+        body: "News 0",
+        url: items[0].url,
+        deepLink: "feedwise://article/0",
+        source: "books",
+      },
     },
   ]);
 });
@@ -65,7 +71,26 @@ it("queues once per matching (rule, channel); aggregate counts all hits but list
     title: "「books」命中 7 条",
     body: "News 0\nNews 1\nNews 2\nNews 3\nNews 4",
     url: reader,
+    deepLink: "feedwise://reader",
     source: "books",
   });
   expect(notifications(rule, [], reader)).toEqual([]);
+  const hotRule = { ...rule, scope: "hot" as const, conditions: [] };
+  expect(
+    notifications(
+      hotRule,
+      [{ id: "h1", title: "Hot 1", url: "https://news.example/h1", hotSource: "zhihu" }],
+      reader,
+    )[0].message.deepLink,
+  ).toBe("feedwise://hot/zhihu?url=https%3A%2F%2Fnews.example%2Fh1");
+  expect(
+    notifications(
+      hotRule,
+      [
+        { id: "h1", title: "Hot 1", url: "https://news.example/h1", hotSource: "zhihu" },
+        { id: "h2", title: "Hot 2", url: "https://news.example/h2", hotSource: "weibo" },
+      ],
+      reader,
+    )[0].message.deepLink,
+  ).toBe("feedwise://hot");
 });

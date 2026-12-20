@@ -191,6 +191,12 @@ export const CHANNEL_TYPES: readonly ChannelTypeDef[] = [
     description: "直接向当前账号所有已开启浏览器推送的设备发送系统通知，无需额外配置字段。",
     fields: [],
   },
+  {
+    type: "apns",
+    label: "iOS 原生推送（APNs）",
+    description: "直接向当前账号所有已注册的 Feedwise iOS 设备发送系统级推送通知。",
+    fields: [],
+  },
 ];
 
 export const CHANNEL_TYPE_MAP: Record<NotificationChannelType, ChannelTypeDef> = {
@@ -202,6 +208,7 @@ export const CHANNEL_TYPE_MAP: Record<NotificationChannelType, ChannelTypeDef> =
   dingtalk: CHANNEL_TYPES[5],
   wecom: CHANNEL_TYPES[6],
   webpush: CHANNEL_TYPES[7],
+  apns: CHANNEL_TYPES[8],
 };
 
 export function getInitialChannelValues(

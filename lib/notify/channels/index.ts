@@ -1,4 +1,5 @@
 import type { NotificationChannelType } from "@/lib/db/schema-types";
+import { apns } from "./apns";
 import { bark } from "./bark";
 import { dingtalk } from "./dingtalk";
 import { feishu } from "./feishu";
@@ -17,4 +18,5 @@ export const channels = {
   dingtalk,
   wecom,
   webpush,
+  apns,
 } satisfies Record<NotificationChannelType, unknown>;

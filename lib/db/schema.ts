@@ -491,7 +491,7 @@ export const notificationChannels = pgTable(
       .notNull(),
     type: varchar("type", { length: 20 }).$type<NotificationChannelType>().notNull(),
     name: varchar("name", { length: 100 }).notNull(),
-    /** Channel-specific JSON, encrypted with lib/crypto/secrets. Null for webpush. */
+    /** Channel-specific JSON, encrypted with lib/crypto/secrets. Null for webpush / apns. */
     config: text("config"),
     enabled: boolean("enabled").notNull().default(true),
     lastError: text("last_error"),
@@ -516,6 +516,26 @@ export const pushSubscriptions = pgTable(
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (t) => [index("push_subscriptions_user_idx").on(t.userId)],
+);
+
+export const apnsDevices = pgTable(
+  "apns_devices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    deviceToken: varchar("device_token", { length: 256 }).notNull().unique(),
+    environment: varchar("environment", { length: 16 })
+      .$type<"production" | "sandbox">()
+      .notNull()
+      .default("production"),
+    bundleId: varchar("bundle_id", { length: 128 }).notNull().default("top.ashark.feedwise"),
+    deviceName: varchar("device_name", { length: 120 }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => [index("apns_devices_user_idx").on(t.userId)],
 );
 
 // ─── Third-party client access (Google Reader / Fever APIs) ────

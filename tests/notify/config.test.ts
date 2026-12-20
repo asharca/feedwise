@@ -17,6 +17,7 @@ const inputs: Array<[NotificationChannelType, Record<string, string>, string[]]>
   ["feishu", { webhookUrl: "https://b.example/robot", secret: "signed" }, ["webhookUrl", "secret"]],
   ["wecom", { webhookUrl: "https://c.example/robot" }, ["webhookUrl"]],
   ["webpush", {}, []],
+  ["apns", {}, []],
 ];
 it.each(inputs)(
   "masks %s secrets only, preserving them on empty and omitted PATCH",
@@ -35,7 +36,7 @@ it.each(inputs)(
       updatedAt: new Date(),
       config: sealConfig(type, parsed),
     };
-    if (type !== "webpush") expect(row.config).toMatch(/^v1:/);
+    if (type !== "webpush" && type !== "apns") expect(row.config).toMatch(/^v1:/);
     expect(openConfig(row)).toEqual(parsed);
     const dto = channelDto(row);
     expect(dto).not.toHaveProperty("userId");

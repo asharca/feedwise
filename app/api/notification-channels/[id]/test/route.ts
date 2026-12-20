@@ -12,6 +12,7 @@ export const POST = withAuth(async (_req, { user }, ctx) => {
     await sendToChannel(row, {
       title: "Feedwise 测试通知",
       body: "通知渠道连接正常。",
+      deepLink: "feedwise://hot",
       source: "Feedwise",
     });
   } catch (error) {

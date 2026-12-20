@@ -2,6 +2,7 @@ export interface NotifyMessage {
   title: string;
   body: string;
   url?: string;
+  deepLink?: string;
   source?: string;
 }
 
