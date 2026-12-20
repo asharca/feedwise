@@ -268,4 +268,71 @@ final class APIClient {
             query: [URLQueryItem(name: "range", value: range)]
         )
     }
+
+    // MARK: - Rules & Hot-Topic Push
+
+    func fetchRules() async throws -> [RuleDTO] {
+        try await request(path: "/api/rules")
+    }
+
+    func createRule(_ payload: RuleCreateRequest) async throws -> RuleDTO {
+        let body = try JSONEncoder().encode(payload)
+        return try await request(method: "POST", path: "/api/rules", body: body)
+    }
+
+    func updateRule(id: String, patch: RulePatchRequest) async throws -> RuleDTO {
+        let body = try JSONEncoder().encode(patch)
+        return try await request(method: "PATCH", path: "/api/rules/\(id)", body: body)
+    }
+
+    func deleteRule(id: String) async throws {
+        let _: EmptyData = try await request(method: "DELETE", path: "/api/rules/\(id)")
+    }
+
+    // MARK: - Notification Channels
+
+    func fetchNotificationChannels() async throws -> [NotificationChannelDTO] {
+        try await request(path: "/api/notification-channels")
+    }
+
+    func createNotificationChannel(_ payload: ChannelCreateRequest) async throws -> NotificationChannelDTO {
+        let body = try JSONEncoder().encode(payload)
+        return try await request(method: "POST", path: "/api/notification-channels", body: body)
+    }
+
+    func updateNotificationChannel(id: String, patch: ChannelPatchRequest) async throws -> NotificationChannelDTO {
+        let body = try JSONEncoder().encode(patch)
+        return try await request(method: "PATCH", path: "/api/notification-channels/\(id)", body: body)
+    }
+
+    func deleteNotificationChannel(id: String) async throws {
+        let _: EmptyData = try await request(method: "DELETE", path: "/api/notification-channels/\(id)")
+    }
+
+    func testNotificationChannel(id: String) async throws {
+        let _: EmptyData = try await request(method: "POST", path: "/api/notification-channels/\(id)/test")
+    }
+
+    // MARK: - Mobile APNs Devices
+
+    func fetchMobileDevices() async throws -> MobileDevicesResponseDTO {
+        try await request(path: "/api/mobile/devices")
+    }
+
+    func registerMobileDevice(_ payload: RegisterDeviceRequest) async throws -> RegisterDeviceResponseDTO {
+        let body = try JSONEncoder().encode(payload)
+        return try await request(method: "POST", path: "/api/mobile/devices", body: body)
+    }
+
+    func unregisterMobileDevice(token: String) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["deviceToken": token])
+        let _: EmptyData = try await request(method: "DELETE", path: "/api/mobile/devices", body: body)
+    }
+
+    // MARK: - AI Chat
+
+    func sendAiChat(messages: [AiChatTurnDTO]) async throws -> AiChatResponseDTO {
+        let body = try JSONEncoder().encode(["messages": messages])
+        return try await request(method: "POST", path: "/api/ai/chat", body: body)
+    }
 }

@@ -400,3 +400,230 @@ struct MarketHistoryPointDTO: Decodable, Identifiable {
     let priceUsd: Double
     let priceCny: Double
 }
+
+// MARK: - Rules & Hot-Topic Push
+
+struct RuleConditionDTO: Codable, Equatable, Hashable {
+    var field: String
+    var op: String
+    var value: String
+}
+
+enum RuleActionDTO: Codable, Equatable, Hashable {
+    case markRead
+    case star
+    case hide
+    case fetchFullText
+    case addTag(tagId: String)
+    case notify(channelIds: [String])
+
+    private enum CodingKeys: String, CodingKey {
+        case type, tagId, channelIds
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let type = try container.decode(String.self, forKey: .type)
+        switch type {
+        case "markRead":
+            self = .markRead
+        case "star":
+            self = .star
+        case "hide":
+            self = .hide
+        case "fetchFullText":
+            self = .fetchFullText
+        case "addTag":
+            let tagId = try container.decode(String.self, forKey: .tagId)
+            self = .addTag(tagId: tagId)
+        case "notify":
+            let channelIds = try container.decode([String].self, forKey: .channelIds)
+            self = .notify(channelIds: channelIds)
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .type,
+                in: container,
+                debugDescription: "Unknown rule action type: \(type)"
+            )
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case .markRead:
+            try container.encode("markRead", forKey: .type)
+        case .star:
+            try container.encode("star", forKey: .type)
+        case .hide:
+            try container.encode("hide", forKey: .type)
+        case .fetchFullText:
+            try container.encode("fetchFullText", forKey: .type)
+        case .addTag(let tagId):
+            try container.encode("addTag", forKey: .type)
+            try container.encode(tagId, forKey: .tagId)
+        case .notify(let channelIds):
+            try container.encode("notify", forKey: .type)
+            try container.encode(channelIds, forKey: .channelIds)
+        }
+    }
+}
+
+struct RuleDTO: Decodable, Identifiable, Equatable {
+    let id: String
+    let name: String
+    let enabled: Bool
+    let scope: String
+    let matchMode: String
+    let conditions: [RuleConditionDTO]
+    let actions: [RuleActionDTO]
+    let position: Int
+    let createdAt: Date?
+    let updatedAt: Date?
+
+    var notifyChannelIds: [String] {
+        actions.flatMap { action in
+            if case .notify(let ids) = action { return ids }
+            return []
+        }
+    }
+}
+
+struct RuleCreateRequest: Encodable {
+    let name: String
+    let enabled: Bool
+    let scope: String
+    let matchMode: String
+    let conditions: [RuleConditionDTO]
+    let actions: [RuleActionDTO]
+}
+
+struct RulePatchRequest: Encodable {
+    let name: String?
+    let enabled: Bool?
+    let matchMode: String?
+    let conditions: [RuleConditionDTO]?
+    let actions: [RuleActionDTO]?
+
+    init(
+        name: String? = nil,
+        enabled: Bool? = nil,
+        matchMode: String? = nil,
+        conditions: [RuleConditionDTO]? = nil,
+        actions: [RuleActionDTO]? = nil
+    ) {
+        self.name = name
+        self.enabled = enabled
+        self.matchMode = matchMode
+        self.conditions = conditions
+        self.actions = actions
+    }
+}
+
+// MARK: - Notification Channels
+
+struct NotificationChannelDTO: Decodable, Identifiable, Equatable {
+    let id: String
+    let type: String
+    let name: String
+    let enabled: Bool
+    let config: [String: String]
+    let configuredSecrets: [String]
+    let lastError: String?
+    let lastSentAt: Date?
+    let createdAt: Date?
+
+    var typeDisplayName: String {
+        switch type {
+        case "apns": return "iOS 推送 (APNs)"
+        case "bark": return "Bark"
+        case "telegram": return "Telegram"
+        case "feishu": return "飞书"
+        case "dingtalk": return "钉钉"
+        case "wecom": return "企业微信"
+        case "ntfy": return "ntfy"
+        case "webhook": return "Webhook"
+        case "webpush": return "浏览器推送"
+        default: return type
+        }
+    }
+}
+
+struct ChannelCreateRequest: Encodable {
+    let type: String
+    let name: String
+    let config: [String: String]
+}
+
+struct ChannelPatchRequest: Encodable {
+    let name: String?
+    let enabled: Bool?
+    let config: [String: String]?
+
+    init(name: String? = nil, enabled: Bool? = nil, config: [String: String]? = nil) {
+        self.name = name
+        self.enabled = enabled
+        self.config = config
+    }
+}
+
+// MARK: - Mobile APNs Devices
+
+struct MobileDeviceDTO: Decodable, Identifiable, Equatable {
+    let id: String
+    let deviceToken: String
+    let environment: String
+    let bundleId: String
+    let deviceName: String?
+    let createdAt: Date?
+    let updatedAt: Date?
+}
+
+struct MobileDevicesResponseDTO: Decodable {
+    let devices: [MobileDeviceDTO]
+    let apnsConfigured: Bool
+}
+
+struct RegisterDeviceRequest: Encodable {
+    let deviceToken: String
+    let environment: String
+    let bundleId: String
+    let deviceName: String?
+    let ensureChannel: Bool
+}
+
+struct RegisterDeviceResponseDTO: Decodable {
+    let device: MobileDeviceDTO
+    let channel: NotificationChannelDTO?
+    let apnsConfigured: Bool
+}
+
+// MARK: - AI Chat
+
+struct AiChatTurnDTO: Codable, Equatable {
+    let role: String
+    let content: String
+}
+
+struct AiChatCitedArticleDTO: Decodable, Identifiable, Equatable {
+    let id: String
+    let title: String
+    let feedTitle: String
+    let url: String?
+    let summary: String
+}
+
+struct AiChatToolActivityDTO: Decodable, Identifiable, Equatable {
+    var id: String { "\(name)-\(label)-\(status)-\(detail ?? "")" }
+    let name: String
+    let label: String
+    let status: String
+    let detail: String?
+}
+
+struct AiChatResponseDTO: Decodable {
+    let reply: String
+    let articles: [AiChatCitedArticleDTO]
+    let activities: [AiChatToolActivityDTO]
+    let mutatedDomains: [String]
+}

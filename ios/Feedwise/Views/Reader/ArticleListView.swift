@@ -33,7 +33,7 @@ struct ArticleListView: View {
         case .view(let v):
             switch v {
             case "social": return "社交"
-            case "image": return "图片"
+            case "picture": return "图片"
             case "video": return "视频"
             case "audio": return "音频"
             default: return "文章"

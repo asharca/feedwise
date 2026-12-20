@@ -9,22 +9,62 @@ settings:
     SWIFT_VERSION: "5.0"
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
     TARGETED_DEVICE_FAMILY: "1,2"
-    MARKETING_VERSION: "1.0.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "1.1.0"
+    CURRENT_PROJECT_VERSION: "2"
 targets:
   Feedwise:
     type: application
     platform: iOS
     sources:
       - path: Feedwise
+      - path: Shared
+    dependencies:
+      - target: FeedwiseShareExtension
+        embed: true
+      - target: FeedwiseWidgets
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: top.ashark.feedwise
         INFOPLIST_FILE: Feedwise/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Feedwise/Feedwise.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ENABLE_PREVIEWS: YES
         GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_STYLE: Automatic
+  FeedwiseShareExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: FeedwiseShareExtension
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: top.ashark.feedwise.share
+        INFOPLIST_FILE: FeedwiseShareExtension/Info.plist
+        CODE_SIGN_ENTITLEMENTS: FeedwiseShareExtension/FeedwiseShareExtension.entitlements
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        CODE_SIGN_STYLE: Automatic
+  FeedwiseWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: FeedwiseWidgets
+      - path: Shared
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: top.ashark.feedwise.widgets
+        INFOPLIST_FILE: FeedwiseWidgets/Info.plist
+        CODE_SIGN_ENTITLEMENTS: FeedwiseWidgets/FeedwiseWidgets.entitlements
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
         CODE_SIGN_STYLE: Automatic
   FeedwiseTests:
     type: bundle.unit-test
@@ -44,6 +84,8 @@ schemes:
     build:
       targets:
         Feedwise: all
+        FeedwiseShareExtension: all
+        FeedwiseWidgets: all
         FeedwiseTests: [test]
     test:
       gatherCoverageData: false

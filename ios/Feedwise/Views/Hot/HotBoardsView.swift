@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 struct HotBoardsView: View {
     let apiClient: APIClient
@@ -10,6 +11,10 @@ struct HotBoardsView: View {
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var browserURL: IdentifiableURL?
+    @State private var showHotPushRules = false
+    @State private var ruleSeed: HotRuleDraftSeed?
+
+    private var router: DeepLinkRouter { .shared }
 
     private let categories: [(id: String, name: String)] = [
         ("all", "全部"),
@@ -49,6 +54,24 @@ struct HotBoardsView: View {
                                     .onTapGesture {
                                         if let raw = cluster.sources.first?.url, let url = URL(string: raw) {
                                             browserURL = IdentifiableURL(url: url)
+                                        }
+                                    }
+                                    .contextMenu {
+                                        Button {
+                                            let snippet = String(cluster.title.prefix(12))
+                                            ruleSeed = HotRuleDraftSeed(
+                                                name: snippet,
+                                                keyword: snippet,
+                                                sourceKey: cluster.sources.first?.source.key
+                                            )
+                                            showHotPushRules = true
+                                        } label: {
+                                            Label("创建热点推送规则", systemImage: "bell.badge.plus")
+                                        }
+                                        if let raw = cluster.sources.first?.url, let url = URL(string: raw) {
+                                            ShareLink(item: url) {
+                                                Label("分享链接", systemImage: "square.and.arrow.up")
+                                            }
                                         }
                                     }
                                 }
@@ -152,6 +175,38 @@ struct HotBoardsView: View {
                                     }
                                     .padding(.vertical, 2)
                                 }
+                                .contextMenu {
+                                    Button {
+                                        let snippet = String(item.title.prefix(12))
+                                        ruleSeed = HotRuleDraftSeed(
+                                            name: snippet,
+                                            keyword: snippet,
+                                            sourceKey: board.source.key
+                                        )
+                                        showHotPushRules = true
+                                    } label: {
+                                        Label("创建热点推送规则", systemImage: "bell.badge.plus")
+                                    }
+                                    if let url = URL(string: item.url) {
+                                        ShareLink(item: url) {
+                                            Label("分享链接", systemImage: "square.and.arrow.up")
+                                        }
+                                    }
+                                }
+                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                    Button {
+                                        let snippet = String(item.title.prefix(12))
+                                        ruleSeed = HotRuleDraftSeed(
+                                            name: snippet,
+                                            keyword: snippet,
+                                            sourceKey: board.source.key
+                                        )
+                                        showHotPushRules = true
+                                    } label: {
+                                        Label("订阅推送", systemImage: "bell.badge.plus")
+                                    }
+                                    .tint(.orange)
+                                }
                             }
                         }
                     }
@@ -162,16 +217,67 @@ struct HotBoardsView: View {
             }
             .listStyle(.insetGrouped)
             .navigationTitle("热榜")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        ruleSeed = nil
+                        showHotPushRules = true
+                    } label: {
+                        Image(systemName: "bell.badge")
+                    }
+                    .accessibilityLabel("热点推送规则")
+                }
+            }
             .refreshable { await loadData() }
             .sheet(item: $browserURL) { item in
                 SafariView(url: item.url)
                     .ignoresSafeArea()
             }
+            .sheet(isPresented: $showHotPushRules, onDismiss: { ruleSeed = nil }) {
+                NavigationStack {
+                    HotPushRulesView(apiClient: apiClient, initialSeed: ruleSeed)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("关闭") { showHotPushRules = false }
+                            }
+                        }
+                }
+            }
             .task {
                 if boards.isEmpty {
                     await loadData()
                 }
+                consumePendingDeepLink()
             }
+            .onChange(of: router.pendingHotSourceKey) { _, _ in
+                consumePendingDeepLink()
+            }
+            .onChange(of: router.pendingHotURL) { _, _ in
+                consumePendingDeepLink()
+            }
+            .onChange(of: router.showHotPushRules) { _, shouldShow in
+                if shouldShow {
+                    router.showHotPushRules = false
+                    ruleSeed = nil
+                    showHotPushRules = true
+                }
+            }
+        }
+    }
+
+    private func consumePendingDeepLink() {
+        if let src = router.pendingHotSourceKey {
+            selectedKey = src
+            router.pendingHotSourceKey = nil
+        }
+        if let url = router.pendingHotURL {
+            router.pendingHotURL = nil
+            browserURL = IdentifiableURL(url: url)
+        }
+        if router.showHotPushRules {
+            router.showHotPushRules = false
+            ruleSeed = nil
+            showHotPushRules = true
         }
     }
 
@@ -188,6 +294,29 @@ struct HotBoardsView: View {
             if selectedKey == nil {
                 selectedKey = boards.first?.source.key
             }
+            let widgetItems: [WidgetHotItem] = trendingRes.crossPlatform.prefix(4).compactMap { cluster in
+                guard let first = cluster.sources.first else { return nil }
+                return WidgetHotItem(
+                    id: "\(first.source.key)-\(first.rank)-\(cluster.title.prefix(12))",
+                    title: cluster.title,
+                    sourceKey: first.source.key,
+                    sourceName: first.source.name,
+                    url: first.url
+                )
+            }
+            let fallbackItems: [WidgetHotItem] = boardsRes.boards.flatMap { board in
+                board.items.prefix(2).map { item in
+                    WidgetHotItem(
+                        id: item.id,
+                        title: item.title,
+                        sourceKey: board.source.key,
+                        sourceName: board.source.name,
+                        url: item.url
+                    )
+                }
+            }
+            SharedStore.updateHotItems(widgetItems.isEmpty ? Array(fallbackItems.prefix(6)) : widgetItems)
+            WidgetCenter.shared.reloadAllTimelines()
         } catch {
             errorMessage = error.localizedDescription
         }

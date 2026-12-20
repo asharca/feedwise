@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 struct ArticleDetailView: View {
@@ -19,6 +20,11 @@ struct ArticleDetailView: View {
     @State private var isSummarizing = false
     @State private var actionError: String?
     @State private var browserURL: IdentifiableURL?
+
+    private var speechPlayer: SpeechPlayer { .shared }
+    private var isSpeakingThisArticle: Bool {
+        speechPlayer.isPlaying && speechPlayer.currentArticleId == article.id
+    }
 
     private var metaLine: String {
         let df = DateFormatter()
@@ -66,6 +72,35 @@ struct ArticleDetailView: View {
                     .foregroundStyle(.red)
                     .padding(.horizontal, 16)
                     .padding(.bottom, 6)
+            }
+
+            if isSpeakingThisArticle {
+                HStack(spacing: 12) {
+                    Image(systemName: "waveform")
+                        .foregroundStyle(Color.accentColor)
+                    Text(speechPlayer.isPaused ? "已暂停朗读" : "正在朗读…")
+                        .font(.caption.weight(.medium))
+                    Spacer()
+                    Button("\(String(format: "%.2g", speechPlayer.rateMultiplier))x") {
+                        speechPlayer.cycleRate()
+                    }
+                    .font(.caption.monospacedDigit())
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
+                    Button {
+                        speechPlayer.togglePause()
+                    } label: {
+                        Image(systemName: speechPlayer.isPaused ? "play.fill" : "pause.fill")
+                    }
+                    Button {
+                        speechPlayer.stop()
+                    } label: {
+                        Image(systemName: "stop.fill")
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(Color(.secondarySystemBackground))
             }
 
             if mode == .fullText && article.fullContentHtml == nil {
@@ -149,6 +184,13 @@ struct ArticleDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
+                Button {
+                    toggleSpeech()
+                } label: {
+                    Image(systemName: isSpeakingThisArticle ? "speaker.wave.2.fill" : "speaker.wave.2")
+                        .foregroundStyle(isSpeakingThisArticle ? Color.accentColor : Color.primary)
+                }
+                .accessibilityLabel(isSpeakingThisArticle ? "停止朗读" : "朗读正文或摘要")
                 Button {
                     syncEngine.updateArticleState(article, isStarred: !article.isStarred)
                 } label: {
@@ -241,6 +283,23 @@ struct ArticleDetailView: View {
         }
     }
 
+    private func toggleSpeech() {
+        if isSpeakingThisArticle {
+            speechPlayer.stop()
+            return
+        }
+        let text: String
+        switch mode {
+        case .aiSummary:
+            text = article.aiSummary ?? article.summary ?? article.contentHtml ?? ""
+        case .fullText:
+            text = article.fullContentHtml ?? article.contentHtml ?? article.summary ?? ""
+        case .original:
+            text = article.contentHtml ?? article.aiSummary ?? article.summary ?? ""
+        }
+        speechPlayer.play(articleId: article.id, title: article.title, text: text)
+    }
+
     private func runSummarize() async {
         isSummarizing = true
         actionError = nil
@@ -255,6 +314,86 @@ struct ArticleDetailView: View {
             }
         } catch {
             actionError = error.localizedDescription
+        }
+    }
+}
+
+/// Loads an article by ID from local SwiftData cache or fetches it directly from the backend
+/// (used for deep links from widgets/push notifications and AI chat citations).
+struct RemoteArticleDetailView: View {
+    let articleId: String
+    let apiClient: APIClient
+    @Bindable var syncEngine: SyncEngine
+
+    @Environment(\.modelContext) private var modelContext
+    @State private var resolvedArticle: CachedArticle?
+    @State private var isLoading = true
+    @State private var errorMessage: String?
+
+    var body: some View {
+        Group {
+            if let article = resolvedArticle {
+                ArticleDetailView(article: article, apiClient: apiClient, syncEngine: syncEngine)
+            } else if isLoading {
+                ProgressView("加载文章中…")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ContentUnavailableView(
+                    "无法打开文章",
+                    systemImage: "exclamationmark.triangle",
+                    description: Text(errorMessage ?? "文章可能已被删除")
+                )
+            }
+        }
+        .task(id: articleId) {
+            await resolve()
+        }
+    }
+
+    private func resolve() async {
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+
+        let targetId = articleId
+        let descriptor = FetchDescriptor<CachedArticle>(predicate: #Predicate { $0.id == targetId })
+        if let local = try? modelContext.fetch(descriptor).first {
+            resolvedArticle = local
+            return
+        }
+
+        do {
+            let detail = try await apiClient.fetchArticleDetail(id: articleId)
+            let dto = MobileArticleDTO(
+                seq: 0,
+                id: detail.id,
+                feedId: detail.feedId,
+                feedTitle: detail.feedTitle,
+                url: detail.url,
+                title: detail.title,
+                author: detail.author,
+                summary: detail.summary,
+                aiSummary: detail.aiSummary,
+                importance: detail.importance,
+                imageUrl: detail.imageUrl,
+                signedImageUrl: detail.signedImageUrl,
+                view: detail.view,
+                publishedAt: detail.publishedAt,
+                createdAt: detail.createdAt,
+                fullContentStatus: detail.fullContentStatus,
+                isRead: detail.isRead,
+                isStarred: detail.isStarred,
+                readProgress: detail.readProgress
+            )
+            let model = CachedArticle(from: dto)
+            model.contentHtml = detail.contentHtml
+            model.fullContentHtml = detail.fullContentHtml
+            model.contentCachedAt = Date()
+            modelContext.insert(model)
+            try? modelContext.save()
+            resolvedArticle = model
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 }

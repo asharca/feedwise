@@ -50,6 +50,10 @@ enum AppPreferences {
     private static let syncCursorKey = "feedwise.lastSyncCursor"
     private static let lastSeqKey = "feedwise.lastArticleSeq"
     private static let fontSizeKey = "feedwise.readerFontSize"
+    private static let localHotPushEnabledKey = "feedwise.localHotPushEnabled"
+    private static let localHotKeywordsKey = "feedwise.localHotKeywords"
+    private static let seenLocalHotIdsKey = "feedwise.seenLocalHotIds"
+    private static let apnsTokenKey = "feedwise.apnsTokenHex"
 
     static func normalizeServerURL(_ raw: String) -> String {
         var trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -100,6 +104,34 @@ enum AppPreferences {
             let clamped = min(28, max(13, newValue))
             UserDefaults.standard.set(clamped, forKey: fontSizeKey)
         }
+    }
+
+    static var localHotPushEnabled: Bool {
+        get { UserDefaults.standard.bool(forKey: localHotPushEnabledKey) }
+        set { UserDefaults.standard.set(newValue, forKey: localHotPushEnabledKey) }
+    }
+
+    static var localHotKeywords: [String] {
+        get { UserDefaults.standard.stringArray(forKey: localHotKeywordsKey) ?? [] }
+        set {
+            let cleaned = Array(
+                NSOrderedSet(array: newValue.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty })
+            ) as? [String] ?? []
+            UserDefaults.standard.set(cleaned, forKey: localHotKeywordsKey)
+        }
+    }
+
+    static var seenLocalHotIds: [String] {
+        get { UserDefaults.standard.stringArray(forKey: seenLocalHotIdsKey) ?? [] }
+        set {
+            let capped = Array(newValue.suffix(300))
+            UserDefaults.standard.set(capped, forKey: seenLocalHotIdsKey)
+        }
+    }
+
+    static var savedApnsTokenHex: String? {
+        get { UserDefaults.standard.string(forKey: apnsTokenKey) }
+        set { UserDefaults.standard.set(newValue, forKey: apnsTokenKey) }
     }
 
     static func resetSyncState() {

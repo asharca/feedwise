@@ -3,6 +3,7 @@ import SwiftUI
 
 @main
 struct FeedwiseApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     let modelContainer: ModelContainer
     @State private var authManager = AuthManager()
 
@@ -25,6 +26,9 @@ struct FeedwiseApp: App {
         WindowGroup {
             RootView(authManager: authManager, modelContext: modelContainer.mainContext)
                 .modelContainer(modelContainer)
+                .onOpenURL { url in
+                    DeepLinkRouter.shared.handle(url)
+                }
         }
     }
 }
@@ -56,11 +60,18 @@ private struct RootView: View {
             case .authenticated:
                 MainTabView(authManager: authManager, syncEngine: syncEngine)
                     .task {
+                        PushNotificationManager.shared.bindAPIClient(authManager.apiClient)
                         await syncEngine.sync()
+                        await PushNotificationManager.shared.syncDeviceRegistrationIfPossible(apiClient: authManager.apiClient)
                     }
                     .onChange(of: scenePhase) { _, newPhase in
                         if newPhase == .active {
-                            Task { await syncEngine.sync() }
+                            Task {
+                                await syncEngine.sync()
+                                await PushNotificationManager.shared.refreshStatus()
+                            }
+                        } else if newPhase == .background {
+                            BackgroundHotMonitor.scheduleNextRefresh()
                         }
                     }
             }

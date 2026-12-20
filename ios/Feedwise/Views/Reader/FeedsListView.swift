@@ -23,6 +23,8 @@ struct FeedsListView: View {
     @State private var subscribeError: String?
     @State private var isSubscribing = false
 
+    private var router: DeepLinkRouter { .shared }
+
     private var totalUnread: Int {
         feeds.reduce(0) { $0 + max(0, $1.unreadCount) }
     }
@@ -34,7 +36,7 @@ struct FeedsListView: View {
     private let viewOptions: [(id: String, label: String, icon: String)] = [
         ("article", "文章", "doc.text"),
         ("social", "社交", "bubble.left.and.bubble.right"),
-        ("image", "图片", "photo"),
+        ("picture", "图片", "photo"),
         ("video", "视频", "play.rectangle"),
         ("audio", "音频", "headphones"),
     ]
@@ -146,7 +148,12 @@ struct FeedsListView: View {
                         ProgressView()
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    NavigationLink {
+                        SearchView(apiClient: apiClient, syncEngine: syncEngine)
+                    } label: {
+                        Image(systemName: "magnifyingglass")
+                    }
                     Button {
                         subscribeError = nil
                         newFeedURL = ""
@@ -155,6 +162,12 @@ struct FeedsListView: View {
                         Image(systemName: "plus")
                     }
                 }
+            }
+            .task {
+                consumePendingSubscribe()
+            }
+            .onChange(of: router.pendingSubscribeURL) { _, _ in
+                consumePendingSubscribe()
             }
             .sheet(isPresented: $showSubscribeSheet) {
                 NavigationStack {
@@ -246,6 +259,15 @@ struct FeedsListView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .frame(width: 24, height: 24)
+        }
+    }
+
+    private func consumePendingSubscribe() {
+        if let pending = router.pendingSubscribeURL, !pending.isEmpty {
+            router.pendingSubscribeURL = nil
+            subscribeError = nil
+            newFeedURL = pending
+            showSubscribeSheet = true
         }
     }
 

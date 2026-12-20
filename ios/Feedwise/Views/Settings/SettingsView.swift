@@ -49,6 +49,19 @@ struct SettingsView: View {
                     }
                 }
 
+                Section("热点推送与通知渠道") {
+                    NavigationLink {
+                        HotPushRulesView(apiClient: authManager.apiClient)
+                    } label: {
+                        Label("热点推送规则", systemImage: "flame.fill")
+                    }
+                    NavigationLink {
+                        NotificationChannelsView(apiClient: authManager.apiClient)
+                    } label: {
+                        Label("通知渠道（APNs / Bark / 机器人）", systemImage: "bell.and.waves.left.and.right")
+                    }
+                }
+
                 Section("阅读排版") {
                     Stepper(value: $fontSize, in: 13...28, step: 1) {
                         LabeledContent("正文字号", value: "\(Int(fontSize)) px")
@@ -84,8 +97,11 @@ struct SettingsView: View {
             .navigationTitle("设置")
             .confirmationDialog("确定退出登录？", isPresented: $showSignOutConfirm, titleVisibility: .visible) {
                 Button("退出登录", role: .destructive) {
-                    syncEngine.clearLocalCache()
-                    authManager.signOut()
+                    Task {
+                        await PushNotificationManager.shared.unregisterCurrentDevice(apiClient: authManager.apiClient)
+                        syncEngine.clearLocalCache()
+                        authManager.signOut()
+                    }
                 }
                 Button("取消", role: .cancel) {}
             }

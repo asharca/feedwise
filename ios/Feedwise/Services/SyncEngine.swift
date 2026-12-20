@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SwiftData
+import WidgetKit
 
 @MainActor
 @Observable
@@ -123,6 +124,29 @@ final class SyncEngine {
         }
 
         try? modelContext.save()
+        updateWidgetSnapshot()
+    }
+
+    func updateWidgetSnapshot() {
+        let feeds = (try? modelContext.fetch(FetchDescriptor<CachedFeed>())) ?? []
+        let unreadCount = feeds.reduce(0) { $0 + max(0, $1.unreadCount) }
+        var descriptor = FetchDescriptor<CachedArticle>(
+            predicate: #Predicate<CachedArticle> { !$0.isHidden },
+            sortBy: [SortDescriptor(\.sortDate, order: .reverse)]
+        )
+        descriptor.fetchLimit = 6
+        let articles = (try? modelContext.fetch(descriptor)) ?? []
+        let widgetArticles = articles.map {
+            WidgetArticleItem(
+                id: $0.id,
+                title: $0.title,
+                feedTitle: $0.feedTitle ?? "Feedwise",
+                publishedAt: $0.sortDate,
+                isRead: $0.isRead
+            )
+        }
+        SharedStore.updateArticles(unreadCount: unreadCount, articles: widgetArticles)
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     func updateArticleState(
@@ -172,6 +196,7 @@ final class SyncEngine {
             )
         }
         try? modelContext.save()
+        updateWidgetSnapshot()
 
         Task {
             await flushMutations()

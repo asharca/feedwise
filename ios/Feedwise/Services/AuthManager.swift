@@ -39,9 +39,11 @@ final class AuthManager: NSObject {
         state = .checking
         do {
             let me = try await apiClient.fetchMe()
+            SharedStore.saveSharedCredentials(serverURL: serverURL, token: token)
             state = .authenticated(me.user)
         } catch APIError.unauthorized {
             KeychainStore.clearToken()
+            SharedStore.clearSharedCredentials()
             state = .unauthenticated
         } catch {
             // Stay logged in offline if we have a saved token and server is temporarily unreachable.
@@ -71,6 +73,7 @@ final class AuthManager: NSObject {
             AppPreferences.serverURL = normalized
             self.serverURL = normalized
             KeychainStore.saveToken(token)
+            SharedStore.saveSharedCredentials(serverURL: normalized, token: token)
             let me = try await apiClient.fetchMe()
             state = .authenticated(me.user)
         } catch {
@@ -116,11 +119,13 @@ final class AuthManager: NSObject {
                 AppPreferences.serverURL = normalized
                 self.serverURL = normalized
                 KeychainStore.saveToken(token)
+                SharedStore.saveSharedCredentials(serverURL: normalized, token: token)
                 do {
                     let me = try await self.apiClient.fetchMe()
                     self.state = .authenticated(me.user)
                 } catch {
                     KeychainStore.clearToken()
+                    SharedStore.clearSharedCredentials()
                     self.errorMessage = error.localizedDescription
                 }
             }
@@ -133,6 +138,7 @@ final class AuthManager: NSObject {
 
     func signOut() {
         KeychainStore.clearToken()
+        SharedStore.clearSharedCredentials()
         AppPreferences.resetSyncState()
         state = .unauthenticated
         errorMessage = nil
