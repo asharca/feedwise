@@ -35,6 +35,7 @@ final class SpeechPlayer: NSObject, AVSpeechSynthesizerDelegate {
 
         stop()
 
+        #if os(iOS)
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
@@ -42,6 +43,7 @@ final class SpeechPlayer: NSObject, AVSpeechSynthesizerDelegate {
         } catch {
             // Best-effort audio session activation.
         }
+        #endif
 
         let utterance = AVSpeechUtterance(string: "\(title)。\(cleaned)")
         utterance.voice = AVSpeechSynthesisVoice(language: "zh-CN")

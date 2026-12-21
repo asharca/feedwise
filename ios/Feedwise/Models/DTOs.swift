@@ -222,6 +222,7 @@ struct SearchArticleDTO: Decodable, Identifiable {
     let createdAt: Date
     let isRead: Bool
     let isStarred: Bool
+    let readProgress: Double?
 }
 
 struct FullTextResponseDTO: Decodable {

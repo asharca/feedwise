@@ -1,7 +1,11 @@
 import Foundation
 import Observation
-import UIKit
 import UserNotifications
+#if os(iOS)
+import UIKit
+#elseif os(macOS)
+import AppKit
+#endif
 
 @MainActor
 @Observable
@@ -16,6 +20,7 @@ final class PushNotificationManager {
     var isWorking: Bool = false
 
     private weak var activeAPIClient: APIClient?
+    private var lastBadgeCount: Int?
 
     var statusLabel: String {
         switch authorizationStatus {
@@ -65,7 +70,7 @@ final class PushNotificationManager {
                 apnsRegistrationError = "未授予通知权限，请在系统设置中开启 Feedwise 通知。"
                 return
             }
-            UIApplication.shared.registerForRemoteNotifications()
+            registerForRemoteNotificationsIfSupported()
             await syncDeviceRegistrationIfPossible(apiClient: apiClient)
         } catch {
             apnsRegistrationError = error.localizedDescription
@@ -100,7 +105,33 @@ final class PushNotificationManager {
         if let token = apnsTokenHex, !token.isEmpty {
             await registerToken(token, apiClient: apiClient)
         } else if isAuthorized {
-            UIApplication.shared.registerForRemoteNotifications()
+            registerForRemoteNotificationsIfSupported()
+        }
+    }
+
+    private func registerForRemoteNotificationsIfSupported() {
+        #if os(iOS)
+        UIApplication.shared.registerForRemoteNotifications()
+        #elseif os(macOS)
+        NSApplication.shared.registerForRemoteNotifications()
+        #endif
+    }
+
+    func updateAppBadge(unreadCount: Int) {
+        let clamped = max(0, unreadCount)
+        #if os(macOS)
+        guard let app = NSApp else { return }
+        #endif
+        guard lastBadgeCount != clamped else { return }
+        lastBadgeCount = clamped
+        #if os(macOS)
+        app.dockTile.badgeLabel = clamped > 0 ? "\(clamped)" : nil
+        #endif
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil,
+              Bundle.main.bundleURL.pathExtension == "app"
+        else { return }
+        Task {
+            try? await UNUserNotificationCenter.current().setBadgeCount(clamped)
         }
     }
 
@@ -111,7 +142,13 @@ final class PushNotificationManager {
         let env = "production"
         #endif
         let bundleId = Bundle.main.bundleIdentifier ?? "top.ashark.feedwise"
+        #if os(iOS)
         let deviceName = UIDevice.current.name
+        #elseif os(macOS)
+        let deviceName = Host.current().localizedName ?? "Mac"
+        #else
+        let deviceName = "Apple Device"
+        #endif
         do {
             let res = try await apiClient.registerMobileDevice(
                 RegisterDeviceRequest(

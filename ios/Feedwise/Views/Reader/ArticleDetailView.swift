@@ -12,6 +12,9 @@ struct ArticleDetailView: View {
     let article: CachedArticle
     let apiClient: APIClient
     @Bindable var syncEngine: SyncEngine
+    var commands: ReaderCommandsState? = nil
+
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var mode: Mode = .original
     @State private var fontSize: Double = AppPreferences.readerFontSize
@@ -20,6 +23,16 @@ struct ArticleDetailView: View {
     @State private var isSummarizing = false
     @State private var actionError: String?
     @State private var browserURL: IdentifiableURL?
+    @State private var scrollProgress: Double = 0
+    @State private var restoreTarget: Double = 0
+    @State private var restoreRevision: Int = 0
+    @State private var scrollToTopToken: Int = 0
+    @State private var resumedPercent: Int?
+    @State private var hasUserScrolled = false
+    @State private var hasInitializedProgress = false
+    @State private var dirtyProgress: Double?
+    @State private var saveTask: Task<Void, Never>?
+    @State private var resumeBannerTask: Task<Void, Never>?
 
     private var speechPlayer: SpeechPlayer { .shared }
     private var isSpeakingThisArticle: Bool {
@@ -66,6 +79,22 @@ struct ArticleDetailView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
 
+            if mode != .aiSummary {
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Rectangle()
+                            .fill(Color.secondary.opacity(0.15))
+                        Rectangle()
+                            .fill(Color.accentColor)
+                            .frame(width: max(0, min(proxy.size.width, proxy.size.width * scrollProgress)))
+                            .animation(.easeOut(duration: 0.12), value: scrollProgress)
+                    }
+                }
+                .frame(height: 2.5)
+                .accessibilityLabel("阅读进度")
+                .accessibilityValue("\(Int((ReadProgressPolicy.normalize(scrollProgress) * 100).rounded()))%")
+            }
+
             if let actionError {
                 Text(actionError)
                     .font(.caption)
@@ -100,7 +129,7 @@ struct ArticleDetailView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
-                .background(Color(.secondarySystemBackground))
+                .background(Color.fwSecondaryBackground)
             }
 
             if mode == .fullText && article.fullContentHtml == nil {
@@ -167,23 +196,56 @@ struct ArticleDetailView: View {
                     .padding(20)
                 }
             } else {
-                ZStack {
-                    ReaderWebView(
-                        html: activeHTML,
-                        baseURL: article.url.flatMap(URL.init(string:))
-                    ) { tapped in
-                        browserURL = IdentifiableURL(url: tapped)
-                    }
-                    if isLoadingDetail && article.contentHtml == nil {
+                ZStack(alignment: .bottom) {
+                    if mode == .original && article.contentHtml == nil && isLoadingDetail {
                         ProgressView("加载正文中…")
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
+                        ReaderWebView(
+                            html: activeHTML,
+                            baseURL: article.url.flatMap(URL.init(string:)),
+                            restoreProgress: restoreTarget,
+                            restoreRevision: restoreRevision,
+                            scrollToTopToken: scrollToTopToken,
+                            onProgressChange: handleProgressChange,
+                            onDidRestoreProgress: handleDidRestoreProgress,
+                            onOpenURL: { tapped in
+                                browserURL = IdentifiableURL(url: tapped)
+                            }
+                        )
+                    }
+
+                    if let percent = resumedPercent {
+                        HStack(spacing: 10) {
+                            Text("已恢复上次进度 \(percent)%")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                            Divider()
+                                .frame(height: 12)
+                            Button("从头阅读") {
+                                restartFromTop()
+                            }
+                            .font(.caption.weight(.semibold))
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(.ultraThinMaterial, in: Capsule())
+                        .overlay(
+                            Capsule()
+                                .stroke(Color.primary.opacity(0.08), lineWidth: 0.5)
+                        )
+                        .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
+                        .padding(.bottom, 18)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
             }
         }
         .navigationTitle(article.feedTitle ?? "文章")
-        .navigationBarTitleDisplayMode(.inline)
+        .fwInlineNavigationTitle()
         .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .fwTrailing) {
                 Button {
                     toggleSpeech()
                 } label: {
@@ -221,6 +283,11 @@ struct ArticleDetailView: View {
                         } label: {
                             Label("打开原网页", systemImage: "safari")
                         }
+                        Button {
+                            PlatformClipboard.copy(raw)
+                        } label: {
+                            Label("复制链接", systemImage: "doc.on.doc")
+                        }
                         ShareLink(item: url) {
                             Label("分享链接", systemImage: "square.and.arrow.up")
                         }
@@ -230,9 +297,26 @@ struct ArticleDetailView: View {
                 }
             }
         }
-        .sheet(item: $browserURL) { item in
-            SafariView(url: item.url)
-                .ignoresSafeArea()
+        .fwWebBrowserSheet(item: $browserURL)
+        .onAppear {
+            guard !hasInitializedProgress else { return }
+            hasInitializedProgress = true
+            let resume = ReadProgressPolicy.resumeProgress(from: article.readProgress)
+            restoreTarget = resume
+            scrollProgress = resume
+            restoreRevision = 1
+            wireCommands()
+        }
+        .onDisappear {
+            resumeBannerTask?.cancel()
+            resumeBannerTask = nil
+            flushDirtyProgress()
+            commands?.clearDetailCallbacks()
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase != .active {
+                flushDirtyProgress()
+            }
         }
         .task {
             if !article.isRead {
@@ -242,12 +326,111 @@ struct ArticleDetailView: View {
         }
     }
 
+    private func wireCommands() {
+        guard let commands else { return }
+        commands.hasSelectedArticle = true
+        commands.onToggleRead = {
+            syncEngine.updateArticleState(article, isRead: !article.isRead)
+        }
+        commands.onToggleStar = {
+            syncEngine.updateArticleState(article, isStarred: !article.isStarred)
+        }
+        commands.onOpenOriginal = {
+            if let raw = article.url, let url = URL(string: raw) {
+                browserURL = IdentifiableURL(url: url)
+            }
+        }
+        commands.onToggleFullText = {
+            if mode == .fullText {
+                mode = .original
+            } else {
+                mode = .fullText
+                if article.fullContentHtml == nil {
+                    Task { await loadFullText() }
+                }
+            }
+        }
+        commands.onIncreaseFontSize = {
+            fontSize = min(28, fontSize + 2)
+            AppPreferences.readerFontSize = fontSize
+        }
+        commands.onDecreaseFontSize = {
+            fontSize = max(13, fontSize - 2)
+            AppPreferences.readerFontSize = fontSize
+        }
+    }
+
+    private func handleProgressChange(_ progress: Double, immediate: Bool) {
+        let normalized = ReadProgressPolicy.normalize(progress)
+        hasUserScrolled = true
+        scrollProgress = normalized
+        if immediate {
+            saveTask?.cancel()
+            saveTask = nil
+            dirtyProgress = nil
+            syncEngine.updateArticleState(article, readProgress: normalized)
+            return
+        }
+        dirtyProgress = normalized
+        saveTask?.cancel()
+        saveTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            guard !Task.isCancelled else { return }
+            flushDirtyProgress()
+        }
+    }
+
+    private func handleDidRestoreProgress(_ progress: Double) {
+        guard let percent = ReadProgressPolicy.inProgressPercent(from: progress) else { return }
+        withAnimation(.easeOut(duration: 0.2)) {
+            resumedPercent = percent
+        }
+        resumeBannerTask?.cancel()
+        resumeBannerTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.2)) {
+                resumedPercent = nil
+            }
+        }
+    }
+
+    private func restartFromTop() {
+        resumeBannerTask?.cancel()
+        resumeBannerTask = nil
+        saveTask?.cancel()
+        saveTask = nil
+        dirtyProgress = nil
+        hasUserScrolled = true
+        withAnimation(.easeOut(duration: 0.2)) {
+            resumedPercent = nil
+        }
+        restoreTarget = 0
+        scrollProgress = 0
+        scrollToTopToken += 1
+        syncEngine.updateArticleState(article, readProgress: 0)
+    }
+
+    private func flushDirtyProgress() {
+        saveTask?.cancel()
+        saveTask = nil
+        guard let pending = dirtyProgress else { return }
+        dirtyProgress = nil
+        let normalized = ReadProgressPolicy.normalize(pending)
+        if abs(normalized - ReadProgressPolicy.normalize(article.readProgress)) < 0.005 {
+            return
+        }
+        syncEngine.updateArticleState(article, readProgress: normalized)
+    }
+
     private func loadDetail() async {
         isLoadingDetail = true
         defer { isLoadingDetail = false }
         do {
             let detail = try await apiClient.fetchArticleDetail(id: article.id)
-            article.contentHtml = detail.contentHtml
+            if article.contentHtml != detail.contentHtml {
+                article.contentHtml = detail.contentHtml
+            }
             if let full = detail.fullContentHtml {
                 article.fullContentHtml = full
             }
@@ -259,6 +442,15 @@ struct ArticleDetailView: View {
             }
             article.fullContentStatus = detail.fullContentStatus
             article.contentCachedAt = Date()
+            if !syncEngine.hasPendingMutation(for: article.id), !hasUserScrolled {
+                article.readProgress = detail.readProgress
+                let remoteResume = ReadProgressPolicy.resumeProgress(from: detail.readProgress)
+                if abs(remoteResume - restoreTarget) >= 0.01 {
+                    restoreTarget = remoteResume
+                    scrollProgress = remoteResume
+                    restoreRevision += 1
+                }
+            }
         } catch {
             if article.contentHtml == nil {
                 actionError = error.localizedDescription

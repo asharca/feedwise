@@ -10,6 +10,10 @@ struct ArticleRowView: View {
         return formatter.localizedString(for: article.sortDate, relativeTo: Date())
     }
 
+    private var progressPct: Int? {
+        ReadProgressPolicy.inProgressPercent(from: article.readProgress)
+    }
+
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
@@ -23,6 +27,15 @@ struct ArticleRowView: View {
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
+                    if let progressPct {
+                        Text("已读 \(progressPct)%")
+                            .font(.caption2.weight(.medium))
+                            .monospacedDigit()
+                            .foregroundStyle(Color.accentColor)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1)
+                            .background(Color.accentColor.opacity(0.12), in: Capsule())
+                    }
                     Spacer(minLength: 4)
                     if article.importance == "high" {
                         Text("重要")
@@ -53,6 +66,21 @@ struct ArticleRowView: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
                 }
+
+                if let progressPct {
+                    GeometryReader { proxy in
+                        ZStack(alignment: .leading) {
+                            Capsule()
+                                .fill(Color.secondary.opacity(0.15))
+                            Capsule()
+                                .fill(Color.accentColor)
+                                .frame(width: proxy.size.width * (CGFloat(progressPct) / 100.0))
+                        }
+                    }
+                    .frame(height: 2.5)
+                    .padding(.top, 2)
+                    .accessibilityLabel("阅读进度 \(progressPct)%")
+                }
             }
 
             if let raw = article.signedImageUrl ?? article.imageUrl, let url = URL(string: raw) {
@@ -62,7 +90,7 @@ struct ArticleRowView: View {
                             .resizable()
                             .scaledToFill()
                     } else {
-                        Color(.tertiarySystemFill)
+                        Color.fwTertiaryFill
                     }
                 }
                 .frame(width: 72, height: 72)

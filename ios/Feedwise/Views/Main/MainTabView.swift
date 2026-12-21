@@ -1,3 +1,4 @@
+#if os(iOS)
 import SwiftData
 import SwiftUI
 
@@ -18,7 +19,7 @@ struct MainTabView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var router = DeepLinkRouter.shared
     @State private var selectedPadItem: PadSidebarItem? = .reader(.unread)
-    @State private var selectedArticle: CachedArticle?
+    @State private var selectedArticleId: String?
     @State private var deepLinkArticleId: IdentifiableString?
 
     var body: some View {
@@ -96,7 +97,7 @@ struct MainTabView: View {
             authManager: authManager,
             syncEngine: syncEngine,
             selectedItem: $selectedPadItem,
-            selectedArticle: $selectedArticle
+            selectedArticleId: $selectedArticleId
         )
     }
 }
@@ -105,10 +106,16 @@ private struct iPadSplitContent: View {
     @Bindable var authManager: AuthManager
     @Bindable var syncEngine: SyncEngine
     @Binding var selectedItem: PadSidebarItem?
-    @Binding var selectedArticle: CachedArticle?
+    @Binding var selectedArticleId: String?
 
     @Query(sort: \CachedFolder.position) private var folders: [CachedFolder]
     @Query(sort: \CachedFeed.position) private var feeds: [CachedFeed]
+    @Query(filter: #Predicate<CachedArticle> { !$0.isHidden }) private var articles: [CachedArticle]
+
+    private var selectedArticle: CachedArticle? {
+        guard let selectedArticleId else { return nil }
+        return articles.first(where: { $0.id == selectedArticleId })
+    }
 
     private var totalUnread: Int {
         feeds.reduce(0) { $0 + max(0, $1.unreadCount) }
@@ -187,7 +194,12 @@ private struct iPadSplitContent: View {
         } content: {
             switch selectedItem ?? .reader(.unread) {
             case .reader(let dest):
-                ArticleListView(destination: dest, apiClient: authManager.apiClient, syncEngine: syncEngine)
+                ArticleListView(
+                    destination: dest,
+                    apiClient: authManager.apiClient,
+                    syncEngine: syncEngine,
+                    selectedArticleId: $selectedArticleId
+                )
             case .hot:
                 HotBoardsView(apiClient: authManager.apiClient)
             case .hotPush:
@@ -199,13 +211,18 @@ private struct iPadSplitContent: View {
             case .market:
                 MarketView(apiClient: authManager.apiClient)
             case .search:
-                SearchView(apiClient: authManager.apiClient, syncEngine: syncEngine)
+                SearchView(
+                    apiClient: authManager.apiClient,
+                    syncEngine: syncEngine,
+                    onSelectArticle: { selectedArticleId = $0.id }
+                )
             case .settings:
                 SettingsView(authManager: authManager, syncEngine: syncEngine)
             }
         } detail: {
             if let article = selectedArticle {
                 ArticleDetailView(article: article, apiClient: authManager.apiClient, syncEngine: syncEngine)
+                    .id(article.id)
             } else {
                 ContentUnavailableView(
                     "选择一篇文章开始阅读",
@@ -217,3 +234,4 @@ private struct iPadSplitContent: View {
         .navigationSplitViewStyle(.balanced)
     }
 }
+#endif

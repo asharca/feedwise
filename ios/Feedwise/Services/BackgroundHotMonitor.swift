@@ -1,9 +1,12 @@
-import BackgroundTasks
 import Foundation
+#if os(iOS)
+import BackgroundTasks
+#endif
 
 enum BackgroundHotMonitor {
     static let taskIdentifier = "top.ashark.feedwise.hot-refresh"
 
+    #if os(iOS)
     static func register() {
         BGTaskScheduler.shared.register(forTaskWithIdentifier: taskIdentifier, using: nil) { task in
             guard let appRefreshTask = task as? BGAppRefreshTask else {
@@ -34,6 +37,41 @@ enum BackgroundHotMonitor {
             work.cancel()
         }
     }
+    #elseif os(macOS)
+    private static var pollingTask: Task<Void, Never>?
+    private static var activeAPIClient: APIClient?
+
+    static func register() {}
+
+    static func scheduleNextRefresh() {
+        if let client = activeAPIClient, AppPreferences.localHotPushEnabled {
+            startMacPolling(apiClient: client)
+        } else {
+            stopMacPolling()
+        }
+    }
+
+    static func startMacPolling(apiClient: APIClient, intervalSeconds: TimeInterval = 15 * 60) {
+        activeAPIClient = apiClient
+        pollingTask?.cancel()
+        guard AppPreferences.localHotPushEnabled else {
+            pollingTask = nil
+            return
+        }
+        let sleepNs = UInt64(max(60, intervalSeconds) * 1_000_000_000)
+        pollingTask = Task {
+            while !Task.isCancelled {
+                _ = await checkForMatchingHotItems(apiClient: apiClient)
+                try? await Task.sleep(nanoseconds: sleepNs)
+            }
+        }
+    }
+
+    static func stopMacPolling() {
+        pollingTask?.cancel()
+        pollingTask = nil
+    }
+    #endif
 
     @discardableResult
     static func checkForMatchingHotItems(apiClient: APIClient) async -> Int {

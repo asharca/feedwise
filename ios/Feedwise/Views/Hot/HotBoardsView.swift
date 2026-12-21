@@ -1,5 +1,7 @@
 import SwiftUI
+#if os(iOS)
 import WidgetKit
+#endif
 
 struct HotBoardsView: View {
     let apiClient: APIClient
@@ -50,7 +52,7 @@ struct HotBoardsView: View {
                                     }
                                     .padding(12)
                                     .frame(width: 220, alignment: .leading)
-                                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+                                    .background(Color.fwSecondaryBackground, in: RoundedRectangle(cornerRadius: 12))
                                     .onTapGesture {
                                         if let raw = cluster.sources.first?.url, let url = URL(string: raw) {
                                             browserURL = IdentifiableURL(url: url)
@@ -113,7 +115,7 @@ struct HotBoardsView: View {
                                         }
                                         .padding(.horizontal, 12)
                                         .padding(.vertical, 6)
-                                        .background(isSelected ? Color.accentColor : Color(.tertiarySystemFill), in: Capsule())
+                                        .background(isSelected ? Color.accentColor : Color.fwTertiaryFill, in: Capsule())
                                         .foregroundStyle(isSelected ? .white : .primary)
                                     }
                                     .buttonStyle(.plain)
@@ -215,10 +217,10 @@ struct HotBoardsView: View {
                         .frame(maxWidth: .infinity)
                 }
             }
-            .listStyle(.insetGrouped)
+            .fwInsetGroupedListStyle()
             .navigationTitle("热榜")
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .fwTrailing) {
                     Button {
                         ruleSeed = nil
                         showHotPushRules = true
@@ -229,10 +231,7 @@ struct HotBoardsView: View {
                 }
             }
             .refreshable { await loadData() }
-            .sheet(item: $browserURL) { item in
-                SafariView(url: item.url)
-                    .ignoresSafeArea()
-            }
+            .fwWebBrowserSheet(item: $browserURL)
             .sheet(isPresented: $showHotPushRules, onDismiss: { ruleSeed = nil }) {
                 NavigationStack {
                     HotPushRulesView(apiClient: apiClient, initialSeed: ruleSeed)
@@ -242,6 +241,9 @@ struct HotBoardsView: View {
                             }
                         }
                 }
+                #if os(macOS)
+                .frame(minWidth: 560, minHeight: 500)
+                #endif
             }
             .task {
                 if boards.isEmpty {
@@ -316,7 +318,9 @@ struct HotBoardsView: View {
                 }
             }
             SharedStore.updateHotItems(widgetItems.isEmpty ? Array(fallbackItems.prefix(6)) : widgetItems)
+            #if os(iOS)
             WidgetCenter.shared.reloadAllTimelines()
+            #endif
         } catch {
             errorMessage = error.localizedDescription
         }

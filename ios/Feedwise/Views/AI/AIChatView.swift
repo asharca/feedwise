@@ -49,7 +49,7 @@ struct AIChatView: View {
                                 }
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 8)
-                                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+                                .background(Color.fwSecondaryBackground, in: RoundedRectangle(cornerRadius: 12))
                                 .id("loading")
                             }
                             if let errorMessage {
@@ -76,7 +76,7 @@ struct AIChatView: View {
                         .lineLimit(1...4)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
-                        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
+                        .background(Color.fwSecondaryBackground, in: RoundedRectangle(cornerRadius: 18))
                         .submitLabel(.send)
                         .onSubmit {
                             Task { await send() }
@@ -97,7 +97,7 @@ struct AIChatView: View {
             .navigationTitle("AI 助手")
             .toolbar {
                 if !messages.isEmpty {
-                    ToolbarItem(placement: .topBarTrailing) {
+                    ToolbarItem(placement: .fwTrailing) {
                         Button("清空") {
                             messages.removeAll()
                             errorMessage = nil
@@ -118,6 +118,9 @@ struct AIChatView: View {
                         }
                     }
                 }
+                #if os(macOS)
+                .frame(minWidth: 680, minHeight: 540)
+                #endif
             }
         }
     }
@@ -153,7 +156,7 @@ struct AIChatView: View {
                             .foregroundStyle(.secondary)
                     }
                     .padding(12)
-                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+                    .background(Color.fwSecondaryBackground, in: RoundedRectangle(cornerRadius: 12))
                 }
                 .buttonStyle(.plain)
             }
@@ -174,7 +177,7 @@ struct AIChatView: View {
                                 .foregroundStyle(act.status == "ok" ? Color.secondary : Color.orange)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 4)
-                                .background(Color(.tertiarySystemFill), in: Capsule())
+                                .background(Color.fwTertiaryFill, in: Capsule())
                         }
                     }
                 }
@@ -187,7 +190,7 @@ struct AIChatView: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
                 .background(
-                    isUser ? Color.accentColor : Color(.secondarySystemBackground),
+                    isUser ? Color.accentColor : Color.fwSecondaryBackground,
                     in: RoundedRectangle(cornerRadius: 16)
                 )
 
@@ -208,10 +211,10 @@ struct AIChatView: View {
                             }
                             .padding(10)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
+                            .background(Color.fwTertiaryBackground, in: RoundedRectangle(cornerRadius: 10))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 10)
-                                    .stroke(Color(.separator).opacity(0.3), lineWidth: 0.5)
+                                    .stroke(Color.fwSeparator.opacity(0.3), lineWidth: 0.5)
                             )
                         }
                         .buttonStyle(.plain)

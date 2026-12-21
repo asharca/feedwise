@@ -172,5 +172,20 @@ final class SyncEngineTests: XCTestCase {
         await engine.flushMutations()
         let remaining = try context.fetch(FetchDescriptor<PendingMutation>())
         XCTAssertEqual(remaining.count, 0)
+        XCTAssertFalse(engine.hasPendingMutation(for: "a1"))
+
+        // Read progress mutation queues and exposes pending state until flushed
+        MockURLProtocol.handler = { req in
+            let url = req.url!
+            let res = HTTPURLResponse(url: url, statusCode: 500, httpVersion: nil, headerFields: nil)!
+            return (res, Data(#"{"success":false,"error":"offline"}"#.utf8))
+        }
+        engine.updateArticleState(article, readProgress: 0.42)
+        try await Task.sleep(nanoseconds: 150_000_000)
+
+        XCTAssertEqual(article.readProgress, 0.42)
+        XCTAssertTrue(engine.hasPendingMutation(for: "a1"))
+        let progressQueued = try context.fetch(FetchDescriptor<PendingMutation>())
+        XCTAssertEqual(progressQueued.first?.readProgress, 0.42)
     }
 }

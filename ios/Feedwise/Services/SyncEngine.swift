@@ -1,13 +1,16 @@
 import Foundation
 import Observation
 import SwiftData
+#if os(iOS)
 import WidgetKit
+#endif
 
 @MainActor
 @Observable
 final class SyncEngine {
     private(set) var isSyncing: Bool = false
     private(set) var lastSyncedAt: Date?
+    private(set) var totalUnreadCount: Int = 0
     var lastError: String?
 
     private let apiClient: APIClient
@@ -16,6 +19,19 @@ final class SyncEngine {
     init(apiClient: APIClient, modelContext: ModelContext) {
         self.apiClient = apiClient
         self.modelContext = modelContext
+        refreshUnreadCount()
+    }
+
+    private func refreshUnreadCount() {
+        let feeds = (try? modelContext.fetch(FetchDescriptor<CachedFeed>())) ?? []
+        let count = feeds.reduce(0) { $0 + max(0, $1.unreadCount) }
+        if totalUnreadCount != count {
+            totalUnreadCount = count
+        }
+        PushNotificationManager.shared.updateAppBadge(unreadCount: count)
+        #if os(macOS)
+        MacStatusBarController.shared.updateUnreadCount(count)
+        #endif
     }
 
     func sync(fullReset: Bool = false) async {
@@ -130,6 +146,8 @@ final class SyncEngine {
     func updateWidgetSnapshot() {
         let feeds = (try? modelContext.fetch(FetchDescriptor<CachedFeed>())) ?? []
         let unreadCount = feeds.reduce(0) { $0 + max(0, $1.unreadCount) }
+        totalUnreadCount = unreadCount
+        PushNotificationManager.shared.updateAppBadge(unreadCount: unreadCount)
         var descriptor = FetchDescriptor<CachedArticle>(
             predicate: #Predicate<CachedArticle> { !$0.isHidden },
             sortBy: [SortDescriptor(\.sortDate, order: .reverse)]
@@ -146,7 +164,14 @@ final class SyncEngine {
             )
         }
         SharedStore.updateArticles(unreadCount: unreadCount, articles: widgetArticles)
+        #if os(iOS)
         WidgetCenter.shared.reloadAllTimelines()
+        #endif
+    }
+
+    func hasPendingMutation(for articleId: String) -> Bool {
+        let descriptor = FetchDescriptor<PendingMutation>(predicate: #Predicate { $0.articleId == articleId })
+        return ((try? modelContext.fetchCount(descriptor)) ?? 0) > 0
     }
 
     func updateArticleState(
@@ -196,7 +221,9 @@ final class SyncEngine {
             )
         }
         try? modelContext.save()
-        updateWidgetSnapshot()
+        if unreadDelta != 0 {
+            updateWidgetSnapshot()
+        }
 
         Task {
             await flushMutations()
@@ -236,5 +263,6 @@ final class SyncEngine {
         try? modelContext.save()
         AppPreferences.resetSyncState()
         lastSyncedAt = nil
+        refreshUnreadCount()
     }
 }

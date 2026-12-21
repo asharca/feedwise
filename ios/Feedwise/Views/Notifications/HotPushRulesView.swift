@@ -141,7 +141,7 @@ struct HotPushRulesView: View {
                                 }
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 5)
-                                .background(Color(.tertiarySystemFill), in: Capsule())
+                                .background(Color.fwTertiaryFill, in: Capsule())
                             }
                         }
                     }
@@ -168,11 +168,11 @@ struct HotPushRulesView: View {
                 Text("无需服务端配置 APNs 证书，iOS 定期在后台拉取热榜并匹配关键词发送本地通知。")
             }
         }
-        .listStyle(.insetGrouped)
+        .fwInsetGroupedListStyle()
         .navigationTitle("热点推送")
-        .navigationBarTitleDisplayMode(.inline)
+        .fwInlineNavigationTitle()
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .fwTrailing) {
                 Button {
                     editingRule = nil
                     pendingSeed = nil
@@ -195,6 +195,9 @@ struct HotPushRulesView: View {
             ) {
                 Task { await loadData() }
             }
+            #if os(macOS)
+            .frame(minWidth: 480, minHeight: 420)
+            #endif
         }
         .task {
             await loadData()
@@ -258,6 +261,20 @@ struct HotPushRulesView: View {
             .padding(.vertical, 2)
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            Button {
+                editingRule = rule
+                pendingSeed = nil
+                showEditor = true
+            } label: {
+                Label("编辑规则", systemImage: "pencil")
+            }
+            Button(role: .destructive) {
+                Task { await deleteRule(rule) }
+            } label: {
+                Label("删除规则", systemImage: "trash")
+            }
+        }
     }
 
     private func ruleSummary(_ rule: RuleDTO) -> String {
@@ -439,7 +456,7 @@ struct HotRuleEditorSheet: View {
                 }
             }
             .navigationTitle(existingRule == nil ? "新建热点推送" : "编辑热点规则")
-            .navigationBarTitleDisplayMode(.inline)
+            .fwInlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }

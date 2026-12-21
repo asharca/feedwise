@@ -4,6 +4,7 @@ import SwiftUI
 struct SearchView: View {
     let apiClient: APIClient
     @Bindable var syncEngine: SyncEngine
+    var onSelectArticle: ((CachedArticle) -> Void)? = nil
     @Environment(\.modelContext) private var modelContext
 
     @State private var query = ""
@@ -39,33 +40,28 @@ struct SearchView: View {
                     ContentUnavailableView.search(text: query)
                 } else {
                     ForEach(results) { item in
-                        NavigationLink {
-                            ArticleDetailView(
-                                article: cachedOrTemp(item),
-                                apiClient: apiClient,
-                                syncEngine: syncEngine
-                            )
-                        } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(item.feedTitle ?? "订阅源")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                Text(item.title ?? "无标题")
-                                    .font(.headline)
-                                    .lineLimit(2)
-                                if let summary = item.summary, !summary.isEmpty {
-                                    Text(summary)
-                                        .font(.subheadline)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(2)
-                                }
+                        if let onSelectArticle {
+                            Button {
+                                onSelectArticle(cachedOrTemp(item))
+                            } label: {
+                                searchRowLabel(item)
                             }
-                            .padding(.vertical, 2)
+                            .buttonStyle(.plain)
+                        } else {
+                            NavigationLink {
+                                ArticleDetailView(
+                                    article: cachedOrTemp(item),
+                                    apiClient: apiClient,
+                                    syncEngine: syncEngine
+                                )
+                            } label: {
+                                searchRowLabel(item)
+                            }
                         }
                     }
                 }
             }
-            .listStyle(.insetGrouped)
+            .fwInsetGroupedListStyle()
             .navigationTitle("搜索")
             .searchable(text: $query, prompt: "搜索文章标题与正文（支持 -排除词）")
             .onSubmit(of: .search) {
@@ -78,6 +74,37 @@ struct SearchView: View {
                 if !query.isEmpty { Task { await runSearch() } }
             }
         }
+    }
+
+    @ViewBuilder
+    private func searchRowLabel(_ item: SearchArticleDTO) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Text(item.feedTitle ?? "订阅源")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                if let pct = ReadProgressPolicy.inProgressPercent(from: item.readProgress) {
+                    Text("已读 \(pct)%")
+                        .font(.caption2.weight(.medium))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.accentColor)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1)
+                        .background(Color.accentColor.opacity(0.12), in: Capsule())
+                }
+            }
+            Text(item.title ?? "无标题")
+                .font(.headline)
+                .foregroundStyle(.primary)
+                .lineLimit(2)
+            if let summary = item.summary, !summary.isEmpty {
+                Text(summary)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+        }
+        .padding(.vertical, 2)
     }
 
     private func cachedOrTemp(_ item: SearchArticleDTO) -> CachedArticle {
@@ -105,7 +132,7 @@ struct SearchView: View {
             fullContentStatus: nil,
             isRead: item.isRead,
             isStarred: item.isStarred,
-            readProgress: 0
+            readProgress: item.readProgress ?? 0
         )
         let model = CachedArticle(from: dto)
         modelContext.insert(model)

@@ -43,11 +43,19 @@ enum SharedStore {
     private static let serverURLDefaultsKey = "feedwise.sharedServerURL"
 
     private static var containerURL: URL? {
+        #if os(iOS)
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupID)
+        #else
+        nil
+        #endif
     }
 
     private static var defaults: UserDefaults? {
+        #if os(iOS)
         UserDefaults(suiteName: appGroupID)
+        #else
+        nil
+        #endif
     }
 
     private static var encoder: JSONEncoder {
@@ -110,7 +118,11 @@ enum SharedStore {
         guard let data = try? encoder.encode(creds) else { return }
         if let dir = containerURL {
             let fileURL = dir.appendingPathComponent(credentialsFileName)
+            #if os(iOS)
             try? data.write(to: fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            #else
+            try? data.write(to: fileURL, options: [.atomic])
+            #endif
         }
         defaults?.set(serverURL, forKey: serverURLDefaultsKey)
     }

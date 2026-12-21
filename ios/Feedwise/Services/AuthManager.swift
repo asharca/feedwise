@@ -1,7 +1,11 @@
 import AuthenticationServices
 import Foundation
 import Observation
+#if os(iOS)
 import UIKit
+#elseif os(macOS)
+import AppKit
+#endif
 
 @MainActor
 @Observable
@@ -147,9 +151,13 @@ final class AuthManager: NSObject {
 
 extension AuthManager: ASWebAuthenticationPresentationContextProviding {
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+        #if os(iOS)
         UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .flatMap(\.windows)
             .first(where: \.isKeyWindow) ?? ASPresentationAnchor()
+        #elseif os(macOS)
+        NSApp?.keyWindow ?? NSApp?.windows.first ?? ASPresentationAnchor()
+        #endif
     }
 }

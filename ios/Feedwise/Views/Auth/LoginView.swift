@@ -41,11 +41,9 @@ struct LoginView: View {
                                 .font(.caption.weight(.medium))
                                 .foregroundStyle(.secondary)
                             TextField("https://feedwise.ashark.top", text: $serverURL)
-                                .keyboardType(.URL)
-                                .textInputAutocapitalization(.never)
-                                .autocorrectionDisabled()
+                                .fwURLInput()
                                 .padding(12)
-                                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+                                .background(Color.fwSecondaryBackground, in: RoundedRectangle(cornerRadius: 12))
                         }
 
                         VStack(alignment: .leading, spacing: 6) {
@@ -53,12 +51,10 @@ struct LoginView: View {
                                 .font(.caption.weight(.medium))
                                 .foregroundStyle(.secondary)
                             TextField("name@example.com", text: $email)
-                                .keyboardType(.emailAddress)
+                                .fwEmailInput()
                                 .textContentType(.username)
-                                .textInputAutocapitalization(.never)
-                                .autocorrectionDisabled()
                                 .padding(12)
-                                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+                                .background(Color.fwSecondaryBackground, in: RoundedRectangle(cornerRadius: 12))
                         }
 
                         VStack(alignment: .leading, spacing: 6) {
@@ -74,7 +70,7 @@ struct LoginView: View {
                                     }
                                 }
                                 .textContentType(.password)
-                                .textInputAutocapitalization(.never)
+                                .fwNoAutoCap()
                                 Button {
                                     showPassword.toggle()
                                 } label: {
@@ -83,7 +79,7 @@ struct LoginView: View {
                                 }
                             }
                             .padding(12)
-                            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+                            .background(Color.fwSecondaryBackground, in: RoundedRectangle(cornerRadius: 12))
                         }
                     }
 
@@ -141,10 +137,12 @@ struct LoginView: View {
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                 }
+                .frame(maxWidth: 420)
+                .frame(maxWidth: .infinity)
                 .padding(.horizontal, 24)
                 .padding(.bottom, 32)
             }
-            .navigationBarHidden(true)
+            .fwNavigationBarHidden(true)
         }
     }
 }

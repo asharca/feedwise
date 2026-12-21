@@ -5,6 +5,112 @@ enum KeychainStore {
     private static let service = "top.ashark.feedwise"
     private static let tokenAccount = "bearer-token"
 
+    #if os(macOS)
+    private static let lock = NSLock()
+    private static var hasLoadedCache = false
+    private static var cachedToken: String?
+
+    private static var fallbackFileURL: URL? {
+        guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+            return nil
+        }
+        return base
+            .appendingPathComponent(service, isDirectory: true)
+            .appendingPathComponent("session.token")
+    }
+
+    private static func baseQuery(includeAccessible: Bool = false) -> [String: Any] {
+        var query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: tokenAccount,
+            kSecUseDataProtectionKeychain as String: true,
+        ]
+        if includeAccessible {
+            query[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        }
+        return query
+    }
+
+    private static func writeFallbackToken(_ data: Data) {
+        guard let url = fallbackFileURL else { return }
+        let dir = url.deletingLastPathComponent()
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try? data.write(to: url, options: [.atomic])
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+    }
+
+    private static func readFallbackToken() -> String? {
+        guard let url = fallbackFileURL,
+              let data = try? Data(contentsOf: url),
+              let token = String(data: data, encoding: .utf8),
+              !token.isEmpty
+        else { return nil }
+        return token
+    }
+
+    private static func removeFallbackToken() {
+        guard let url = fallbackFileURL else { return }
+        try? FileManager.default.removeItem(at: url)
+    }
+
+    static func saveToken(_ token: String) {
+        guard let data = token.data(using: .utf8) else { return }
+        lock.lock()
+        cachedToken = token
+        hasLoadedCache = true
+        lock.unlock()
+
+        let deleteQuery = baseQuery()
+        SecItemDelete(deleteQuery as CFDictionary)
+        var attributes = baseQuery(includeAccessible: true)
+        attributes[kSecValueData as String] = data
+        let status = SecItemAdd(attributes as CFDictionary, nil)
+        if status == errSecSuccess {
+            removeFallbackToken()
+        } else {
+            writeFallbackToken(data)
+        }
+    }
+
+    static func loadToken() -> String? {
+        lock.lock()
+        if hasLoadedCache {
+            let value = cachedToken
+            lock.unlock()
+            return value
+        }
+        lock.unlock()
+
+        var query = baseQuery()
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: AnyObject?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        let loaded: String?
+        if status == errSecSuccess, let data = result as? Data, let token = String(data: data, encoding: .utf8), !token.isEmpty {
+            loaded = token
+        } else {
+            loaded = readFallbackToken()
+        }
+
+        lock.lock()
+        cachedToken = loaded
+        hasLoadedCache = true
+        lock.unlock()
+        return loaded
+    }
+
+    static func clearToken() {
+        lock.lock()
+        cachedToken = nil
+        hasLoadedCache = true
+        lock.unlock()
+
+        SecItemDelete(baseQuery() as CFDictionary)
+        removeFallbackToken()
+    }
+    #else
     static func saveToken(_ token: String) {
         guard let data = token.data(using: .utf8) else { return }
         let query: [String: Any] = [
@@ -41,6 +147,7 @@ enum KeychainStore {
         ]
         SecItemDelete(query as CFDictionary)
     }
+    #endif
 }
 
 enum AppPreferences {

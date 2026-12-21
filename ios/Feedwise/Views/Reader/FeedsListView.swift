@@ -35,7 +35,6 @@ struct FeedsListView: View {
 
     private let viewOptions: [(id: String, label: String, icon: String)] = [
         ("article", "文章", "doc.text"),
-        ("social", "社交", "bubble.left.and.bubble.right"),
         ("picture", "图片", "photo"),
         ("video", "视频", "play.rectangle"),
         ("audio", "音频", "headphones"),
@@ -100,7 +99,7 @@ struct FeedsListView: View {
                                     }
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 7)
-                                    .background(Color(.tertiarySystemFill), in: Capsule())
+                                    .background(Color.fwTertiaryFill, in: Capsule())
                                     .foregroundStyle(.primary)
                                 }
                                 .buttonStyle(.plain)
@@ -134,7 +133,7 @@ struct FeedsListView: View {
                     }
                 }
             }
-            .listStyle(.insetGrouped)
+            .fwInsetGroupedListStyle()
             .navigationTitle("Feedwise")
             .navigationDestination(for: FeedDestination.self) { dest in
                 ArticleListView(destination: dest, apiClient: apiClient, syncEngine: syncEngine)
@@ -143,12 +142,12 @@ struct FeedsListView: View {
                 await syncEngine.sync()
             }
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .fwLeading) {
                     if syncEngine.isSyncing {
                         ProgressView()
                     }
                 }
-                ToolbarItemGroup(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .fwTrailing) {
                     NavigationLink {
                         SearchView(apiClient: apiClient, syncEngine: syncEngine)
                     } label: {
@@ -174,9 +173,7 @@ struct FeedsListView: View {
                     Form {
                         Section("订阅 RSS / Atom / RSSHub 链接") {
                             TextField("https://example.com/feed.xml", text: $newFeedURL)
-                                .keyboardType(.URL)
-                                .textInputAutocapitalization(.never)
-                                .autocorrectionDisabled()
+                                .fwURLInput()
                         }
                         if let subscribeError {
                             Section {
@@ -187,7 +184,7 @@ struct FeedsListView: View {
                         }
                     }
                     .navigationTitle("添加订阅")
-                    .navigationBarTitleDisplayMode(.inline)
+                    .fwInlineNavigationTitle()
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
                             Button("取消") { showSubscribeSheet = false }
@@ -200,7 +197,7 @@ struct FeedsListView: View {
                         }
                     }
                 }
-                .presentationDetents([.medium])
+                .fwMediumSheet()
             }
         }
     }
@@ -234,7 +231,7 @@ struct FeedsListView: View {
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2)
-                        .background(Color(.tertiarySystemFill), in: Capsule())
+                        .background(Color.fwTertiaryFill, in: Capsule())
                 }
             }
         }

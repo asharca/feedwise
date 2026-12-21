@@ -36,7 +36,11 @@ struct NotificationChannelsView: View {
                     "服务端 APNs 配置",
                     value: pushManager.apnsServerConfigured ? "已配置" : "未配置"
                 )
+                #if os(macOS)
+                LabeledContent("已注册设备", value: "\(pushManager.registeredDevices.count) 台")
+                #else
                 LabeledContent("已注册 iOS 设备", value: "\(pushManager.registeredDevices.count) 台")
+                #endif
                 if let token = pushManager.apnsTokenHex {
                     LabeledContent("本机 Token", value: "\(token.prefix(8))…\(token.suffix(6))")
                 }
@@ -52,10 +56,17 @@ struct NotificationChannelsView: View {
                     }
                 } label: {
                     HStack {
+                        #if os(macOS)
+                        Label(
+                            pushManager.isWorking ? "正在申请与注册…" : "开启本机通知推送",
+                            systemImage: "bell.badge.fill"
+                        )
+                        #else
                         Label(
                             pushManager.isWorking ? "正在申请与注册…" : "开启本机 iOS 推送",
                             systemImage: "bell.badge.fill"
                         )
+                        #endif
                         if pushManager.isWorking {
                             Spacer()
                             ProgressView()
@@ -64,7 +75,11 @@ struct NotificationChannelsView: View {
                 }
                 .disabled(pushManager.isWorking)
             } header: {
+                #if os(macOS)
+                Text("Apple 原生推送（APNs）")
+                #else
                 Text("iOS 原生推送（APNs）")
+                #endif
             } footer: {
                 Text("真机签名构建且服务端配置 APNS_KEY_ID / APNS_TEAM_ID / APNS_PRIVATE_KEY 后，可直接接收系统级推送；未配置时推荐使用 Bark（支持点击直达 App）或本地后台热点提醒。")
             }
@@ -99,11 +114,11 @@ struct NotificationChannelsView: View {
                 Text("已配置渠道")
             }
         }
-        .listStyle(.insetGrouped)
+        .fwInsetGroupedListStyle()
         .navigationTitle("通知渠道")
-        .navigationBarTitleDisplayMode(.inline)
+        .fwInlineNavigationTitle()
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .fwTrailing) {
                 Button {
                     showAddSheet = true
                 } label: {
@@ -118,6 +133,9 @@ struct NotificationChannelsView: View {
             AddChannelSheet(apiClient: apiClient) {
                 Task { await loadChannels() }
             }
+            #if os(macOS)
+            .frame(minWidth: 480, minHeight: 400)
+            #endif
         }
         .task {
             await loadAll()
@@ -136,7 +154,7 @@ struct NotificationChannelsView: View {
                             .font(.caption2.weight(.medium))
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
-                            .background(Color(.tertiarySystemFill), in: Capsule())
+                            .background(Color.fwTertiaryFill, in: Capsule())
                             .foregroundStyle(.secondary)
                     }
                     if let sentAt = channel.lastSentAt {
@@ -190,6 +208,18 @@ struct NotificationChannelsView: View {
             }
         }
         .padding(.vertical, 2)
+        .contextMenu {
+            Button {
+                Task { await sendTest(channel) }
+            } label: {
+                Label("发送测试通知", systemImage: "paperplane")
+            }
+            Button(role: .destructive) {
+                Task { await deleteChannel(channel) }
+            } label: {
+                Label("删除渠道", systemImage: "trash")
+            }
+        }
     }
 
     private func loadAll() async {
@@ -303,68 +333,51 @@ struct AddChannelSheet: View {
                 case "bark":
                     Section("Bark 配置") {
                         TextField("服务器地址", text: $barkServerURL)
-                            .keyboardType(.URL)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
+                            .fwURLInput()
                         SecureField("Device Key", text: $barkDeviceKey)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
+                            .fwNoAutoCap()
                         Toggle("点击推送直达 Feedwise App", isOn: $barkOpenInApp)
                     }
                 case "apns":
                     Section {
-                        Text("iOS 原生推送无需填写字段，创建后在热点推送规则中勾选此渠道，并确保已在真机注册 Device Token。")
+                        Text("Apple 原生推送无需填写字段，创建后在热点推送规则中勾选此渠道，并确保已在真机注册 Device Token。")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
                 case "telegram":
                     Section("Telegram 配置") {
                         SecureField("Bot Token", text: $telegramBotToken)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
+                            .fwNoAutoCap()
                         TextField("Chat ID", text: $telegramChatId)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
+                            .fwNoAutoCap()
                     }
                 case "ntfy":
                     Section("ntfy 配置") {
                         TextField("服务器地址", text: $ntfyServerURL)
-                            .keyboardType(.URL)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
+                            .fwURLInput()
                         TextField("Topic 主题名", text: $ntfyTopic)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
+                            .fwNoAutoCap()
                         SecureField("访问令牌（可选）", text: $ntfyToken)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
+                            .fwNoAutoCap()
                     }
                 case "feishu", "dingtalk":
                     Section("群机器人配置") {
                         SecureField("Webhook 地址", text: $webhookURL)
-                            .keyboardType(.URL)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
+                            .fwURLInput()
                         SecureField("签名密钥（可选）", text: $webhookSecret)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
+                            .fwNoAutoCap()
                     }
                 case "wecom":
                     Section("企业微信配置") {
                         SecureField("Webhook 地址", text: $webhookURL)
-                            .keyboardType(.URL)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
+                            .fwURLInput()
                     }
                 default:
                     Section("Webhook 配置") {
                         SecureField("Webhook URL", text: $webhookURL)
-                            .keyboardType(.URL)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
+                            .fwURLInput()
                         SecureField("HMAC 签名密钥（可选）", text: $webhookSecret)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
+                            .fwNoAutoCap()
                     }
                 }
 
@@ -377,7 +390,7 @@ struct AddChannelSheet: View {
                 }
             }
             .navigationTitle("添加通知渠道")
-            .navigationBarTitleDisplayMode(.inline)
+            .fwInlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }

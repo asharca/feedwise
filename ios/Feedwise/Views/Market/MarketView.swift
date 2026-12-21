@@ -57,11 +57,14 @@ struct MarketView: View {
                     .buttonStyle(.plain)
                 }
             }
-            .listStyle(.insetGrouped)
+            .fwInsetGroupedListStyle()
             .navigationTitle("行情")
             .refreshable { await loadOverview() }
             .sheet(item: $selectedAsset) { asset in
                 MarketHistorySheet(asset: asset, apiClient: apiClient)
+                    #if os(macOS)
+                    .frame(minWidth: 560, minHeight: 440)
+                    #endif
             }
             .task {
                 if assets.isEmpty {
@@ -91,7 +94,7 @@ struct MarketView: View {
                         .foregroundStyle(spread >= 0 ? .orange : .green)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
-                        .background(Color(.tertiarySystemFill), in: Capsule())
+                        .background(Color.fwTertiaryFill, in: Capsule())
                 }
             }
 
@@ -212,7 +215,7 @@ private struct MarketHistorySheet: View {
                 }
             }
             .navigationTitle(asset.name)
-            .navigationBarTitleDisplayMode(.inline)
+            .fwInlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("关闭") { dismiss() }
