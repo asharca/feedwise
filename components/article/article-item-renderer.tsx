@@ -1,10 +1,10 @@
 "use client";
 
+import { getArticleImages } from "@/lib/reader/media";
 import { ArticleCard, type ArticleCardItem } from "./article-card";
 import { ArticleRow } from "./article-row";
 import { AudioArticleItem } from "./audio-article-item";
 import { PictureArticleItem } from "./picture-article-item";
-import { SocialArticleItem } from "./social-article-item";
 import { VideoArticleItem } from "./video-article-item";
 
 export interface ArticleItemRendererProps {
@@ -18,8 +18,8 @@ export interface ArticleItemRendererProps {
 }
 
 /**
- * Renders an article according to its own `view` (`article` | `social` |
- * `picture` | `video` | `audio`), so mixed lists display each item natively.
+ * Renders an article according to its own `view` (`article` | `picture` |
+ * `video` | `audio`), so mixed lists display each item natively.
  */
 export function ArticleItemRenderer({
   article,
@@ -33,9 +33,23 @@ export function ArticleItemRenderer({
   const view = article.view ?? "article";
 
   switch (view) {
-    case "social":
-      return (
-        <SocialArticleItem
+    case "picture":
+      if (getArticleImages(article).length > 0) {
+        return (
+          <PictureArticleItem
+            article={article}
+            active={active}
+            onSelect={onSelect}
+            onStar={onStar}
+            searchQuery={searchQuery}
+            displayedAt={displayedAt}
+            compact={mode === "row"}
+          />
+        );
+      }
+      // Fall through to standard article row/card when a picture-view item has no image.
+      return mode === "card" ? (
+        <ArticleCard
           article={article}
           active={active}
           onSelect={onSelect}
@@ -43,17 +57,14 @@ export function ArticleItemRenderer({
           searchQuery={searchQuery}
           displayedAt={displayedAt}
         />
-      );
-    case "picture":
-      return (
-        <PictureArticleItem
+      ) : (
+        <ArticleRow
           article={article}
           active={active}
           onSelect={onSelect}
           onStar={onStar}
           searchQuery={searchQuery}
           displayedAt={displayedAt}
-          compact={mode === "row"}
         />
       );
     case "video":

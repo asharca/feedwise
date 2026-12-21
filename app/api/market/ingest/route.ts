@@ -8,8 +8,8 @@ import { recordMarketQuote } from "@/lib/market/ingest";
 
 const IngestSchema = z.object({
   slug: z.string().min(1).max(80),
-  region: z.enum(["global", "cn", "us", "eu", "jp"]),
-  currency: z.enum(["USD", "CNY", "EUR", "JPY"]),
+  region: z.enum(["global", "cn", "us", "eu", "jp", "hk"]),
+  currency: z.enum(["USD", "CNY", "EUR", "JPY", "HKD"]),
   price: z.number().positive(),
   label: z.string().min(1).max(120).optional(),
   sourceUrl: z.string().url().optional(),

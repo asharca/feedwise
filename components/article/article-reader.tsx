@@ -15,13 +15,21 @@ import {
   suggestArticleTags,
   summarizeArticle,
 } from "@/lib/reader/article-api";
-import { useFetchFullContentMutation } from "@/lib/reader/use-articles";
+import {
+  calculateScrollProgress,
+  getInProgressPercent,
+  getResumeProgress,
+  normalizeReadProgress,
+} from "@/lib/reader/read-progress";
+import { syncReadProgressInCache, useFetchFullContentMutation } from "@/lib/reader/use-articles";
 import type { ReaderArticleDetail, TagSuggestion } from "@/lib/reader/types";
+import { readerTypographyStyle, useReaderTypography } from "@/lib/reader/typography";
 import { ArticleBody, prepareArticleBodyHtml } from "./article-body";
 import { ArticleMediaBlock } from "./article-media-block";
 import { ArticleReaderHeader, type ContentDisplayMode } from "./article-reader-header";
 import { ArticleRelatedPanel } from "./article-related-panel";
 import { ArticleSummaryPanel } from "./article-summary-panel";
+import type { TocHeadingItem } from "./article-toc";
 
 export interface ArticleReaderItem {
   id: string;
@@ -43,6 +51,7 @@ export interface ArticleReaderItem {
   createdAt?: Date | string | null;
   isRead: boolean;
   isStarred: boolean;
+  readProgress?: number;
 }
 
 interface ArticleReaderProps {
@@ -50,6 +59,9 @@ interface ArticleReaderProps {
   onMarkRead: (id: string, read: boolean) => void;
   onStar: (id: string, starred: boolean) => void;
   onBack?: () => void;
+  onPrev?: () => void;
+  onNext?: () => void;
+  showPrevNext?: boolean;
   onSelectRelated?: (articleId: string) => void;
   contextLabel?: string;
   /**
@@ -69,14 +81,28 @@ export function ArticleReader({
   onMarkRead,
   onStar,
   onBack,
+  onPrev,
+  onNext,
+  showPrevNext = false,
   onSelectRelated,
   contextLabel,
   autoSummarize = false,
 }: ArticleReaderProps) {
   const queryClient = useQueryClient();
+  const [typography] = useReaderTypography();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [tocItems, setTocItems] = useState<TocHeadingItem[]>([]);
   const [scrollProgress, setScrollProgress] = useState(0);
+  const [resumeNotice, setResumeNotice] = useState<{ articleId: string; percent: number } | null>(
+    null,
+  );
   const progressSaveRef = useRef<number | undefined>(undefined);
+  const resumeTimerRef = useRef<number | undefined>(undefined);
+  const programmaticScrollRef = useRef<{ targetTop: number; expiresAt: number } | null>(null);
+  const pendingRestoreRef = useRef<{ articleId: string; progress: number } | null>(null);
+  const dirtyProgressRef = useRef<{ articleId: string; progress: number } | null>(null);
+  const lastSavedProgressRef = useRef<{ articleId: string; progress: number } | null>(null);
   const autoTriggeredRef = useRef<Set<string>>(new Set());
 
   // Article-scoped local overrides so mutations reflect immediately even when
@@ -108,6 +134,8 @@ export function ArticleReader({
   const articleId = article?.id;
   const currentIdRef = useRef<string | undefined>(articleId);
   currentIdRef.current = articleId;
+  const latestArticleRef = useRef<ArticleReaderItem | null>(article);
+  latestArticleRef.current = article;
 
   const effectiveFullHtml =
     fullContentOverride && fullContentOverride.articleId === articleId
@@ -162,6 +190,33 @@ export function ArticleReader({
 
   const bodyHtml = useMemo(() => prepareArticleBodyHtml(activeRawHtml), [activeRawHtml]);
   const bodyHasImages = useMemo(() => /<img\b/i.test(activeRawHtml), [activeRawHtml]);
+
+  useEffect(() => {
+    const container = contentRef.current?.querySelector(".article-content");
+    if (!container || !articleId || !bodyHtml) {
+      setTocItems([]);
+      return;
+    }
+    const headings = Array.from(container.querySelectorAll<HTMLHeadingElement>("h1, h2, h3"));
+    const extracted: TocHeadingItem[] = [];
+    headings.forEach((heading, idx) => {
+      const text = heading.textContent?.trim();
+      if (!text) return;
+      if (!heading.id) {
+        heading.id = `fw-toc-${idx}`;
+      }
+      const level = Number(heading.tagName.slice(1)) || 2;
+      extracted.push({ id: heading.id, text, level });
+    });
+    setTocItems(extracted);
+  }, [articleId, bodyHtml]);
+
+  const handleSelectTocItem = useCallback((headingId: string) => {
+    const scroller = scrollRef.current;
+    const target = contentRef.current?.querySelector<HTMLElement>(`#${CSS.escape(headingId)}`);
+    if (!scroller || !target) return;
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
 
   const summarizeMutation = useMutation({
     mutationFn: ({ targetId }: { targetId: string; manual: boolean }) => summarizeArticle(targetId),
@@ -277,10 +332,49 @@ export function ArticleReader({
 
   const fetchFullMutation = useFetchFullContentMutation();
 
-  const progressMutation = useMutation({
-    mutationFn: ({ targetId, readProgress }: { targetId: string; readProgress: number }) =>
-      patchArticle(targetId, { readProgress }),
-  });
+  const applyScrollTop = useCallback((el: HTMLDivElement, targetTop: number) => {
+    programmaticScrollRef.current = { targetTop, expiresAt: Date.now() + 150 };
+    el.scrollTop = targetTop;
+  }, []);
+
+  const commitProgress = useCallback(
+    (targetId: string, readProgress: number, opts?: { keepalive?: boolean; force?: boolean }) => {
+      const normalized = normalizeReadProgress(readProgress);
+      const last = lastSavedProgressRef.current;
+      if (
+        !opts?.force &&
+        last &&
+        last.articleId === targetId &&
+        Math.abs(last.progress - normalized) < 0.005
+      ) {
+        return;
+      }
+      lastSavedProgressRef.current = { articleId: targetId, progress: normalized };
+      syncReadProgressInCache(queryClient, targetId, normalized);
+      void patchArticle(
+        targetId,
+        { readProgress: normalized },
+        opts?.keepalive ? { keepalive: true } : undefined,
+      ).catch(() => {
+        // Ignore transient progress save errors.
+      });
+    },
+    [queryClient],
+  );
+
+  const flushDirtyProgress = useCallback(
+    (keepalive = false) => {
+      if (progressSaveRef.current !== undefined) {
+        window.clearTimeout(progressSaveRef.current);
+        progressSaveRef.current = undefined;
+      }
+      const dirty = dirtyProgressRef.current;
+      if (!dirty) return;
+      dirtyProgressRef.current = null;
+      commitProgress(dirty.articleId, dirty.progress, { keepalive });
+    },
+    [commitProgress],
+  );
 
   const { mutate: runSummarize } = summarizeMutation;
   useEffect(() => {
@@ -290,27 +384,179 @@ export function ArticleReader({
     runSummarize({ targetId: article.id, manual: false });
   }, [article, autoSummarize, runSummarize]);
 
-  const { mutate: saveProgress } = progressMutation;
   const handleScroll = useCallback(() => {
     const el = scrollRef.current;
-    if (!el || !article) return;
-    const max = el.scrollHeight - el.clientHeight;
-    const progress = max > 0 ? el.scrollTop / max : 0;
+    if (!el || !articleId) return;
+
+    const programmatic = programmaticScrollRef.current;
+    if (
+      programmatic &&
+      Date.now() <= programmatic.expiresAt &&
+      Math.abs(el.scrollTop - programmatic.targetTop) <= 2
+    ) {
+      programmaticScrollRef.current = null;
+      return;
+    }
+
+    programmaticScrollRef.current = null;
+    pendingRestoreRef.current = null;
+
+    const progress = calculateScrollProgress(el.scrollTop, el.scrollHeight, el.clientHeight);
     setScrollProgress(progress);
 
-    clearTimeout(progressSaveRef.current);
+    dirtyProgressRef.current = { articleId, progress };
+    if (progressSaveRef.current !== undefined) {
+      window.clearTimeout(progressSaveRef.current);
+    }
     progressSaveRef.current = window.setTimeout(() => {
-      saveProgress({ targetId: article.id, readProgress: progress });
-    }, 1000);
-  }, [article, saveProgress]);
+      flushDirtyProgress(false);
+    }, 800);
+  }, [articleId, flushDirtyProgress]);
 
   useEffect(() => {
-    setScrollProgress(0);
-    if (scrollRef.current) scrollRef.current.scrollTop = 0;
-    return () => {
-      clearTimeout(progressSaveRef.current);
+    if (resumeTimerRef.current !== undefined) {
+      window.clearTimeout(resumeTimerRef.current);
+      resumeTimerRef.current = undefined;
+    }
+    pendingRestoreRef.current = null;
+
+    if (!articleId) {
+      setScrollProgress(0);
+      setResumeNotice(null);
+      lastSavedProgressRef.current = null;
+      return;
+    }
+
+    const saved = latestArticleRef.current?.readProgress;
+    lastSavedProgressRef.current = {
+      articleId,
+      progress: normalizeReadProgress(saved),
     };
-  }, [articleId]);
+    const resume = getResumeProgress(saved);
+    const scrollEl = scrollRef.current;
+
+    if (resume <= 0) {
+      setScrollProgress(0);
+      setResumeNotice(null);
+      if (scrollEl) applyScrollTop(scrollEl, 0);
+      return () => {
+        flushDirtyProgress(false);
+      };
+    }
+
+    setScrollProgress(resume);
+    pendingRestoreRef.current = { articleId, progress: resume };
+    let noticeShown = false;
+
+    const restoreNow = () => {
+      const pending = pendingRestoreRef.current;
+      const el = scrollRef.current;
+      if (!pending || pending.articleId !== articleId || !el) return;
+      const max = el.scrollHeight - el.clientHeight;
+      if (max <= 0) return;
+      applyScrollTop(el, Math.round(pending.progress * max));
+      if (!noticeShown) {
+        noticeShown = true;
+        const percent = getInProgressPercent(pending.progress);
+        if (percent !== null) {
+          setResumeNotice({ articleId, percent });
+          resumeTimerRef.current = window.setTimeout(() => {
+            setResumeNotice((prev) => (prev?.articleId === articleId ? null : prev));
+            resumeTimerRef.current = undefined;
+          }, 4500);
+        }
+      }
+    };
+
+    restoreNow();
+    const rafId = window.requestAnimationFrame(() => {
+      if (pendingRestoreRef.current?.articleId === articleId) {
+        restoreNow();
+      }
+    });
+
+    const cancelPendingRestore = () => {
+      pendingRestoreRef.current = null;
+    };
+
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined" && contentRef.current) {
+      observer = new ResizeObserver(() => {
+        if (pendingRestoreRef.current?.articleId === articleId) {
+          restoreNow();
+        }
+      });
+      observer.observe(contentRef.current);
+    }
+
+    if (scrollEl) {
+      scrollEl.addEventListener("wheel", cancelPendingRestore, { passive: true });
+      scrollEl.addEventListener("touchstart", cancelPendingRestore, { passive: true });
+      scrollEl.addEventListener("pointerdown", cancelPendingRestore, { passive: true });
+      scrollEl.addEventListener("keydown", cancelPendingRestore);
+    }
+
+    const settleTimer = window.setTimeout(() => {
+      if (pendingRestoreRef.current?.articleId === articleId) {
+        pendingRestoreRef.current = null;
+      }
+      observer?.disconnect();
+    }, 2000);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(settleTimer);
+      if (resumeTimerRef.current !== undefined) {
+        window.clearTimeout(resumeTimerRef.current);
+        resumeTimerRef.current = undefined;
+      }
+      observer?.disconnect();
+      if (scrollEl) {
+        scrollEl.removeEventListener("wheel", cancelPendingRestore);
+        scrollEl.removeEventListener("touchstart", cancelPendingRestore);
+        scrollEl.removeEventListener("pointerdown", cancelPendingRestore);
+        scrollEl.removeEventListener("keydown", cancelPendingRestore);
+      }
+      flushDirtyProgress(false);
+    };
+  }, [articleId, applyScrollTop, flushDirtyProgress]);
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        flushDirtyProgress(true);
+      }
+    };
+    const handlePageHide = () => {
+      flushDirtyProgress(true);
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("pagehide", handlePageHide);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("pagehide", handlePageHide);
+    };
+  }, [flushDirtyProgress]);
+
+  const handleRestartFromTop = useCallback(() => {
+    if (!articleId) return;
+    pendingRestoreRef.current = null;
+    dirtyProgressRef.current = null;
+    if (progressSaveRef.current !== undefined) {
+      window.clearTimeout(progressSaveRef.current);
+      progressSaveRef.current = undefined;
+    }
+    if (resumeTimerRef.current !== undefined) {
+      window.clearTimeout(resumeTimerRef.current);
+      resumeTimerRef.current = undefined;
+    }
+    setResumeNotice(null);
+    if (scrollRef.current) {
+      applyScrollTop(scrollRef.current, 0);
+    }
+    setScrollProgress(0);
+    commitProgress(articleId, 0, { force: true });
+  }, [applyScrollTop, articleId, commitProgress]);
 
   function handleFetchFullContent() {
     if (!article) return;
@@ -384,16 +630,26 @@ export function ArticleReader({
         onMarkRead={onMarkRead}
         onStar={onStar}
         onBack={onBack}
+        onPrev={onPrev}
+        onNext={onNext}
+        showPrevNext={showPrevNext}
+        tocItems={tocItems}
+        onSelectTocItem={handleSelectTocItem}
         onCopyUrl={handleCopyUrl}
         onOpenOriginal={handleOpenOriginal}
       />
 
       <div
         ref={scrollRef}
+        data-article-scroll
         onScroll={handleScroll}
         className="flex-1 overflow-y-auto scrollbar-thin"
       >
-        <div className="mx-auto max-w-2xl px-6 py-8 sm:px-8">
+        <div
+          ref={contentRef}
+          style={readerTypographyStyle(typography)}
+          className="mx-auto px-6 py-8 sm:px-8"
+        >
           <div className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             <span className="max-w-full truncate font-medium">{article.feedTitle}</span>
             {article.author && (
@@ -479,6 +735,25 @@ export function ArticleReader({
           <div className="h-16" />
         </div>
       </div>
+
+      {resumeNotice && resumeNotice.articleId === article.id && (
+        <div
+          role="status"
+          className="pointer-events-auto absolute bottom-5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-border bg-background/95 px-3.5 py-1.5 text-xs text-foreground shadow-lg backdrop-blur-md animate-in fade-in slide-in-from-bottom-2 duration-200"
+        >
+          <span className="whitespace-nowrap tabular-nums text-muted-foreground">
+            已恢复上次进度 {resumeNotice.percent}%
+          </span>
+          <span className="h-3 w-px bg-border" aria-hidden="true" />
+          <button
+            type="button"
+            onClick={handleRestartFromTop}
+            className="whitespace-nowrap font-medium text-primary hover:underline"
+          >
+            从头阅读
+          </button>
+        </div>
+      )}
     </div>
   );
 }

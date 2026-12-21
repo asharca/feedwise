@@ -16,6 +16,7 @@ export interface ArticleListItem {
   createdAt: string | null;
   isRead: boolean;
   isStarred: boolean;
+  readProgress?: number;
 }
 
 export interface HistoryArticleItem extends ArticleListItem {
@@ -53,6 +54,7 @@ export interface ReaderArticleDetail {
   createdAt: string | null;
   isRead: boolean;
   isStarred: boolean;
+  readProgress?: number;
   aiSummary?: string | null;
   importance?: "high" | "med" | "low" | null;
   tags?: Array<{ id: string; name: string; color?: string | null }>;

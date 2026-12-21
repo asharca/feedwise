@@ -1,8 +1,10 @@
 import { createElement, type ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { ArticleCard } from "@/components/article/article-card";
 import { ArticleList } from "@/components/article/article-list";
 import { ContentViewSwitcher } from "@/components/article/article-list-controls";
+import { ArticleRow } from "@/components/article/article-row";
 import { DatedArticleListPane } from "@/components/article/dated-article-list-pane";
 
 vi.mock("@/components/ui/sidebar", () => ({ SidebarTrigger: () => null }));
@@ -76,19 +78,17 @@ describe("ArticleList pagination", () => {
 });
 
 describe("ArticleList mixed content views", () => {
-  it("renders each item by its own view (social, picture, video, audio)", () => {
+  it("renders each item by its own view and falls back text-only picture items to ArticleRow", () => {
     const { container } = render(
       createElement(ArticleList, {
         articles: [
           {
-            id: "s1",
-            feedTitle: "X",
+            id: "p-text",
+            feedTitle: "CoolApk",
             feedIconUrl: null,
-            author: "@alice",
-            title: "Social update",
-            summary: "Quick status post",
-            view: "social",
-            media: [{ url: "https://img.example.com/s.jpg", type: "image" }],
+            title: "Text post in picture feed",
+            summary: "Pure text update without images",
+            view: "picture",
             isRead: false,
             isStarred: false,
           },
@@ -137,8 +137,9 @@ describe("ArticleList mixed content views", () => {
       }),
     );
 
-    expect(container.querySelector('[data-content-view="social"]')).toBeTruthy();
-    expect(screen.getByText("@alice")).toBeTruthy();
+    expect(container.querySelector('[data-content-view="social"]')).toBeNull();
+    expect(screen.queryByText("暂无预览图")).toBeNull();
+    expect(screen.getByText("Text post in picture feed")).toBeTruthy();
     expect(container.querySelector('[data-content-view="picture"]')).toBeTruthy();
     const videoEl = container.querySelector('[data-content-view="video"]');
     expect(videoEl).toBeTruthy();
@@ -257,5 +258,92 @@ describe("ContentViewSwitcher", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "全部" }));
     expect(onChange).toHaveBeenCalledWith(undefined);
+  });
+});
+
+describe("Article reading progress indicators", () => {
+  it("shows progress badge and bar only for 1%..94% on ArticleRow and ArticleCard", () => {
+    const base = {
+      feedTitle: "Feed",
+      feedIconUrl: null,
+      title: "Long post",
+      summary: "Summary",
+      publishedAt: null,
+      createdAt: null,
+      isRead: true,
+      isStarred: false,
+    };
+
+    const { rerender } = render(
+      createElement("div", null, [
+        createElement(ArticleRow, {
+          key: "row",
+          article: { ...base, id: "r1", readProgress: 0.42 },
+          onSelect: vi.fn(),
+        }),
+        createElement(ArticleCard, {
+          key: "card",
+          article: { ...base, id: "c1", readProgress: 0.73 },
+          onSelect: vi.fn(),
+        }),
+      ]),
+    );
+
+    expect(screen.getByText("已读 42%")).toBeTruthy();
+    expect(screen.getByText("已读 73%")).toBeTruthy();
+
+    rerender(
+      createElement("div", null, [
+        createElement(ArticleRow, {
+          key: "row",
+          article: { ...base, id: "r1", readProgress: 0 },
+          onSelect: vi.fn(),
+        }),
+        createElement(ArticleCard, {
+          key: "card",
+          article: { ...base, id: "c1", readProgress: Math.fround(0.95) },
+          onSelect: vi.fn(),
+        }),
+      ]),
+    );
+
+    expect(screen.queryByText(/已读 \d+%/)).toBeNull();
+  });
+});
+
+describe("DatedArticleListPane auto-pagination guard", () => {
+  it("does not auto-fire onLoadMore when scroll container height is 0px (display:none)", async () => {
+    const onLoadMore = vi.fn();
+    const now = new Date().toISOString();
+    const articles = Array.from({ length: 50 }, (_, i) => ({
+      id: `a-${i}`,
+      feedId: "f1",
+      feedTitle: "CoolApk",
+      feedIconUrl: null,
+      title: `Post ${i}`,
+      view: "picture" as const,
+      publishedAt: now,
+      createdAt: now,
+      isRead: false,
+      isStarred: false,
+    }));
+
+    render(
+      createElement(DatedArticleListPane, {
+        title: "今日热门",
+        search: "",
+        onSearchChange: vi.fn(),
+        articles,
+        dateField: "publishedAt",
+        onSelect: vi.fn(),
+        layout: "compact",
+        hasMore: true,
+        loadingMore: false,
+        onLoadMore,
+      }),
+    );
+
+    await new Promise((r) => setTimeout(r, 120));
+    expect(onLoadMore).not.toHaveBeenCalled();
   });
 });

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { formatDistanceToNow } from "date-fns";
 import { zhCN } from "date-fns/locale";
 import { Rss, Star } from "lucide-react";
+import { getInProgressPercent } from "@/lib/reader/read-progress";
 import { cn, htmlToText, proxyImg } from "@/lib/utils";
 import { Highlight, type ArticleCardItem } from "./article-card";
 
@@ -69,12 +70,13 @@ export function ArticleRow({
   const timestamp = displayedAt ?? article.publishedAt ?? article.createdAt;
   const date = timestamp ? new Date(timestamp) : null;
   const excerpt = article.summary ? htmlToText(article.summary) : undefined;
+  const progressPct = getInProgressPercent(article.readProgress);
   return (
     <article
       data-article-id={article.id}
       className={cn(
         "group relative flex scroll-mt-8 items-center gap-3 rounded-lg py-3 pl-3 pr-2 text-left transition-colors focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring",
-        active ? "bg-primary/10" : "hover:bg-muted/60/60",
+        active ? "bg-primary/10" : "hover:bg-muted/60",
       )}
     >
       <button
@@ -99,6 +101,14 @@ export function ArticleRow({
             <Rss className="size-3.5 shrink-0" aria-hidden="true" />
           )}
           <span className="truncate">{article.feedTitle ?? "未知来源"}</span>
+          {progressPct !== null && (
+            <span
+              aria-label={`阅读进度 ${progressPct}%`}
+              className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium leading-none tabular-nums text-primary"
+            >
+              已读 {progressPct}%
+            </span>
+          )}
           {date && !Number.isNaN(date.getTime()) && (
             <time dateTime={date.toISOString()} className="ml-auto shrink-0">
               {formatDistanceToNow(date, { addSuffix: true, locale: zhCN })}
@@ -135,13 +145,24 @@ export function ArticleRow({
           onClick={() => onStar(article.id, !article.isStarred)}
           aria-label={article.isStarred ? "取消收藏" : "收藏文章"}
           aria-pressed={Boolean(article.isStarred)}
-          className="relative z-20 inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+          className="relative z-20 inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted/60 hover:text-amber-400"
         >
-          <Star className={cn("size-3.5", article.isStarred && "fill-primary text-primary")} />
+          <Star className={cn("size-3.5", article.isStarred && "fill-amber-400 text-amber-400")} />
         </button>
       ) : article.isStarred ? (
-        <Star aria-label="已收藏" className="size-3.5 shrink-0 fill-primary text-primary" />
+        <Star aria-label="已收藏" className="size-3.5 shrink-0 fill-amber-400 text-amber-400" />
       ) : null}
+      {progressPct !== null && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-3 bottom-0 h-[2px] overflow-hidden rounded-full bg-border/60"
+        >
+          <div
+            className="h-full bg-primary/75 transition-[width] duration-200"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+      )}
     </article>
   );
 }

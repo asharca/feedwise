@@ -11,7 +11,7 @@ import { ensureDefaultMarketCatalog } from "@/lib/market/catalog";
 
 const CreateAlertSchema = z.object({
   assetSlug: z.string().min(1).max(80),
-  region: z.enum(["global", "cn", "us", "eu", "jp"]).nullable().optional(),
+  region: z.enum(["global", "cn", "us", "eu", "jp", "hk"]).nullable().optional(),
   kind: z.enum([
     "price_below",
     "price_above",
@@ -22,7 +22,7 @@ const CreateAlertSchema = z.object({
     "cn_us_spread_above",
   ]),
   threshold: z.number().finite(),
-  currency: z.enum(["USD", "CNY", "EUR", "JPY"]).default("CNY"),
+  currency: z.enum(["USD", "CNY", "EUR", "JPY", "HKD"]).default("CNY"),
   channelIds: z.array(z.string().uuid()).min(1),
   cooldownMinutes: z.number().int().min(5).max(10080).default(360),
 });

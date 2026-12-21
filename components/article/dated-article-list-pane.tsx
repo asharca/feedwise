@@ -21,6 +21,7 @@ import {
   buildDateGroupedVirtualRows,
   estimateVirtualRowSize,
   FALLBACK_VIEWPORT_RECT,
+  measureVirtualElement,
   observeScrollRect,
 } from "./virtual-rows";
 import { Input } from "@/components/motion/input";
@@ -39,6 +40,7 @@ export interface DatedArticleItem {
   view?: ContentView;
   isRead?: boolean;
   isStarred?: boolean;
+  readProgress?: number;
   publishedAt?: Date | string | null;
   createdAt?: Date | string | null;
   readAt?: Date | string | null;
@@ -58,7 +60,7 @@ interface Props {
   onSearchChange: (value: string) => void;
   searchPlaceholder?: string;
 
-  /** Optional content-view filter switcher (全部 / 文章 / 社交 / 图片 / 视频 / 音频). */
+  /** Optional content-view filter switcher (全部 / 文章 / 图片 / 视频 / 音频). */
   contentView?: ContentView;
   onContentViewChange?: (view: ContentView | undefined) => void;
 
@@ -189,6 +191,7 @@ export function DatedArticleListPane({
     count: virtualRows.length,
     getScrollElement: () => scrollRoot,
     observeElementRect: observeScrollRect,
+    measureElement: measureVirtualElement,
     estimateSize: (index) => estimateVirtualRowSize(virtualRows[index]),
     getItemKey: (index) => virtualRows[index]?.key ?? index,
     overscan: 6,
@@ -224,12 +227,20 @@ export function DatedArticleListPane({
   const loadMoreTriggeredForCountRef = useRef(-1);
   useEffect(() => {
     if (!hasMore || loadingMore || !onLoadMore || virtualRows.length === 0) return;
+    if (!scrollRoot || scrollRoot.clientHeight <= 0) return;
+    if (
+      typeof window !== "undefined" &&
+      window.innerHeight > 0 &&
+      scrollRoot.clientHeight > window.innerHeight * 1.5
+    ) {
+      return;
+    }
     if (lastVirtualIndex >= virtualRows.length - 5) {
       if (loadMoreTriggeredForCountRef.current === virtualRows.length) return;
       loadMoreTriggeredForCountRef.current = virtualRows.length;
       onLoadMore();
     }
-  }, [hasMore, loadingMore, onLoadMore, lastVirtualIndex, virtualRows.length]);
+  }, [hasMore, loadingMore, onLoadMore, lastVirtualIndex, scrollRoot, virtualRows.length]);
 
   useEffect(() => {
     if (!loadingMore) {

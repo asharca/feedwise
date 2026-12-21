@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { Virtualizer, observeElementOffset } from "@tanstack/react-virtual";
 import type { ArticleCardItem } from "@/components/article/article-card";
 import {
   buildDateGroupedVirtualRows,
   buildFlatVirtualRows,
   estimateVirtualRowSize,
+  FALLBACK_VIEWPORT_RECT,
+  measureVirtualElement,
+  observeScrollRect,
 } from "@/components/article/virtual-rows";
 
 function makeItem(id: string, view: ArticleCardItem["view"] = "article"): ArticleCardItem {
@@ -43,7 +47,7 @@ describe("buildDateGroupedVirtualRows", () => {
             makeItem("a2", "picture"),
             makeItem("a3", "video"),
             makeItem("a4", "audio"),
-            makeItem("a5", "social"),
+            makeItem("a5", "article"),
           ],
         },
       ],
@@ -77,5 +81,64 @@ describe("buildFlatVirtualRows & estimateVirtualRowSize", () => {
     for (const row of result.rows) {
       expect(estimateVirtualRowSize(row)).toBeGreaterThan(0);
     }
+  });
+
+  it("preserves estimated row heights when measuring 0px elements inside display:none containers", () => {
+    const fakeScrollEl = {
+      getBoundingClientRect: () => ({
+        width: 0,
+        height: 0,
+        top: 0,
+        left: 0,
+        bottom: 0,
+        right: 0,
+        x: 0,
+        y: 0,
+        toJSON() {},
+      }),
+      scrollTop: 0,
+      addEventListener() {},
+      removeEventListener() {},
+    } as unknown as HTMLElement;
+
+    const virtualizer = new Virtualizer({
+      count: 51,
+      getScrollElement: () => fakeScrollEl,
+      estimateSize: () => 230,
+      observeElementRect: observeScrollRect,
+      observeElementOffset,
+      scrollToFn: () => {},
+      measureElement: measureVirtualElement,
+      overscan: 6,
+      initialRect: FALLBACK_VIEWPORT_RECT,
+      onChange: () => {},
+    });
+    virtualizer._didMount();
+    virtualizer._willUpdate();
+
+    for (let round = 0; round < 10; round++) {
+      for (const item of virtualizer.getVirtualItems()) {
+        const fakeRowEl = {
+          getAttribute: (key: string) => (key === "data-index" ? String(item.index) : null),
+          getBoundingClientRect: () => ({
+            width: 0,
+            height: 0,
+            top: 0,
+            left: 0,
+            bottom: 0,
+            right: 0,
+            x: 0,
+            y: 0,
+            toJSON() {},
+          }),
+          isConnected: true,
+        } as unknown as HTMLElement;
+        virtualizer.measureElement(fakeRowEl);
+      }
+    }
+
+    const items = virtualizer.getVirtualItems();
+    expect(virtualizer.getTotalSize()).toBeGreaterThan(5000);
+    expect(items[items.length - 1]?.index ?? 0).toBeLessThan(46);
   });
 });

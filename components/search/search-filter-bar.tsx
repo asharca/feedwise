@@ -29,6 +29,7 @@ interface FolderOption {
 interface TagOption {
   id: string;
   name: string;
+  articleCount?: number;
 }
 
 const SINCE_OPTIONS: DropdownOption[] = [
@@ -76,13 +77,18 @@ export function SearchFilterBar({ filters, onSetFilter, onToggleFilter, onClearA
     [foldersQuery.data],
   );
 
-  const tagOptions = useMemo<DropdownOption[]>(
-    () =>
-      (tagsQuery.data ?? [])
-        .map((t) => ({ id: t.id, label: "#" + t.name }))
-        .sort((a, b) => a.label.localeCompare(b.label)),
-    [tagsQuery.data],
-  );
+  const tagOptions = useMemo<DropdownOption[]>(() => {
+    const all = tagsQuery.data ?? [];
+    const active = filters.tagId ? all.find((t) => t.id === filters.tagId) : undefined;
+    // Prefer tags with articles (already ordered count DESC by /api/tags) and cap DOM menu size
+    const nonEmpty = all.filter((t) => (t.articleCount ?? 1) > 0);
+    const pool = nonEmpty.length > 0 ? nonEmpty : all;
+    const capped = pool.slice(0, 200);
+    if (active && !capped.some((t) => t.id === active.id)) {
+      capped.unshift(active);
+    }
+    return capped.map((t) => ({ id: t.id, label: "#" + t.name }));
+  }, [tagsQuery.data, filters.tagId]);
 
   const anyActive =
     !!filters.feedId ||

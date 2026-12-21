@@ -18,6 +18,7 @@ import {
   buildFlatVirtualRows,
   estimateVirtualRowSize,
   FALLBACK_VIEWPORT_RECT,
+  measureVirtualElement,
   observeScrollRect,
 } from "./virtual-rows";
 interface ArticleListProps {
@@ -65,6 +66,7 @@ export function ArticleList({
     count: virtualRows.length,
     getScrollElement: () => activeScrollRoot,
     observeElementRect: observeScrollRect,
+    measureElement: measureVirtualElement,
     estimateSize: (index) => estimateVirtualRowSize(virtualRows[index]),
     getItemKey: (index) => virtualRows[index]?.key ?? index,
     overscan: 6,
@@ -99,12 +101,28 @@ export function ArticleList({
   const loadMoreTriggeredForRef = useRef(-1);
   useEffect(() => {
     if (compact || !hasMore || loadingMore || !onLoadMore || virtualRows.length === 0) return;
+    if (!activeScrollRoot || activeScrollRoot.clientHeight <= 0) return;
+    if (
+      typeof window !== "undefined" &&
+      window.innerHeight > 0 &&
+      activeScrollRoot.clientHeight > window.innerHeight * 1.5
+    ) {
+      return;
+    }
     if (lastVirtualIndex >= virtualRows.length - 5) {
       if (loadMoreTriggeredForRef.current === virtualRows.length) return;
       loadMoreTriggeredForRef.current = virtualRows.length;
       onLoadMore();
     }
-  }, [compact, hasMore, loadingMore, onLoadMore, lastVirtualIndex, virtualRows.length]);
+  }, [
+    activeScrollRoot,
+    compact,
+    hasMore,
+    loadingMore,
+    onLoadMore,
+    lastVirtualIndex,
+    virtualRows.length,
+  ]);
 
   useEffect(() => {
     if (!loadingMore) loadMoreTriggeredForRef.current = -1;

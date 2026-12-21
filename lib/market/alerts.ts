@@ -29,7 +29,10 @@ export interface AlertEvalContext {
   appUrl: string;
 }
 
-export function isAlertInCooldown(alert: Pick<AlertCandidate, "cooldownMinutes" | "lastTriggeredAt">, now: Date): boolean {
+export function isAlertInCooldown(
+  alert: Pick<AlertCandidate, "cooldownMinutes" | "lastTriggeredAt">,
+  now: Date,
+): boolean {
   if (!alert.lastTriggeredAt) return false;
   return now.getTime() - alert.lastTriggeredAt.getTime() < alert.cooldownMinutes * 60_000;
 }
@@ -69,7 +72,15 @@ export function matchesAlertCondition(alert: AlertCandidate, ctx: AlertEvalConte
 }
 
 export function formatAlertMessage(alert: AlertCandidate, ctx: AlertEvalContext): NotifyMessage {
-  const regionTag = ctx.region === "cn" ? "国内" : ctx.region === "us" ? "美区" : "全球";
+  const regionLabelMap: Record<MarketRegion, string> = {
+    cn: "国内",
+    us: "美区",
+    jp: "日本",
+    hk: "港股",
+    eu: "欧洲",
+    global: "全球",
+  };
+  const regionTag = regionLabelMap[ctx.region] ?? "全球";
   const priceText = `¥${ctx.priceCny.toLocaleString("zh-CN", { maximumFractionDigits: 2 })} / $${ctx.priceUsd.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 
   const reasonMap: Record<MarketAlertKind, string> = {

@@ -13,7 +13,7 @@ import type { CursorPage } from "@/lib/reader/types";
 describe("parseContentView", () => {
   it("accepts valid content views and rejects others", () => {
     expect(parseContentView("article")).toBe("article");
-    expect(parseContentView("social")).toBe("social");
+    expect(parseContentView("social")).toBeUndefined();
     expect(parseContentView("picture")).toBe("picture");
     expect(parseContentView("video")).toBe("video");
     expect(parseContentView("audio")).toBe("audio");

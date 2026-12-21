@@ -1,10 +1,15 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import { BookOpen, CheckCheck, CircleAlert, RefreshCw } from "lucide-react";
 import { toast } from "@/lib/toast";
 import type { ContentView } from "@/lib/db/schema-types";
+import { apiFetch } from "@/lib/query/api";
+import { queryKeys } from "@/lib/query/keys";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import type { Folder, Subscription } from "@/components/layout/sidebar/types";
 import { ArticleDrawer } from "@/components/article/article-drawer";
 import { useReaderShortcuts } from "@/components/article/article-list-controls";
 import { ArticleReader } from "@/components/article/article-reader";
@@ -19,6 +24,7 @@ import { useArticleDetail } from "@/lib/hooks/use-article-detail";
 import { useAutoSummarize } from "@/lib/hooks/use-auto-summarize";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import { flattenArticlePages, parseContentView } from "@/lib/reader/article-cache";
+import { shallowPushUrl, shallowReplaceUrl } from "@/lib/reader/shallow-nav";
 import type { ArticleListFilter } from "@/lib/reader/types";
 import {
   useArticlesInfinite,
@@ -31,7 +37,6 @@ import { SearchResultsPage } from "./_search-view/search-results-page";
 import type { Article } from "./_search-view/types";
 
 function ReaderContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const feedId = searchParams.get("feedId") ?? undefined;
   const folderId = searchParams.get("folderId") ?? undefined;
@@ -51,6 +56,7 @@ function ReaderContent() {
 
   // Per-view local search scoped to the current feed/folder/tag/view.
   const [paneSearch, setPaneSearch] = useState("");
+  const [markAllConfirmOpen, setMarkAllConfirmOpen] = useState(false);
   const debouncedPaneSearch = useDebouncedValue(paneSearch.trim(), 250);
   const effectivePaneSearch = paneSearch.trim() === "" ? "" : debouncedPaneSearch;
 
@@ -84,12 +90,32 @@ function ReaderContent() {
     [articlesQuery.data, listEnabled],
   );
 
-  const tagsQuery = useTagsQuery();
+  const tagsQuery = useTagsQuery(Boolean(tagId));
   const tagNameById = useMemo(() => {
     const map: Record<string, string> = {};
     for (const tag of tagsQuery.data ?? []) map[tag.id] = tag.name;
     return map;
   }, [tagsQuery.data]);
+
+  const feedsQuery = useQuery({
+    queryKey: queryKeys.feeds.list(),
+    queryFn: ({ signal }) => apiFetch<Subscription[]>("/api/feeds", { signal }),
+    enabled: Boolean(feedId),
+  });
+  const foldersQuery = useQuery({
+    queryKey: queryKeys.folders.all,
+    queryFn: ({ signal }) => apiFetch<Folder[]>("/api/folders", { signal }),
+    enabled: Boolean(folderId),
+  });
+
+  const matchedFeed = useMemo(
+    () => (feedId ? feedsQuery.data?.find((sub) => sub.feedId === feedId) : undefined),
+    [feedId, feedsQuery.data],
+  );
+  const matchedFolder = useMemo(
+    () => (folderId ? foldersQuery.data?.find((folder) => folder.id === folderId) : undefined),
+    [folderId, foldersQuery.data],
+  );
 
   const {
     detail: activeArticle,
@@ -118,26 +144,26 @@ function ReaderContent() {
       const switching = searchParams.has("articleId");
       p.set("articleId", id);
       if (switching) {
-        router.replace(`/reader?${p.toString()}`);
+        shallowReplaceUrl(`/reader?${p.toString()}`);
       } else {
         openedInAppRef.current = true;
-        router.push(`/reader?${p.toString()}`);
+        shallowPushUrl(`/reader?${p.toString()}`);
       }
     },
-    [router, searchParams],
+    [searchParams],
   );
 
   const closeArticle = useCallback(() => {
     if (openedInAppRef.current) {
       openedInAppRef.current = false;
-      router.back();
+      window.history.back();
       return;
     }
     const p = new URLSearchParams(searchParams.toString());
     p.delete("articleId");
     const qs = p.toString();
-    router.replace(qs ? `/reader?${qs}` : "/reader");
-  }, [router, searchParams]);
+    shallowReplaceUrl(qs ? `/reader?${qs}` : "/reader");
+  }, [searchParams]);
 
   const handleContentViewChange = useCallback(
     (next: ContentView | undefined) => {
@@ -152,16 +178,21 @@ function ReaderContent() {
       }
       p.delete("articleId");
       const qs = p.toString();
-      router.replace(qs ? `/reader?${qs}` : "/reader");
+      shallowReplaceUrl(qs ? `/reader?${qs}` : "/reader");
     },
-    [router, searchParams],
+    [searchParams],
   );
 
+  const {
+    hasNextPage: articlesHasNextPage,
+    isFetchingNextPage: articlesIsFetchingNextPage,
+    fetchNextPage: articlesFetchNextPage,
+  } = articlesQuery;
   const handleLoadMore = useCallback(() => {
-    if (articlesQuery.hasNextPage && !articlesQuery.isFetchingNextPage) {
-      void articlesQuery.fetchNextPage();
+    if (articlesHasNextPage && !articlesIsFetchingNextPage) {
+      void articlesFetchNextPage();
     }
-  }, [articlesQuery]);
+  }, [articlesFetchNextPage, articlesHasNextPage, articlesIsFetchingNextPage]);
 
   const handleStar = useCallback(
     (id: string, starred: boolean) => {
@@ -190,12 +221,29 @@ function ReaderContent() {
 
   const hasActive = Boolean(articleId);
   const detailReady = activeArticle?.id === articleId;
+  const activeIndex = articleId ? articleList.findIndex((a) => a.id === articleId) : -1;
+  const prevArticleId = activeIndex > 0 ? articleList[activeIndex - 1]?.id : undefined;
+  const nextArticleId =
+    activeIndex >= 0 && activeIndex < articleList.length - 1
+      ? articleList[activeIndex + 1]?.id
+      : undefined;
+  const showPrevNext = activeIndex >= 0 && articleList.length > 1;
+
+  const handlePrevArticle = useCallback(() => {
+    if (prevArticleId) openArticle(prevArticleId);
+  }, [openArticle, prevArticleId]);
+
+  const handleNextArticle = useCallback(() => {
+    if (nextArticleId) openArticle(nextArticleId);
+  }, [nextArticleId, openArticle]);
 
   useReaderShortcuts({
     article: detailReady && activeArticle ? activeArticle : null,
     onStar: handleStar,
     onMarkRead: handleMarkRead,
     onClose: closeArticle,
+    onPrev: prevArticleId ? handlePrevArticle : undefined,
+    onNext: nextArticleId ? handleNextArticle : undefined,
   });
 
   function renderActiveReader(contextLabel: string) {
@@ -207,6 +255,9 @@ function ReaderContent() {
           onMarkRead={handleMarkRead}
           onStar={handleStar}
           onBack={closeArticle}
+          onPrev={prevArticleId ? handlePrevArticle : undefined}
+          onNext={nextArticleId ? handleNextArticle : undefined}
+          showPrevNext={showPrevNext}
           onSelectRelated={openArticle}
           contextLabel={contextLabel}
           autoSummarize={autoSummarize ?? false}
@@ -225,7 +276,7 @@ function ReaderContent() {
   if (inSearchMode) {
     return (
       <div className="flex h-full">
-        <div className={cn("shrink-0", hasActive ? "hidden xl:block" : "w-full xl:w-auto")}>
+        <div className={cn("shrink-0", hasActive ? "hidden lg:block" : "w-full lg:w-auto")}>
           <SearchResultsPage
             search={search!}
             activeArticle={detailReady ? activeArticle : null}
@@ -240,7 +291,7 @@ function ReaderContent() {
         <div
           className={cn(
             "min-w-0 flex-1 overflow-hidden border-l border-border",
-            !hasActive && "hidden xl:block",
+            !hasActive && "hidden lg:block",
           )}
         >
           {hasActive ? (
@@ -266,7 +317,7 @@ function ReaderContent() {
             <SidebarToggle />
           </div>
           <div className="min-h-0 flex-1">
-            <NewsDashboard onSelectArticle={openArticle} />
+            <NewsDashboard onSelectArticle={openArticle} onStar={handleStar} />
           </div>
         </div>
         <ArticleDrawer open={hasActive} onClose={closeArticle}>
@@ -278,10 +329,10 @@ function ReaderContent() {
 
   const viewTitle = tagId
     ? `#${tagNameById[tagId] ?? "标签"}`
-    : feedId && articleList.length > 0
-      ? (articleList[0].feedTitle ?? "订阅源")
+    : feedId
+      ? matchedFeed?.title || matchedFeed?.feedTitle || articleList[0]?.feedTitle || "订阅源"
       : folderId
-        ? "分类"
+        ? matchedFolder?.name || "分类"
         : navView === "unread"
           ? "未读"
           : navView === "starred"
@@ -302,7 +353,7 @@ function ReaderContent() {
       {!tagId && navView !== "starred" && articleList.some((a) => !a.isRead) && (
         <button
           type="button"
-          onClick={handleMarkAllRead}
+          onClick={() => setMarkAllConfirmOpen(true)}
           disabled={markAllReadMutation.isPending}
           title="全部标为已读"
           aria-label="全部标为已读"
@@ -319,39 +370,53 @@ function ReaderContent() {
   );
 
   return (
-    <ListReaderShell
-      hasActive={hasActive}
-      list={
-        <DatedArticleListPane
-          title={viewTitle}
-          headerActions={headerActions}
-          notice={feedId ? <FeedFetchErrorBanner feedId={feedId} /> : undefined}
-          search={paneSearch}
-          onSearchChange={setPaneSearch}
-          searchPlaceholder="在当前视图中筛选…"
-          contentView={contentView}
-          onContentViewChange={handleContentViewChange}
-          articles={articleList}
-          dateField="publishedAt"
-          activeId={articleId}
-          onSelect={openArticle}
-          onStar={handleStar}
-          onMarkRead={handleMarkRead}
-          layout={hasActive ? "compact" : "grid"}
-          loading={articlesQuery.isPending}
-          error={listError}
-          onRetry={() => void articlesQuery.refetch()}
-          hasMore={Boolean(articlesQuery.hasNextPage)}
-          loadingMore={articlesQuery.isFetchingNextPage}
-          onLoadMore={handleLoadMore}
-          emptyTitle={effectivePaneSearch ? "未找到匹配文章" : "暂无文章"}
-          emptyHint={
-            effectivePaneSearch ? "试试更换筛选关键词。" : "当前视图下的新文章会显示在这里。"
-          }
-        />
-      }
-      reader={renderActiveReader(viewTitle)}
-    />
+    <>
+      <ListReaderShell
+        hasActive={hasActive}
+        list={
+          <DatedArticleListPane
+            title={viewTitle}
+            headerActions={headerActions}
+            notice={feedId ? <FeedFetchErrorBanner feedId={feedId} /> : undefined}
+            search={paneSearch}
+            onSearchChange={setPaneSearch}
+            searchPlaceholder="在当前视图中筛选…"
+            contentView={contentView}
+            onContentViewChange={handleContentViewChange}
+            articles={articleList}
+            dateField="publishedAt"
+            activeId={articleId}
+            onSelect={openArticle}
+            onStar={handleStar}
+            onMarkRead={handleMarkRead}
+            layout={hasActive ? "compact" : "grid"}
+            loading={articlesQuery.isPending}
+            error={listError}
+            onRetry={() => void articlesQuery.refetch()}
+            hasMore={Boolean(articlesQuery.hasNextPage)}
+            loadingMore={articlesQuery.isFetchingNextPage}
+            onLoadMore={handleLoadMore}
+            emptyTitle={effectivePaneSearch ? "未找到匹配文章" : "暂无文章"}
+            emptyHint={
+              effectivePaneSearch ? "试试更换筛选关键词。" : "当前视图下的新文章会显示在这里。"
+            }
+          />
+        }
+        reader={renderActiveReader(viewTitle)}
+      />
+      <ConfirmDialog
+        open={markAllConfirmOpen}
+        onOpenChange={setMarkAllConfirmOpen}
+        title="全部标为已读"
+        description={`确定将「${viewTitle}」下的未读文章全部标为已读吗？`}
+        confirmLabel="全部标为已读"
+        loading={markAllReadMutation.isPending}
+        onConfirm={() => {
+          handleMarkAllRead();
+          setMarkAllConfirmOpen(false);
+        }}
+      />
+    </>
   );
 }
 

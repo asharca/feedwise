@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { CircleAlert, Clock, RefreshCw } from "lucide-react";
 import { useReaderShortcuts } from "@/components/article/article-list-controls";
 import { ArticleReader } from "@/components/article/article-reader";
@@ -13,10 +13,10 @@ import { useArticleDetail } from "@/lib/hooks/use-article-detail";
 import { useAutoSummarize } from "@/lib/hooks/use-auto-summarize";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import { flattenArticlePages } from "@/lib/reader/article-cache";
+import { shallowReplaceUrl } from "@/lib/reader/shallow-nav";
 import { useArticleToggleMutation, useHistoryInfinite } from "@/lib/reader/use-articles";
 
 function HistoryPageInner() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const articleId = searchParams.get("articleId") ?? undefined;
 
@@ -41,23 +41,28 @@ function HistoryPageInner() {
     (id: string) => {
       const p = new URLSearchParams(searchParams.toString());
       p.set("articleId", id);
-      router.replace(`/reader/history?${p.toString()}`);
+      shallowReplaceUrl(`/reader/history?${p.toString()}`);
     },
-    [router, searchParams],
+    [searchParams],
   );
 
   const closeArticle = useCallback(() => {
     const p = new URLSearchParams(searchParams.toString());
     p.delete("articleId");
     const qs = p.toString();
-    router.replace(qs ? `/reader/history?${qs}` : "/reader/history");
-  }, [router, searchParams]);
+    shallowReplaceUrl(qs ? `/reader/history?${qs}` : "/reader/history");
+  }, [searchParams]);
 
+  const {
+    hasNextPage: historyHasNextPage,
+    isFetchingNextPage: historyIsFetchingNextPage,
+    fetchNextPage: historyFetchNextPage,
+  } = historyQuery;
   const handleLoadMore = useCallback(() => {
-    if (historyQuery.hasNextPage && !historyQuery.isFetchingNextPage) {
-      void historyQuery.fetchNextPage();
+    if (historyHasNextPage && !historyIsFetchingNextPage) {
+      void historyFetchNextPage();
     }
-  }, [historyQuery]);
+  }, [historyFetchNextPage, historyHasNextPage, historyIsFetchingNextPage]);
 
   const handleStar = useCallback(
     (id: string, starred: boolean) => {
@@ -77,11 +82,29 @@ function HistoryPageInner() {
     [active, items, toggleMutation],
   );
 
+  const activeIndex = articleId ? displayItems.findIndex((a) => a.id === articleId) : -1;
+  const prevArticleId = activeIndex > 0 ? displayItems[activeIndex - 1]?.id : undefined;
+  const nextArticleId =
+    activeIndex >= 0 && activeIndex < displayItems.length - 1
+      ? displayItems[activeIndex + 1]?.id
+      : undefined;
+  const showPrevNext = activeIndex >= 0 && displayItems.length > 1;
+
+  const handlePrevArticle = useCallback(() => {
+    if (prevArticleId) selectArticle(prevArticleId);
+  }, [prevArticleId, selectArticle]);
+
+  const handleNextArticle = useCallback(() => {
+    if (nextArticleId) selectArticle(nextArticleId);
+  }, [nextArticleId, selectArticle]);
+
   useReaderShortcuts({
     article: active?.id === articleId ? active : null,
     onStar: handleStar,
     onMarkRead: handleMarkRead,
     onClose: closeArticle,
+    onPrev: prevArticleId ? handlePrevArticle : undefined,
+    onNext: nextArticleId ? handleNextArticle : undefined,
   });
 
   const listError = historyQuery.error
@@ -126,6 +149,9 @@ function HistoryPageInner() {
             onMarkRead={handleMarkRead}
             onStar={handleStar}
             onBack={closeArticle}
+            onPrev={prevArticleId ? handlePrevArticle : undefined}
+            onNext={nextArticleId ? handleNextArticle : undefined}
+            showPrevNext={showPrevNext}
             onSelectRelated={selectArticle}
             contextLabel="阅读历史"
             autoSummarize={autoSummarize ?? false}

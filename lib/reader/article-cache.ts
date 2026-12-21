@@ -77,6 +77,27 @@ export function updateArticleInPages<T extends { id: string }>(
   return changed ? { ...data, pages } : data;
 }
 
+/** Immutably patch one article across grouped dashboard lists. */
+export function updateArticleInGroups<G extends { articles: Array<{ id: string }> }>(
+  groups: G[] | undefined,
+  id: string,
+  patch: Partial<G["articles"][number]>,
+): G[] | undefined {
+  if (!Array.isArray(groups)) return groups;
+  let changed = false;
+  const next = groups.map((group) => {
+    let groupChanged = false;
+    const articles = group.articles.map((item) => {
+      if (item.id !== id) return item;
+      groupChanged = true;
+      changed = true;
+      return { ...item, ...patch };
+    });
+    return groupChanged ? { ...group, articles } : group;
+  });
+  return changed ? next : groups;
+}
+
 /** Immutably mark every article read across all cached pages of an infinite query. */
 export function markAllInPagesRead<T extends { id: string; isRead: boolean }>(
   data: InfiniteData<CursorPage<T>> | undefined,

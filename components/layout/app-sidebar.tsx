@@ -8,6 +8,8 @@ import {
   useAnimatedSidebar,
 } from "@/components/motion/animated-sidebar";
 import { AiChatDialog } from "@/components/ai-chat-dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { GlobalCommandPalette } from "./global-command-palette";
 import { AddFeedDialog } from "./sidebar/add-feed-dialog";
 import { FeedSettingsDialog } from "./sidebar/feed-settings-dialog";
 import { CreateFolderDialog, RenameFolderDialog } from "./sidebar/folder-dialogs";
@@ -72,11 +74,14 @@ export function AppSidebar({
   } = useSidebarData(initialSubs, initialFolders);
 
   // Dialog open/target state
+  const [commandOpen, setCommandOpen] = useState(false);
   const [aiChatOpen, setAiChatOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [settingsTargetId, setSettingsTargetId] = useState<string | null>(null);
   const [folderCreateOpen, setFolderCreateOpen] = useState(false);
   const [folderRenameTargetId, setFolderRenameTargetId] = useState<string | null>(null);
+  const [deleteFeedTarget, setDeleteFeedTarget] = useState<Subscription | null>(null);
+  const [deleteFolderTarget, setDeleteFolderTarget] = useState<Folder | null>(null);
 
   const settingsTarget = settingsTargetId
     ? (subs.find((s) => s.id === settingsTargetId) ?? null)
@@ -98,10 +103,15 @@ export function AppSidebar({
   }
 
   function handleDeleteFeed(sub: Subscription) {
-    const label = sub.title || sub.feedTitle || sub.url;
-    if (!window.confirm(`确定取消订阅「${label}」吗？`)) return;
+    setDeleteFeedTarget(sub);
+  }
+
+  function confirmDeleteFeed() {
+    if (!deleteFeedTarget) return;
+    const sub = deleteFeedTarget;
     deleteFeed.mutate(sub, {
       onSuccess: () => {
+        setDeleteFeedTarget(null);
         if (activeFeedId === sub.feedId) {
           navigate({ feedId: null, view: "all" });
         }
@@ -110,9 +120,15 @@ export function AppSidebar({
   }
 
   function handleDeleteFolder(folder: Folder) {
-    if (!window.confirm(`确定删除文件夹「${folder.name}」吗？其中的订阅将变为未分类。`)) return;
+    setDeleteFolderTarget(folder);
+  }
+
+  function confirmDeleteFolder() {
+    if (!deleteFolderTarget) return;
+    const folder = deleteFolderTarget;
     deleteFolder.mutate(folder, {
       onSuccess: () => {
+        setDeleteFolderTarget(null);
         if (activeFolderId === folder.id) {
           navigate({ folderId: null, view: "all" });
         }
@@ -140,6 +156,7 @@ export function AppSidebar({
         onOpenAiChat={() => setAiChatOpen(true)}
         onOpenAddFeed={() => setAddOpen(true)}
         onOpenCreateFolder={() => setFolderCreateOpen(true)}
+        onOpenCommandPalette={() => setCommandOpen(true)}
       />
 
       <AnimatedSidebarContent ref={scrollRef} className="gap-1 px-3 py-2 scrollbar-hide">
@@ -161,6 +178,16 @@ export function AppSidebar({
 
       <SidebarFooterSection />
 
+      <GlobalCommandPalette
+        open={commandOpen}
+        onOpenChange={setCommandOpen}
+        subs={subs}
+        folderGroups={folderGroups}
+        totalUnread={totalUnread}
+        onOpenAiChat={() => setAiChatOpen(true)}
+        onOpenAddFeed={() => setAddOpen(true)}
+        onOpenCreateFolder={() => setFolderCreateOpen(true)}
+      />
       <AiChatDialog open={aiChatOpen} onOpenChange={setAiChatOpen} />
       <AddFeedDialog open={addOpen} onOpenChange={setAddOpen} />
       <FeedSettingsDialog
@@ -178,6 +205,38 @@ export function AppSidebar({
         onOpenChange={(open) => {
           if (!open) setFolderRenameTargetId(null);
         }}
+      />
+      <ConfirmDialog
+        open={deleteFeedTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleteFeed.isPending) setDeleteFeedTarget(null);
+        }}
+        title="取消订阅"
+        description={
+          deleteFeedTarget
+            ? `确定取消订阅「${deleteFeedTarget.title || deleteFeedTarget.feedTitle || deleteFeedTarget.url}」吗？`
+            : undefined
+        }
+        confirmLabel="取消订阅"
+        variant="destructive"
+        loading={deleteFeed.isPending}
+        onConfirm={confirmDeleteFeed}
+      />
+      <ConfirmDialog
+        open={deleteFolderTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleteFolder.isPending) setDeleteFolderTarget(null);
+        }}
+        title="删除文件夹"
+        description={
+          deleteFolderTarget
+            ? `确定删除文件夹「${deleteFolderTarget.name}」吗？其中的订阅将变为未分类。`
+            : undefined
+        }
+        confirmLabel="删除"
+        variant="destructive"
+        loading={deleteFolder.isPending}
+        onConfirm={confirmDeleteFolder}
       />
     </AnimatedSidebar>
   );

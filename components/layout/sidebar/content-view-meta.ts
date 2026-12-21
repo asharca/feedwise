@@ -1,9 +1,8 @@
-import type { ContentView, FeedSourceType } from "@/lib/db/schema-types";
+import { CONTENT_VIEWS, type ContentView, type FeedSourceType } from "@/lib/db/schema-types";
 import type { Subscription } from "./types";
 
 export const CONTENT_VIEW_LABELS: Record<ContentView, string> = {
   article: "文章",
-  social: "社交",
   picture: "图片",
   video: "视频",
   audio: "音频",
@@ -12,7 +11,8 @@ export const CONTENT_VIEW_LABELS: Record<ContentView, string> = {
 export function getEffectiveView(
   sub: Pick<Subscription, "view" | "viewOverride" | "defaultView">,
 ): ContentView {
-  return sub.view ?? sub.viewOverride ?? sub.defaultView ?? "article";
+  const candidate = sub.view ?? sub.viewOverride ?? sub.defaultView;
+  return candidate && CONTENT_VIEWS.includes(candidate) ? candidate : "article";
 }
 
 export function getSourceTypeLabel(sourceType?: FeedSourceType): string {

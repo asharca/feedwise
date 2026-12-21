@@ -1,6 +1,16 @@
 "use client";
 
-import { Home, CircleDot, Star, Search, Tag, Clock, Compass, Flame, TrendingUp } from "lucide-react";
+import {
+  Home,
+  CircleDot,
+  Star,
+  Search,
+  Tag,
+  Clock,
+  Compass,
+  Flame,
+  TrendingUp,
+} from "lucide-react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import {
   AnimatedSidebarGroup,
@@ -11,18 +21,18 @@ import {
 import { AnimatedNumber } from "@/components/motion/animated-number";
 
 const smartViews = [
-  { key: "all", label: "Home", icon: Home },
-  { key: "hot", label: "Trending", icon: Flame },
-  { key: "unread", label: "Unread", icon: CircleDot },
-  { key: "starred", label: "Starred", icon: Star },
+  { key: "all", label: "首页", icon: Home },
+  { key: "hot", label: "热榜", icon: Flame },
+  { key: "unread", label: "未读", icon: CircleDot },
+  { key: "starred", label: "收藏", icon: Star },
 ] as const;
 
 const navLinks = [
-  { href: "/reader?search=", label: "Search", icon: Search },
-  { href: "/reader/tags", label: "Tags", icon: Tag },
-  { href: "/reader/history", label: "History", icon: Clock },
-  { href: "/discover", label: "Discover", icon: Compass },
-  { href: "/market", label: "Market", icon: TrendingUp },
+  { href: "/reader?search=", label: "搜索", icon: Search },
+  { href: "/reader/tags", label: "标签", icon: Tag },
+  { href: "/reader/history", label: "阅读历史", icon: Clock },
+  { href: "/discover", label: "发现", icon: Compass },
+  { href: "/market", label: "行情", icon: TrendingUp },
 ] as const;
 
 export interface SidebarNavProps {

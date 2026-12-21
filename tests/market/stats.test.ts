@@ -22,7 +22,7 @@ describe("market stats & fx", () => {
   });
 
   it("converts USD and CNY using live FX rates", () => {
-    const rates = { USD: 1, CNY: 7.2, EUR: 0.9, JPY: 150 };
+    const rates = { USD: 1, CNY: 7.2, EUR: 0.9, JPY: 150, HKD: 7.8 };
     expect(convertToUsdAndCny(100, "USD", rates)).toEqual({ priceUsd: 100, priceCny: 720 });
     expect(convertToUsdAndCny(720, "CNY", rates)).toEqual({ priceUsd: 100, priceCny: 720 });
   });

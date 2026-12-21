@@ -20,6 +20,7 @@ import { CardEnter } from "@/components/motion/card-enter";
 import { HotPreview } from "./hot-preview";
 import { apiFetch } from "@/lib/query/api";
 import { queryKeys } from "@/lib/query/keys";
+import { getInProgressPercent } from "@/lib/reader/read-progress";
 import { htmlToText } from "@/lib/utils";
 
 interface Article {
@@ -33,6 +34,7 @@ interface Article {
   createdAt: string | null;
   isRead: boolean;
   isStarred: boolean;
+  readProgress?: number;
   importance?: "high" | "med" | "low" | null;
   folderId: string | null;
   folderName: string | null;
@@ -53,6 +55,7 @@ interface ArticleGroup {
 
 interface NewsDashboardProps {
   onSelectArticle: (id: string) => void;
+  onStar?: (id: string, starred: boolean) => void;
 }
 
 function RecommendedArticle({
@@ -64,6 +67,7 @@ function RecommendedArticle({
 }) {
   const excerpt = article.summary ? htmlToText(article.summary) : undefined;
   const date = displayedAt(article);
+  const progressPct = getInProgressPercent(article.readProgress);
   return (
     <button
       type="button"
@@ -77,8 +81,16 @@ function RecommendedArticle({
           {date && (
             <span>· {formatDistanceToNow(new Date(date), { addSuffix: true, locale: zhCN })}</span>
           )}
+          {progressPct !== null && (
+            <span
+              aria-label={`阅读进度 ${progressPct}%`}
+              className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium leading-none tabular-nums text-primary"
+            >
+              已读 {progressPct}%
+            </span>
+          )}
           {article.isStarred && (
-            <Star aria-label="已收藏" className="size-3 fill-primary text-primary" />
+            <Star aria-label="已收藏" className="size-3 fill-amber-400 text-amber-400" />
           )}
         </div>
         <h3 className="mb-2 line-clamp-2 text-lg font-semibold leading-relaxed group-hover:text-primary">
@@ -172,7 +184,7 @@ function ResourceError({
   );
 }
 
-export function NewsDashboard({ onSelectArticle }: NewsDashboardProps) {
+export function NewsDashboard({ onSelectArticle, onStar }: NewsDashboardProps) {
   const router = useRouter();
 
   const groupsQuery = useQuery({
@@ -332,7 +344,12 @@ export function NewsDashboard({ onSelectArticle }: NewsDashboardProps) {
             {recommended.length > 1 && (
               <div className="divide-y divide-border/60">
                 {recommended.slice(1).map((article) => (
-                  <ArticleRow key={article.id} article={article} onSelect={onSelectArticle} />
+                  <ArticleRow
+                    key={article.id}
+                    article={article}
+                    onSelect={onSelectArticle}
+                    onStar={onStar}
+                  />
                 ))}
               </div>
             )}

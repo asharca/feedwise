@@ -2,14 +2,8 @@
 // from client components.
 
 /** How a subscription is presented in the reader. */
-export type ContentView = "article" | "social" | "picture" | "video" | "audio";
-export const CONTENT_VIEWS: readonly ContentView[] = [
-  "article",
-  "social",
-  "picture",
-  "video",
-  "audio",
-];
+export type ContentView = "article" | "picture" | "video" | "audio";
+export const CONTENT_VIEWS: readonly ContentView[] = ["article", "picture", "video", "audio"];
 
 /** How a feed row is fetched: a real feed document, or an HTML page scraped via CSS selectors. */
 export type FeedSourceType = "rss" | "html";
@@ -104,10 +98,10 @@ export interface ShareFeedFilter {
 
 // ─── Market (Crypto / GPU / RAM price tracking) ───────────────
 
-export type MarketCategory = "crypto" | "gpu" | "ram";
-export type MarketRegion = "global" | "cn" | "us" | "eu" | "jp";
-export type MarketCurrency = "USD" | "CNY" | "EUR" | "JPY";
-export type MarketProvider = "crypto" | "trendforce" | "vramglass" | "webhook";
+export type MarketCategory = "crypto" | "gpu" | "ram" | "storage" | "equity" | "macro";
+export type MarketRegion = "global" | "cn" | "us" | "eu" | "jp" | "hk";
+export type MarketCurrency = "USD" | "CNY" | "EUR" | "JPY" | "HKD";
+export type MarketProvider = "crypto" | "trendforce" | "vramglass" | "finance" | "webhook";
 
 export interface MarketAssetSpecs {
   msrpUsd?: number;
@@ -118,6 +112,8 @@ export interface MarketAssetSpecs {
   capacityGb?: number;
   freqMhz?: number;
   unit?: string;
+  subtitle?: string;
+  custom?: boolean;
 }
 
 export type MarketAlertKind =

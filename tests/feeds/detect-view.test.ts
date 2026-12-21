@@ -22,6 +22,6 @@ it("uses a strict majority, and distinguishes still images, podcasts and short p
   expect(detectView([{ ...base, media: [{ type: "video", url: "clip" }] }])).toBe("video");
   expect(detectView([{ ...base, contentText: "", imageUrl: "photo" }])).toBe("picture");
   expect(detectView([{ ...base, imageUrl: "photo" }])).toBe("article");
-  expect(detectView([{ ...base, contentText: "brief post", title: null }])).toBe("social");
+  expect(detectView([{ ...base, contentText: "brief post", title: null }])).toBe("article");
   expect(detectView([])).toBe("article");
 });

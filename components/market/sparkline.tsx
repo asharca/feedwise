@@ -1,60 +1,82 @@
 "use client";
 
+import { useId } from "react";
+
 interface SparklineProps {
   values: number[];
   positive?: boolean | null;
   width?: number;
   height?: number;
+  className?: string;
 }
 
-export function Sparkline({ values, positive, width = 120, height = 32 }: SparklineProps) {
+export function Sparkline({
+  values,
+  positive,
+  width = 128,
+  height = 38,
+  className,
+}: SparklineProps) {
+  const gradientId = useId().replace(/:/g, "");
+
   if (values.length < 2) {
     return (
       <div
-        className="flex items-center justify-center text-[11px] text-muted-foreground/60"
+        className={`flex items-center justify-center text-[11px] text-muted-foreground/50 ${className ?? ""}`}
         style={{ width, height }}
       >
-        暂无曲线
+        待积累曲线
       </div>
     );
   }
 
   const min = Math.min(...values);
   const max = Math.max(...values);
-  const span = max - min || 1;
-  const pad = 3;
+  const span = max - min || max * 0.01 || 1;
+  const padX = 3;
+  const padY = 4;
+  const innerW = width - padX * 2;
+  const innerH = height - padY * 2;
 
-  const points = values
-    .map((v, i) => {
-      const x = pad + (i / (values.length - 1)) * (width - pad * 2);
-      const y = height - pad - ((v - min) / span) * (height - pad * 2);
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
+  const coords = values.map((v, i) => {
+    const x = padX + (i / (values.length - 1)) * innerW;
+    const y = height - padY - ((v - min) / span) * innerH;
+    return { x, y };
+  });
+
+  const linePath = coords
+    .map((pt, i) => `${i === 0 ? "M" : "L"}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`)
     .join(" ");
+  const last = coords[coords.length - 1];
+  const first = coords[0];
+  const areaPath = `${linePath} L${last.x.toFixed(1)},${(height - padY).toFixed(1)} L${first.x.toFixed(1)},${(height - padY).toFixed(1)} Z`;
 
-  const strokeClass =
-    positive == null
-      ? "stroke-muted-foreground"
-      : positive
-        ? "stroke-emerald-600 dark:stroke-emerald-400"
-        : "stroke-rose-600 dark:stroke-rose-400";
+  const color = positive == null ? "currentColor" : positive ? "#10b981" : "#f43f5e";
 
   return (
     <svg
       width={width}
       height={height}
       viewBox={`0 0 ${width} ${height}`}
-      className="overflow-visible"
+      className={`overflow-visible ${positive == null ? "text-muted-foreground" : ""} ${className ?? ""}`}
       aria-hidden="true"
     >
-      <polyline
+      <defs>
+        <linearGradient id={`spark-${gradientId}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity="0.28" />
+          <stop offset="100%" stopColor={color} stopOpacity="0.01" />
+        </linearGradient>
+      </defs>
+      <path d={areaPath} fill={`url(#spark-${gradientId})`} />
+      <path
+        d={linePath}
         fill="none"
+        stroke={color}
         strokeWidth={1.75}
         strokeLinecap="round"
         strokeLinejoin="round"
-        className={strokeClass}
-        points={points}
       />
+      <circle cx={last.x} cy={last.y} r={2.3} fill={color} />
     </svg>
   );
 }

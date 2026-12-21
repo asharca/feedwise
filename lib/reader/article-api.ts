@@ -36,10 +36,12 @@ export function fetchArticleDetail(id: string, signal?: AbortSignal): Promise<Re
 export function patchArticle(
   id: string,
   patch: { isRead?: boolean; isStarred?: boolean; readProgress?: number },
+  init?: { keepalive?: boolean },
 ): Promise<void> {
   return apiFetch<void>(`/api/articles/${id}`, {
     method: "PATCH",
     json: patch,
+    ...(init?.keepalive ? { keepalive: true } : {}),
   });
 }
 

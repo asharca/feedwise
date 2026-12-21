@@ -7,7 +7,6 @@ import {
   FolderOpen,
   Headphones,
   Image as ImageIcon,
-  MessageSquare,
   MoreHorizontal,
   RefreshCw,
   SlidersHorizontal,
@@ -25,7 +24,6 @@ import { FeedIcon } from "./feed-icon";
 import type { Folder, Subscription } from "./types";
 
 const VIEW_ICON_MAP: Partial<Record<ContentView, typeof ImageIcon>> = {
-  social: MessageSquare,
   picture: ImageIcon,
   video: Film,
   audio: Headphones,

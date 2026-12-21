@@ -288,6 +288,71 @@ export async function getMarketPointBefore(tickerId: string, before: Date) {
   return row ?? null;
 }
 
+export async function getMarketPointDaysSince(tickerId: string, since: Date): Promise<Set<string>> {
+  const { rows } = await db.execute<{ day: string }>(sql`
+    select distinct to_char(captured_at at time zone 'UTC', 'YYYY-MM-DD') as day
+    from market_points
+    where ticker_id = ${tickerId}::uuid
+      and captured_at >= ${since}
+  `);
+  return new Set(rows.map((r) => r.day));
+}
+
+export async function backfillMarketPoints(
+  rows: Array<{
+    tickerId: string;
+    capturedAt: Date;
+    price: number;
+    currency: MarketCurrency;
+    priceUsd: number;
+    priceCny: number;
+    change24hPct?: number | null;
+    meta?: Record<string, unknown> | null;
+  }>,
+) {
+  if (!rows.length) return 0;
+  await db.insert(marketPoints).values(
+    rows.map((r) => ({
+      tickerId: r.tickerId,
+      capturedAt: r.capturedAt,
+      price: r.price,
+      currency: r.currency,
+      priceUsd: r.priceUsd,
+      priceCny: r.priceCny,
+      change24hPct: r.change24hPct ?? null,
+      inStock: null,
+      meta: r.meta ?? null,
+    })),
+  );
+  return rows.length;
+}
+
+export async function listAllMarketTickerKeys(): Promise<Set<string>> {
+  const rows = await db
+    .select({
+      assetId: marketTickers.assetId,
+      region: marketTickers.region,
+      provider: marketTickers.provider,
+      externalId: marketTickers.externalId,
+    })
+    .from(marketTickers);
+  return new Set(rows.map((r) => `${r.assetId}|${r.region}|${r.provider}|${r.externalId}`));
+}
+
+export async function disableMarketAssetOrDeleteCustom(
+  slug: string,
+): Promise<"deleted" | "disabled" | "not_found"> {
+  const asset = await getMarketAssetBySlug(slug);
+  if (!asset) return "not_found";
+  const isCustom = Boolean((asset.specs as MarketAssetSpecs | null)?.custom);
+  if (isCustom) {
+    await db.delete(marketAssets).where(eq(marketAssets.id, asset.id));
+    return "deleted";
+  }
+  await db.update(marketTickers).set({ enabled: false }).where(eq(marketTickers.assetId, asset.id));
+  return "disabled";
+}
+
 export async function pruneOldCryptoPoints(cutoff: Date) {
   await db.execute(sql`
     delete from market_points mp
@@ -406,5 +471,10 @@ export async function markAlertTriggered(alertId: string, now = new Date()) {
   await db
     .update(marketAlerts)
     .set({ lastTriggeredAt: now, updatedAt: now })
-    .where(and(eq(marketAlerts.id, alertId), or(isNull(marketAlerts.lastTriggeredAt), lte(marketAlerts.lastTriggeredAt, now))));
+    .where(
+      and(
+        eq(marketAlerts.id, alertId),
+        or(isNull(marketAlerts.lastTriggeredAt), lte(marketAlerts.lastTriggeredAt, now)),
+      ),
+    );
 }

@@ -13,11 +13,18 @@ import {
   CardDescription,
 } from "@/components/motion/card";
 import { Segmented, type SegmentedOption } from "@/components/ui/segmented";
+import {
+  READER_FONT_FAMILY_OPTIONS,
+  READER_FONT_SIZE_OPTIONS,
+  READER_LINE_HEIGHT_OPTIONS,
+  READER_MAX_WIDTH_OPTIONS,
+} from "@/components/article/reader-typography-popover";
 import { SettingRow } from "@/components/settings/setting-row";
 import { SectionErrorState } from "@/components/settings/section-state";
 import type { GeneralSettings } from "@/components/settings/types";
 import { apiFetch } from "@/lib/query/api";
 import { queryKeys } from "@/lib/query/keys";
+import { useReaderTypography } from "@/lib/reader/typography";
 
 type ThemeValue = "light" | "dark" | "system";
 
@@ -55,6 +62,7 @@ const emptySubscribe = () => () => {};
 
 export function AppearanceSection() {
   const { theme, setTheme } = useTheme();
+  const [typography, patchTypography] = useReaderTypography();
   const queryClient = useQueryClient();
   const isClient = useSyncExternalStore(
     emptySubscribe,
@@ -113,6 +121,54 @@ export function AppearanceSection() {
               onChange={handleSelectTheme}
               disabled={patchGeneralMutation.isPending}
               aria-label="主题模式"
+            />
+          }
+        />
+        <SettingRow
+          title="正文字号"
+          description="调整阅读器正文字体大小（与阅读器内 Aa 菜单同步）"
+          control={
+            <Segmented
+              value={typography.fontSize}
+              options={READER_FONT_SIZE_OPTIONS}
+              onChange={(fontSize) => patchTypography({ fontSize })}
+              aria-label="正文字号"
+            />
+          }
+        />
+        <SettingRow
+          title="正文行距"
+          description="控制段落行高疏密"
+          control={
+            <Segmented
+              value={typography.lineHeight}
+              options={READER_LINE_HEIGHT_OPTIONS}
+              onChange={(lineHeight) => patchTypography({ lineHeight })}
+              aria-label="正文行距"
+            />
+          }
+        />
+        <SettingRow
+          title="阅读页宽"
+          description="控制长文阅读版心的最大宽度"
+          control={
+            <Segmented
+              value={typography.maxWidth}
+              options={READER_MAX_WIDTH_OPTIONS}
+              onChange={(maxWidth) => patchTypography({ maxWidth })}
+              aria-label="阅读页宽"
+            />
+          }
+        />
+        <SettingRow
+          title="正文字体"
+          description="在无衬线与衬线阅读字体间切换"
+          control={
+            <Segmented
+              value={typography.fontFamily}
+              options={READER_FONT_FAMILY_OPTIONS}
+              onChange={(fontFamily) => patchTypography({ fontFamily })}
+              aria-label="正文字体"
             />
           }
         />

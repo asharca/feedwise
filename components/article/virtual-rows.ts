@@ -23,6 +23,23 @@ export function observeScrollRect<TScrollElement extends Element, TItemElement e
   });
 }
 
+/**
+ * Guards TanStack Virtual row measurement against 0px heights returned inside
+ * `display: none` responsive containers or pre-layout paints, so rows do not
+ * collapse and trigger runaway auto-pagination.
+ */
+export function measureVirtualElement<TScrollElement extends Element>(
+  element: Element,
+  _entry: ResizeObserverEntry | undefined,
+  instance: Virtualizer<TScrollElement, Element>,
+): number {
+  const height = element.getBoundingClientRect().height;
+  if (height > 0) return height;
+  const indexAttr = element.getAttribute("data-index");
+  const index = indexAttr !== null ? Number(indexAttr) : -1;
+  return index >= 0 ? instance.options.estimateSize(index) : 108;
+}
+
 export interface DateGroup<T extends ArticleCardItem> {
   key: string;
   label: string;
@@ -160,13 +177,11 @@ export function estimateVirtualRowSize<T extends ArticleCardItem>(row: VirtualRo
     const firstView = row.items[0]?.article.view;
     if (firstView === "picture") return 280;
     if (firstView === "video") return 260;
-    if (firstView === "social") return 220;
     return 252;
   }
   const view = row.article.view;
   if (view === "audio") return 148;
   if (view === "video") return 116;
   if (view === "picture") return 230;
-  if (view === "social") return 176;
   return 108;
 }

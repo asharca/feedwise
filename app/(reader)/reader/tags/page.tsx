@@ -1,8 +1,17 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, CircleAlert, Inbox, RefreshCw, Tag as TagIcon } from "lucide-react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import {
+  ArrowLeft,
+  CircleAlert,
+  Inbox,
+  RefreshCw,
+  Search as SearchIcon,
+  Tag as TagIcon,
+  X,
+} from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "@/lib/toast";
 import type { ContentView } from "@/lib/db/schema-types";
@@ -10,12 +19,14 @@ import { useReaderShortcuts } from "@/components/article/article-list-controls";
 import { ArticleReader } from "@/components/article/article-reader";
 import { DatedArticleListPane } from "@/components/article/dated-article-list-pane";
 import { ReaderSkeleton } from "@/components/article/reader-skeleton";
+import { FALLBACK_VIEWPORT_RECT, observeScrollRect } from "@/components/article/virtual-rows";
 import { Button } from "@/components/motion/button";
 import { SidebarToggle } from "@/components/layout/sidebar-toggle";
 import { useArticleDetail } from "@/lib/hooks/use-article-detail";
 import { useAutoSummarize } from "@/lib/hooks/use-auto-summarize";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import { flattenArticlePages, parseContentView } from "@/lib/reader/article-cache";
+import { shallowReplaceUrl } from "@/lib/reader/shallow-nav";
 import type { ArticleListFilter } from "@/lib/reader/types";
 import {
   useArticlesInfinite,
@@ -27,7 +38,6 @@ import { cn } from "@/lib/utils";
 const spring = { type: "spring" as const, duration: 0.3, bounce: 0 };
 
 function TagsPageInner() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const tagId = searchParams.get("tag") ?? undefined;
   const articleId = searchParams.get("articleId") ?? undefined;
@@ -38,12 +48,51 @@ function TagsPageInner() {
   const debouncedPaneSearch = useDebouncedValue(paneSearch.trim(), 250);
   const effectivePaneSearch = paneSearch.trim() === "" ? "" : debouncedPaneSearch;
 
+  const [tagSearch, setTagSearch] = useState("");
+  const [tagSort, setTagSort] = useState<"count" | "name">("count");
+  const [tagListScrollEl, setTagListScrollEl] = useState<HTMLDivElement | null>(null);
+  const scrolledInitialTagRef = useRef(false);
+
   useEffect(() => {
     setPaneSearch("");
   }, [tagId, contentView]);
 
   const tagsQuery = useTagsQuery();
-  const tags = tagsQuery.data ?? [];
+  const tags = useMemo(() => tagsQuery.data ?? [], [tagsQuery.data]);
+
+  const filteredTags = useMemo(() => {
+    const q = tagSearch.trim().toLowerCase();
+    const list = q
+      ? tags.filter((t) => t.name.toLowerCase().includes(q))
+      : tags.filter((t) => t.articleCount > 0 || t.id === tagId);
+    const sorted = [...list];
+    if (tagSort === "count") {
+      sorted.sort((a, b) => b.articleCount - a.articleCount || a.name.localeCompare(b.name));
+    } else {
+      sorted.sort((a, b) => a.name.localeCompare(b.name));
+    }
+    return sorted;
+  }, [tags, tagSearch, tagSort, tagId]);
+
+  // eslint-disable-next-line react-hooks/incompatible-library
+  const tagVirtualizer = useVirtualizer({
+    count: filteredTags.length,
+    getScrollElement: () => tagListScrollEl,
+    observeElementRect: observeScrollRect,
+    estimateSize: () => 38,
+    getItemKey: (index) => filteredTags[index]?.id ?? index,
+    overscan: 10,
+    initialRect: FALLBACK_VIEWPORT_RECT,
+  });
+
+  useEffect(() => {
+    if (scrolledInitialTagRef.current || !tagId || filteredTags.length === 0) return;
+    const idx = filteredTags.findIndex((t) => t.id === tagId);
+    if (idx >= 0) {
+      scrolledInitialTagRef.current = true;
+      tagVirtualizer.scrollToIndex(idx, { align: "auto" });
+    }
+  }, [filteredTags, tagId, tagVirtualizer]);
 
   const listFilter = useMemo<ArticleListFilter>(
     () => ({
@@ -83,9 +132,9 @@ function TagsPageInner() {
       const p = new URLSearchParams(searchParams.toString());
       p.set("tag", id);
       p.delete("articleId");
-      router.replace(`/reader/tags?${p.toString()}`);
+      shallowReplaceUrl(`/reader/tags?${p.toString()}`);
     },
-    [articlesQuery, router, searchParams, tagId],
+    [articlesQuery, searchParams, tagId],
   );
 
   const clearTag = useCallback(() => {
@@ -94,8 +143,8 @@ function TagsPageInner() {
     p.delete("articleId");
     p.delete("contentView");
     const qs = p.toString();
-    router.replace(qs ? `/reader/tags?${qs}` : "/reader/tags");
-  }, [router, searchParams]);
+    shallowReplaceUrl(qs ? `/reader/tags?${qs}` : "/reader/tags");
+  }, [searchParams]);
 
   const handleContentViewChange = useCallback(
     (next: ContentView | undefined) => {
@@ -103,32 +152,37 @@ function TagsPageInner() {
       if (next) p.set("contentView", next);
       else p.delete("contentView");
       p.delete("articleId");
-      router.replace(`/reader/tags?${p.toString()}`);
+      shallowReplaceUrl(`/reader/tags?${p.toString()}`);
     },
-    [router, searchParams],
+    [searchParams],
   );
 
   const selectArticle = useCallback(
     (id: string) => {
       const p = new URLSearchParams(searchParams.toString());
       p.set("articleId", id);
-      router.replace(`/reader/tags?${p.toString()}`);
+      shallowReplaceUrl(`/reader/tags?${p.toString()}`);
     },
-    [router, searchParams],
+    [searchParams],
   );
 
   const closeArticle = useCallback(() => {
     const p = new URLSearchParams(searchParams.toString());
     p.delete("articleId");
     const qs = p.toString();
-    router.replace(qs ? `/reader/tags?${qs}` : "/reader/tags");
-  }, [router, searchParams]);
+    shallowReplaceUrl(qs ? `/reader/tags?${qs}` : "/reader/tags");
+  }, [searchParams]);
 
+  const {
+    hasNextPage: articlesHasNextPage,
+    isFetchingNextPage: articlesIsFetchingNextPage,
+    fetchNextPage: articlesFetchNextPage,
+  } = articlesQuery;
   const handleLoadMore = useCallback(() => {
-    if (articlesQuery.hasNextPage && !articlesQuery.isFetchingNextPage) {
-      void articlesQuery.fetchNextPage();
+    if (articlesHasNextPage && !articlesIsFetchingNextPage) {
+      void articlesFetchNextPage();
     }
-  }, [articlesQuery]);
+  }, [articlesFetchNextPage, articlesHasNextPage, articlesIsFetchingNextPage]);
 
   const handleStar = useCallback(
     (id: string, starred: boolean) => {
@@ -165,7 +219,7 @@ function TagsPageInner() {
     : null;
 
   return (
-    <div className="flex h-full overflow-hidden">
+    <div className="flex h-full min-h-0 flex-1 overflow-hidden">
       {/* Tag list — left column */}
       <aside
         className={cn(
@@ -179,40 +233,96 @@ function TagsPageInner() {
           <h2 className="truncate text-sm font-semibold tracking-tight">标签</h2>
           {!tagsQuery.isPending && (
             <span className="ml-auto text-xs tabular-nums text-muted-foreground">
-              {tags.length}
+              {filteredTags.length}
             </span>
           )}
         </div>
 
-        <div className="flex-1 overflow-y-auto p-2 scrollbar-thin">
+        <div className="flex shrink-0 items-center gap-1.5 border-b border-border/60 p-2">
+          <div className="relative min-w-0 flex-1">
+            <SearchIcon className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="text"
+              value={tagSearch}
+              onChange={(e) => setTagSearch(e.target.value)}
+              placeholder="搜索标签…"
+              aria-label="搜索标签"
+              className="h-8 w-full rounded-lg border border-border/70 bg-background pl-7 pr-7 text-xs outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-ring focus:ring-2 focus:ring-ring/20"
+            />
+            {tagSearch && (
+              <button
+                type="button"
+                onClick={() => setTagSearch("")}
+                aria-label="清空标签搜索"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <X className="size-3" />
+              </button>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setTagSort((prev) => (prev === "count" ? "name" : "count"))}
+            title={
+              tagSort === "count"
+                ? "当前按文章数排序，点击切换为按名称排序"
+                : "当前按名称排序，点击切换为按文章数排序"
+            }
+            className="h-8 shrink-0 rounded-lg border border-border/70 bg-background px-2 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+          >
+            {tagSort === "count" ? "按数量" : "A-Z"}
+          </button>
+        </div>
+
+        <div ref={setTagListScrollEl} className="flex-1 overflow-y-auto p-2 scrollbar-thin">
           {tagsQuery.isPending ? (
             <div className="space-y-1.5 p-2">
               {Array.from({ length: 6 }).map((_, i) => (
                 <div key={i} className="h-8 animate-pulse rounded-md bg-muted" />
               ))}
             </div>
-          ) : tags.length === 0 ? (
+          ) : filteredTags.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-2 px-4 py-16 text-center text-muted-foreground">
               <Inbox className="size-8 text-muted-foreground/30" />
-              <p className="text-sm font-medium">暂无标签</p>
+              <p className="text-sm font-medium">
+                {tagSearch.trim() ? "未找到匹配标签" : "暂无标签"}
+              </p>
               <p className="text-xs text-muted-foreground/70">
-                在阅读器中为文章添加标签或配置自动标签规则后，标签会显示在这里。
+                {tagSearch.trim()
+                  ? "试试更换关键词。"
+                  : "在阅读器中为文章添加标签或配置自动标签规则后，标签会显示在这里。"}
               </p>
             </div>
           ) : (
-            <ul className="space-y-0.5">
-              {tags.map((tag) => {
+            <ul
+              className="relative w-full"
+              style={{ height: `${tagVirtualizer.getTotalSize()}px` }}
+            >
+              {tagVirtualizer.getVirtualItems().map((virtualItem) => {
+                const tag = filteredTags[virtualItem.index];
+                if (!tag) return null;
                 const isSelected = tag.id === tagId;
                 return (
-                  <li key={tag.id}>
+                  <li
+                    key={tag.id}
+                    data-index={virtualItem.index}
+                    style={{
+                      position: "absolute",
+                      top: 0,
+                      left: 0,
+                      width: "100%",
+                      height: `${virtualItem.size}px`,
+                      transform: `translateY(${virtualItem.start}px)`,
+                    }}
+                  >
                     <button
                       type="button"
                       onClick={() => selectTag(tag.id)}
                       className={cn(
-                        "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition-colors",
+                        "flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm transition-colors",
                         isSelected
                           ? "bg-primary/10 font-medium text-primary"
-                          : "text-foreground hover:bg-muted/60/60",
+                          : "text-foreground hover:bg-muted/60",
                       )}
                     >
                       <TagIcon className="size-3.5 shrink-0 opacity-70" />
@@ -232,7 +342,7 @@ function TagsPageInner() {
       {/* Articles for selected tag — middle pane */}
       <div
         className={cn(
-          "min-w-0 shrink-0 border-r border-border",
+          "h-full min-w-0 shrink-0 border-r border-border",
           !tagId ? "hidden flex-1 xl:block" : articleId ? "hidden xl:block xl:w-96" : "flex-1",
         )}
       >

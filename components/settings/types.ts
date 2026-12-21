@@ -145,7 +145,6 @@ export interface ShareFeedDto {
 
 export const CONTENT_VIEW_LABELS: Record<ContentView, string> = {
   article: "文章",
-  social: "动态",
   picture: "图片",
   video: "视频",
   audio: "音频",

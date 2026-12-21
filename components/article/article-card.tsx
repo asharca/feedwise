@@ -5,6 +5,7 @@ import { formatDistanceToNow } from "date-fns";
 import { zhCN } from "date-fns/locale";
 import { Star } from "lucide-react";
 import type { ArticleMedia, ContentView } from "@/lib/db/schema-types";
+import { getInProgressPercent } from "@/lib/reader/read-progress";
 import { cn, htmlToText, proxyImg } from "@/lib/utils";
 
 export interface ArticleCardItem {
@@ -22,6 +23,7 @@ export interface ArticleCardItem {
   createdAt?: Date | string | null;
   isRead?: boolean;
   isStarred?: boolean;
+  readProgress?: number;
 }
 
 interface Props {
@@ -74,10 +76,12 @@ function FeedMeta({
   feedIconUrl,
   feedTitle,
   relTime,
+  progressPct,
 }: {
   feedIconUrl: string | null;
   feedTitle: string | null;
   relTime: string | null;
+  progressPct: number | null;
 }) {
   return (
     <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
@@ -96,6 +100,14 @@ function FeedMeta({
           <span className="text-muted-foreground/40 shrink-0">·</span>
           <span className="shrink-0 whitespace-nowrap">{relTime}</span>
         </>
+      )}
+      {progressPct !== null && (
+        <span
+          aria-label={`阅读进度 ${progressPct}%`}
+          className="ml-auto shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium leading-none tabular-nums text-primary"
+        >
+          已读 {progressPct}%
+        </span>
       )}
     </div>
   );
@@ -121,6 +133,7 @@ export function ArticleCard({
   const [imgFailed, setImgFailed] = useState(false);
 
   const isRead = Boolean(article.isRead);
+  const progressPct = getInProgressPercent(article.readProgress);
   // Fall back to the first inline HTTPS image in the RSS summary when the feed
   // doesn't provide a dedicated cover image (enclosure / media:content).
   const effectiveImageUrl = article.imageUrl || extractFirstImage(article.summary ?? null) || null;
@@ -175,6 +188,7 @@ export function ArticleCard({
               feedIconUrl={article.feedIconUrl}
               feedTitle={article.feedTitle}
               relTime={relTime}
+              progressPct={progressPct}
             />
             <h4
               className={cn(
@@ -194,6 +208,7 @@ export function ArticleCard({
             feedIconUrl={article.feedIconUrl}
             feedTitle={article.feedTitle}
             relTime={relTime}
+            progressPct={progressPct}
           />
           <h4
             className={cn(
@@ -217,8 +232,8 @@ export function ArticleCard({
         <button
           type="button"
           className={cn(
-            "absolute right-1.5 top-1.5 z-20 inline-flex size-8 items-center justify-center rounded-lg bg-background/85 text-muted-foreground shadow-sm transition-colors hover:bg-muted/60 hover:text-yellow-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            article.isStarred && "text-yellow-500 opacity-100",
+            "absolute right-1.5 top-1.5 z-20 inline-flex size-8 items-center justify-center rounded-lg bg-background/85 text-muted-foreground shadow-sm transition-colors hover:bg-muted/60 hover:text-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            article.isStarred && "text-amber-400 opacity-100",
           )}
           onClick={(e) => {
             e.stopPropagation();
@@ -229,8 +244,20 @@ export function ArticleCard({
           <Star className={cn("size-4", article.isStarred && "fill-current")} />
         </button>
       ) : article.isStarred ? (
-        <Star className="absolute right-2.5 top-2.5 z-20 size-3 fill-yellow-400 text-yellow-400" />
+        <Star className="absolute right-2.5 top-2.5 z-20 size-3 fill-amber-400 text-amber-400" />
       ) : null}
+
+      {progressPct !== null && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[2.5px] bg-border/60"
+        >
+          <div
+            className="h-full bg-primary/75 transition-[width] duration-200"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+      )}
     </article>
   );
 }

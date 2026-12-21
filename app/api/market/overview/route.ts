@@ -3,7 +3,7 @@ import { z } from "zod";
 import { withAuth } from "@/lib/api/with-auth";
 import { getMarketOverview } from "@/lib/market/overview";
 
-const CategorySchema = z.enum(["all", "crypto", "gpu", "ram"]);
+const CategorySchema = z.enum(["all", "crypto", "gpu", "ram", "storage", "equity", "macro"]);
 const RegionSchema = z.enum(["all", "cn", "intl"]);
 
 export const GET = withAuth(async (req) => {

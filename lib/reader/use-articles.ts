@@ -6,6 +6,7 @@ import {
   useQuery,
   useQueryClient,
   type InfiniteData,
+  type QueryClient,
   type QueryKey,
 } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
@@ -20,7 +21,7 @@ import {
   markAllArticlesRead,
   patchArticle,
 } from "./article-api";
-import { markAllInPagesRead, updateArticleInPages } from "./article-cache";
+import { markAllInPagesRead, updateArticleInGroups, updateArticleInPages } from "./article-cache";
 import type {
   ArticleListFilter,
   ArticleListItem,
@@ -38,6 +39,38 @@ function isCursorInfiniteData(value: unknown): value is InfiniteData<CursorPage<
   return Boolean(
     first && typeof first === "object" && "items" in first && Array.isArray(first.items),
   );
+}
+
+function isGroupedArticlesData(value: unknown): value is Array<{
+  articles: Array<{ id: string; isRead?: boolean; isStarred?: boolean; readProgress?: number }>;
+}> {
+  if (!Array.isArray(value)) return false;
+  if (value.length === 0) return true;
+  const first: unknown = value[0];
+  return Boolean(
+    first && typeof first === "object" && "articles" in first && Array.isArray(first.articles),
+  );
+}
+
+/** Sync an article's `readProgress` across detail, infinite list, history, and grouped caches. */
+export function syncReadProgressInCache(
+  queryClient: QueryClient,
+  articleId: string,
+  readProgress: number,
+): void {
+  queryClient.setQueryData<ReaderArticleDetail>(queryKeys.article.detail(articleId), (prev) =>
+    prev ? { ...prev, readProgress } : prev,
+  );
+  const cachedLists = queryClient.getQueriesData({ queryKey: queryKeys.articles.all });
+  for (const [key, data] of cachedLists) {
+    if (isCursorInfiniteData(data)) {
+      const updated = updateArticleInPages(data, articleId, { readProgress });
+      if (updated !== data) queryClient.setQueryData(key, updated);
+    } else if (isGroupedArticlesData(data)) {
+      const updated = updateArticleInGroups(data, articleId, { readProgress });
+      if (updated !== data) queryClient.setQueryData(key, updated);
+    }
+  }
 }
 
 /** Cursor-paginated articles list query. */
@@ -63,10 +96,12 @@ export function useHistoryInfinite(search?: string) {
 }
 
 /** User tags with article counts. */
-export function useTagsQuery() {
+export function useTagsQuery(enabled = true) {
   return useQuery({
     queryKey: queryKeys.tags.all,
     queryFn: ({ signal }) => fetchTags(signal),
+    enabled,
+    staleTime: 60_000,
   });
 }
 
@@ -128,10 +163,16 @@ export function useArticleToggleMutation() {
       }
 
       for (const [key, data] of previousLists) {
-        if (!isCursorInfiniteData(data)) continue;
-        const updated = updateArticleInPages(data, id, patch);
-        if (updated !== data) {
-          queryClient.setQueryData(key, updated);
+        if (isCursorInfiniteData(data)) {
+          const updated = updateArticleInPages(data, id, patch);
+          if (updated !== data) {
+            queryClient.setQueryData(key, updated);
+          }
+        } else if (isGroupedArticlesData(data)) {
+          const updated = updateArticleInGroups(data, id, patch);
+          if (updated !== data) {
+            queryClient.setQueryData(key, updated);
+          }
         }
       }
 

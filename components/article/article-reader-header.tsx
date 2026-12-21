@@ -3,6 +3,8 @@
 import {
   ArrowLeft,
   CheckCheck,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Ellipsis,
   ExternalLink,
@@ -17,6 +19,8 @@ import { AnimatedDropdown, type AnimatedDropdownItem } from "@/components/motion
 import { Button, ButtonLink } from "@/components/motion/button";
 import { Segmented } from "@/components/ui/segmented";
 import { cn } from "@/lib/utils";
+import { ArticleTocPopover, type TocHeadingItem } from "./article-toc";
+import { ReaderTypographyPopover } from "./reader-typography-popover";
 
 export type ContentDisplayMode = "original" | "full";
 
@@ -71,6 +75,11 @@ export interface ArticleReaderHeaderProps {
   onMarkRead: (id: string, read: boolean) => void;
   onStar: (id: string, starred: boolean) => void;
   onBack?: () => void;
+  onPrev?: () => void;
+  onNext?: () => void;
+  showPrevNext?: boolean;
+  tocItems?: TocHeadingItem[];
+  onSelectTocItem?: (id: string) => void;
   onCopyUrl: () => void;
   onOpenOriginal: () => void;
 }
@@ -95,6 +104,11 @@ export function ArticleReaderHeader({
   onMarkRead,
   onStar,
   onBack,
+  onPrev,
+  onNext,
+  showPrevNext = false,
+  tocItems,
+  onSelectTocItem,
   onCopyUrl,
   onOpenOriginal,
 }: ArticleReaderHeaderProps) {
@@ -103,7 +117,11 @@ export function ArticleReaderHeader({
       ? ([
           {
             id: "full",
-            label: fetchingFullContent ? "正在抓取全文…" : "抓取全文",
+            label: fetchingFullContent
+              ? "正在抓取全文…"
+              : hasFullContent
+                ? "重新抓取全文"
+                : "抓取全文",
             textValue: "抓取全文",
             icon: <FileText className="size-4" />,
             disabled: fetchingFullContent,
@@ -144,6 +162,9 @@ export function ArticleReaderHeader({
     },
   ];
 
+  const progressPercent =
+    scrollProgress >= 0.01 ? Math.min(100, Math.round(scrollProgress * 100)) : null;
+
   return (
     <>
       <div className="scroll-progress" style={{ width: `${scrollProgress * 100}%` }} />
@@ -161,6 +182,24 @@ export function ArticleReaderHeader({
               {contextLabel}
             </span>
           )}
+          {progressPercent !== null && (
+            <span
+              aria-label={`阅读进度 ${progressPercent}%`}
+              className="ml-1.5 shrink-0 text-[11px] font-medium tabular-nums text-muted-foreground"
+            >
+              {progressPercent}%
+            </span>
+          )}
+          {showPrevNext && (
+            <div className="ml-1 hidden items-center gap-0.5 sm:flex">
+              <ActionButton title="上一篇文章" onClick={onPrev} disabled={!onPrev}>
+                <ChevronUp className="size-4 text-muted-foreground" />
+              </ActionButton>
+              <ActionButton title="下一篇文章" onClick={onNext} disabled={!onNext}>
+                <ChevronDown className="size-4 text-muted-foreground" />
+              </ActionButton>
+            </div>
+          )}
         </div>
 
         <div className="ml-auto flex items-center gap-1">
@@ -176,7 +215,7 @@ export function ArticleReaderHeader({
             />
           )}
 
-          {url && (
+          {url && !hasFullContent && (
             <Button
               variant="outline"
               size="sm"
@@ -194,6 +233,12 @@ export function ArticleReaderHeader({
               <span>{fetchingFullContent ? "抓取中…" : "抓取全文"}</span>
             </Button>
           )}
+
+          {tocItems && tocItems.length >= 3 && onSelectTocItem && (
+            <ArticleTocPopover items={tocItems} onSelect={onSelectTocItem} />
+          )}
+
+          <ReaderTypographyPopover />
 
           <ActionButton
             title={isRead ? "标为未读" : "标为已读"}
@@ -213,7 +258,7 @@ export function ArticleReaderHeader({
             <Star
               className={cn(
                 "size-4",
-                isStarred ? "fill-yellow-400 text-yellow-400" : "text-muted-foreground",
+                isStarred ? "fill-amber-400 text-amber-400" : "text-muted-foreground",
               )}
             />
           </ActionButton>
@@ -264,16 +309,14 @@ export function ArticleReaderHeader({
             </ActionButton>
           </div>
 
-          <div className="md:hidden">
-            <AnimatedDropdown
-              ariaLabel="更多操作"
-              align="end"
-              menuWidth={220}
-              triggerClassName="inline-flex size-11 items-center justify-center p-0 [&>svg:last-child]:hidden border-0 bg-transparent rounded-xl text-muted-foreground outline-none transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-              trigger={<Ellipsis className="size-5" />}
-              items={moreItems}
-            />
-          </div>
+          <AnimatedDropdown
+            ariaLabel="更多操作"
+            align="end"
+            menuWidth={220}
+            triggerClassName="inline-flex size-8 max-md:size-11 items-center justify-center p-0 [&>svg:last-child]:hidden border-0 bg-transparent rounded-xl text-muted-foreground outline-none transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            trigger={<Ellipsis className="size-5 md:size-4" />}
+            items={moreItems}
+          />
         </div>
       </div>
     </>

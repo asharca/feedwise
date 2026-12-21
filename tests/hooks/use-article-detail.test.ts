@@ -10,9 +10,12 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { useArticleDetail } from "@/lib/hooks/use-article-detail";
+import { QueryClient } from "@tanstack/react-query";
 import { UNREAD_DELTA_EVENT, type UnreadDeltaDetail } from "@/lib/reader/events";
+import { queryKeys } from "@/lib/query/keys";
 import { patchArticle } from "@/lib/reader/article-api";
 import { ArticleReader } from "@/components/article/article-reader";
+import type { ReaderArticleDetail } from "@/lib/reader/types";
 import { createQueryWrapper, createTestQueryClient } from "../reader/query-wrapper";
 
 vi.mock("@/components/ui/sidebar", () => ({ SidebarTrigger: () => null }));
@@ -438,5 +441,175 @@ describe("ArticleReader", () => {
 
     expect(screen.getByText("B tag")).toBeTruthy();
     expect(screen.queryByText("A suggestion")).toBeNull();
+  });
+
+  function mockScrollMetrics(el: HTMLElement, scrollHeight: number, clientHeight: number) {
+    Object.defineProperty(el, "scrollHeight", { configurable: true, value: scrollHeight });
+    Object.defineProperty(el, "clientHeight", { configurable: true, value: clientHeight });
+  }
+
+  function patchCalls() {
+    return fetchMock.mock.calls.filter(([_url, init]) => init?.method === "PATCH");
+  }
+
+  it("restores saved scrollTop, shows resume pill without spurious PATCH", async () => {
+    const { container } = render(readerElement(readerArticle("a1", { readProgress: 0.42 })), {
+      wrapper: createQueryWrapper(),
+    });
+    const scrollEl = container.querySelector<HTMLElement>("[data-article-scroll]")!;
+    mockScrollMetrics(scrollEl, 2000, 1000);
+
+    // Wait for rAF restoration attempt with populated scroll metrics.
+    await waitFor(() => expect(scrollEl.scrollTop).toBe(420));
+
+    expect(screen.getByText("已恢复上次进度 42%")).toBeTruthy();
+    expect(screen.getByLabelText("阅读进度 42%")).toBeTruthy();
+    const bar = container.querySelector<HTMLElement>(".scroll-progress");
+    expect(bar?.style.width).toBe("42%");
+
+    // Browser may emit an async scroll event matching the restored offset.
+    fireEvent.scroll(scrollEl);
+    expect(patchCalls()).toHaveLength(0);
+  });
+
+  it("restarts from top when saved progress is >= 95% (including float32 noise)", () => {
+    const { container } = render(
+      readerElement(readerArticle("a1", { readProgress: Math.fround(0.95) })),
+      { wrapper: createQueryWrapper() },
+    );
+    const scrollEl = container.querySelector<HTMLElement>("[data-article-scroll]")!;
+    mockScrollMetrics(scrollEl, 2000, 1000);
+    expect(scrollEl.scrollTop).toBe(0);
+    expect(screen.queryByText(/已恢复上次进度/)).toBeNull();
+    expect(container.querySelector<HTMLElement>(".scroll-progress")?.style.width).toBe("0%");
+    expect(patchCalls()).toHaveLength(0);
+  });
+
+  it("restarts from top and PATCHes 0 when clicking 从头阅读", async () => {
+    const client = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, gcTime: Number.POSITIVE_INFINITY },
+        mutations: { retry: false },
+      },
+    });
+    client.setQueryData<ReaderArticleDetail>(queryKeys.article.detail("a1"), {
+      id: "a1",
+      feedId: "f1",
+      feedTitle: "Feed",
+      url: "https://example.com/a1",
+      title: "Article a1",
+      author: null,
+      summary: null,
+      contentHtml: "<p>Original a1</p>",
+      contentText: "Original a1",
+      publishedAt: null,
+      createdAt: null,
+      isRead: true,
+      isStarred: false,
+      readProgress: 0.5,
+    });
+
+    const { container } = render(readerElement(readerArticle("a1", { readProgress: 0.5 })), {
+      wrapper: createQueryWrapper(client),
+    });
+    const scrollEl = container.querySelector<HTMLElement>("[data-article-scroll]")!;
+    mockScrollMetrics(scrollEl, 2000, 1000);
+    await waitFor(() => expect(scrollEl.scrollTop).toBe(500));
+
+    fireEvent.click(screen.getByRole("button", { name: "从头阅读" }));
+
+    expect(scrollEl.scrollTop).toBe(0);
+    expect(screen.queryByText(/已恢复上次进度/)).toBeNull();
+    expect(
+      client.getQueryData<ReaderArticleDetail>(queryKeys.article.detail("a1"))?.readProgress,
+    ).toBe(0);
+    expect(patchCalls()).toHaveLength(1);
+    expect(patchCalls()[0]?.[0]).toBe("/api/articles/a1");
+    expect(patchCalls()[0]?.[1]?.body).toBe(JSON.stringify({ readProgress: 0 }));
+  });
+
+  it("clamps overscroll, debounces saves, updates cache, and flushes on switch/pagehide", async () => {
+    vi.useFakeTimers();
+    try {
+      const client = new QueryClient({
+        defaultOptions: {
+          queries: { retry: false, gcTime: Number.POSITIVE_INFINITY },
+          mutations: { retry: false },
+        },
+      });
+      client.setQueryData<ReaderArticleDetail>(queryKeys.article.detail("a1"), {
+        id: "a1",
+        feedId: "f1",
+        feedTitle: "Feed",
+        url: "https://example.com/a1",
+        title: "Article a1",
+        author: null,
+        summary: null,
+        contentHtml: "<p>Original a1</p>",
+        contentText: "Original a1",
+        publishedAt: null,
+        createdAt: null,
+        isRead: true,
+        isStarred: false,
+        readProgress: 0,
+      });
+
+      const { container, rerender } = render(
+        readerElement(readerArticle("a1", { readProgress: 0 })),
+        { wrapper: createQueryWrapper(client) },
+      );
+      const scrollEl = container.querySelector<HTMLElement>("[data-article-scroll]")!;
+      mockScrollMetrics(scrollEl, 2000, 1000);
+
+      // Overscroll past bottom clamps to 1
+      scrollEl.scrollTop = 1200;
+      fireEvent.scroll(scrollEl);
+      expect(patchCalls()).toHaveLength(0);
+
+      await act(async () => {
+        vi.advanceTimersByTime(850);
+      });
+      expect(patchCalls()).toHaveLength(1);
+      expect(patchCalls()[0]?.[1]?.body).toBe(JSON.stringify({ readProgress: 1 }));
+      expect(
+        client.getQueryData<ReaderArticleDetail>(queryKeys.article.detail("a1"))?.readProgress,
+      ).toBe(1);
+
+      // Scroll again then switch article before debounce expires -> flushes immediately
+      scrollEl.scrollTop = 300;
+      fireEvent.scroll(scrollEl);
+      expect(patchCalls()).toHaveLength(1);
+
+      rerender(readerElement(readerArticle("a2", { readProgress: 0 })));
+      expect(patchCalls()).toHaveLength(2);
+      expect(patchCalls()[1]?.[0]).toBe("/api/articles/a1");
+      expect(patchCalls()[1]?.[1]?.body).toBe(JSON.stringify({ readProgress: 0.3 }));
+
+      // Scroll on a2 then trigger pagehide -> flushes with keepalive: true
+      scrollEl.scrollTop = 600;
+      fireEvent.scroll(scrollEl);
+      window.dispatchEvent(new Event("pagehide"));
+      expect(patchCalls()).toHaveLength(3);
+      expect(patchCalls()[2]?.[0]).toBe("/api/articles/a2");
+      expect(patchCalls()[2]?.[1]?.body).toBe(JSON.stringify({ readProgress: 0.6 }));
+      expect(patchCalls()[2]?.[1]?.keepalive).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not reset scrollTop when same articleId rerenders with updated metadata", async () => {
+    const { container, rerender } = render(
+      readerElement(readerArticle("a1", { isRead: false, readProgress: 0 })),
+      { wrapper: createQueryWrapper() },
+    );
+    const scrollEl = container.querySelector<HTMLElement>("[data-article-scroll]")!;
+    mockScrollMetrics(scrollEl, 2000, 1000);
+
+    scrollEl.scrollTop = 450;
+    fireEvent.scroll(scrollEl);
+
+    rerender(readerElement(readerArticle("a1", { isRead: true, readProgress: 0 })));
+    expect(scrollEl.scrollTop).toBe(450);
   });
 });

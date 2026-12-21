@@ -15,7 +15,6 @@ export const CONTENT_VIEW_OPTIONS: ReadonlyArray<{
 }> = [
   { value: undefined, label: "全部" },
   { value: "article", label: "文章" },
-  { value: "social", label: "社交" },
   { value: "picture", label: "图片" },
   { value: "video", label: "视频" },
   { value: "audio", label: "音频" },
@@ -224,6 +223,8 @@ export function useArticleSelection(
       if (isEditableOrOverlayTarget(event.target)) return;
       if (!root || root.getClientRects().length === 0 || !articles.length) return;
 
+      if (activeId) return;
+
       if (event.key === "j" || event.key === "k") {
         const current = articles.findIndex((item) => item.id === selectedId);
         const next =
@@ -251,9 +252,8 @@ export function useArticleSelection(
         : undefined;
       if (!targetArticle) return;
 
-      // Only handle s/m/o from the list when no reader is active (page-level
+      // s/m/o/Enter handled here when no reader is active (page-level
       // reader shortcuts handle them when an article is open so they never fire twice).
-      if (activeId) return;
 
       if (event.key === "Enter" && onSelect) {
         const activeEl = document.activeElement;
@@ -282,6 +282,7 @@ export function useArticleSelection(
 
 /**
  * Page-level reader shortcuts when an article is open:
+ * - `j` / `k`: next / previous article
  * - `s`: toggle star
  * - `m`: toggle read/unread
  * - `o`: open original URL in a new tab
@@ -292,11 +293,15 @@ export function useReaderShortcuts({
   onStar,
   onMarkRead,
   onClose,
+  onPrev,
+  onNext,
 }: {
   article: { id: string; url?: string | null; isRead: boolean; isStarred: boolean } | null;
   onStar: (id: string, starred: boolean) => void;
   onMarkRead: (id: string, read: boolean) => void;
   onClose: () => void;
+  onPrev?: () => void;
+  onNext?: () => void;
 }) {
   useEffect(() => {
     if (!article) return;
@@ -314,7 +319,17 @@ export function useReaderShortcuts({
         return;
       if (isEditableOrOverlayTarget(event.target)) return;
 
-      if (event.key === "Escape") {
+      if (event.key === "j") {
+        if (onNext) {
+          event.preventDefault();
+          onNext();
+        }
+      } else if (event.key === "k") {
+        if (onPrev) {
+          event.preventDefault();
+          onPrev();
+        }
+      } else if (event.key === "Escape") {
         event.preventDefault();
         onClose();
       } else if (event.key === "s") {
@@ -331,5 +346,5 @@ export function useReaderShortcuts({
 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [article, onClose, onMarkRead, onStar]);
+  }, [article, onClose, onMarkRead, onNext, onPrev, onStar]);
 }
