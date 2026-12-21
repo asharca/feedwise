@@ -277,7 +277,10 @@ export const articleTags = pgTable(
       .notNull(),
     source: varchar("source", { length: 10 }).$type<"user">().default("user"),
   },
-  (t) => [primaryKey({ columns: [t.articleId, t.tagId] })],
+  (t) => [
+    primaryKey({ columns: [t.articleId, t.tagId] }),
+    index("article_tags_tag_idx").on(t.tagId, t.articleId),
+  ],
 );
 
 // ─── Email Subscriptions ──────────────────────────────────────────

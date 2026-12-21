@@ -42,6 +42,7 @@ const listColumns = {
   createdAt: articles.createdAt,
   isRead: sql<boolean>`coalesce(${userArticles.isRead}, false)`,
   isStarred: sql<boolean>`coalesce(${userArticles.isStarred}, false)`,
+  readProgress: sql<number>`coalesce(${userArticles.readProgress}, 0)`,
 };
 
 export interface ArticleFilter {
@@ -315,21 +316,36 @@ export async function getUntaggedArticlesForUser(
 }
 
 export async function getUserTagsWithCounts(userId: string) {
+  const tagCounts = db
+    .select({
+      tagId: articleTags.tagId,
+      cnt: sql<number>`count(*)::int`.as("cnt"),
+    })
+    .from(articleTags)
+    .innerJoin(articles, eq(articles.id, articleTags.articleId))
+    .innerJoin(
+      subscriptions,
+      and(eq(subscriptions.feedId, articles.feedId), eq(subscriptions.userId, userId)),
+    )
+    .leftJoin(
+      userArticles,
+      and(eq(userArticles.articleId, articleTags.articleId), eq(userArticles.userId, userId)),
+    )
+    .where(visibleState)
+    .groupBy(articleTags.tagId)
+    .as("tag_counts");
+
   return db
     .select({
       id: tags.id,
       name: tags.name,
       color: tags.color,
-      articleCount: sql<number>`(
-        select count(*)::int from ${articleTags} at
-        where at.tag_id = ${tags.id}
-        and not exists (select 1 from ${userArticles} ua where ua.article_id = at.article_id
-          and ua.user_id = ${userId} and ua.is_hidden)
-      )`,
+      articleCount: sql<number>`coalesce(${tagCounts.cnt}, 0)`,
     })
     .from(tags)
+    .leftJoin(tagCounts, eq(tagCounts.tagId, tags.id))
     .where(eq(tags.userId, userId))
-    .orderBy(tags.name);
+    .orderBy(sql`coalesce(${tagCounts.cnt}, 0) desc`, tags.name);
 }
 
 export async function addTagToArticle(

@@ -63,10 +63,27 @@ describe("article query contract", () => {
       "full_content_status",
       "fetch_full_text",
       "is_hidden",
+      "read_progress",
     ]) {
       expect(sql).toContain(`"${col}"`);
     }
     expect(sql).not.toContain("simhash");
+  });
+
+  it("projects read_progress in article lists and reading history", async () => {
+    await getArticles("u");
+    await getReadingHistory("u");
+    expect(queries[0]?.sql).toContain('"read_progress"');
+    expect(queries[1]?.sql).toContain('"read_progress"');
+  });
+
+  it("aggregates tag counts in a single grouped subquery scoped to subscriptions", async () => {
+    await getUserTagsWithCounts("u");
+    const [{ sql }] = queries;
+    expect(sql).toMatch(/group by "article_tags"\."tag_id"/i);
+    expect(sql).toContain('"subscriptions"');
+    expect(sql).toContain("is_hidden");
+    expect(sql).toMatch(/order by coalesce\((?:"tag_counts"\.)?"cnt", 0\) desc/i);
   });
 
   it("excludes hidden article rows in all article counts, lists and enrichment candidates", async () => {

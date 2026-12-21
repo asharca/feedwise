@@ -168,6 +168,8 @@ export async function searchTagsByName(userId: string, q: string, limit = 5): Pr
       color: tags.color,
       articleCount: sql<number>`(
         select count(*)::int from ${articleTags} at
+        inner join ${articles} a on a.id = at.article_id
+        inner join ${subscriptions} s on s.feed_id = a.feed_id and s.user_id = ${userId}
         where at.tag_id = ${tags.id}
           and not exists (select 1 from ${userArticles} ua where ua.article_id = at.article_id
             and ua.user_id = ${userId} and ua.is_hidden)

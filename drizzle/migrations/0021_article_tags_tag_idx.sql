@@ -1,0 +1,1 @@
+CREATE INDEX IF NOT EXISTS "article_tags_tag_idx" ON "article_tags" USING btree ("tag_id","article_id");
