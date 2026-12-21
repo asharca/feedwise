@@ -39,7 +39,7 @@ export function HotTrends({
         </div>
       )}
       {data && (
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <section
             className="min-w-0 rounded-xl border bg-card p-4 lg:col-span-2"
             aria-labelledby="cross-platform-heading"
@@ -53,7 +53,7 @@ export function HotTrends({
             </h2>
             {data.crossPlatform.length ? (
               <div
-                className="flex gap-3 overflow-x-auto pb-2 scrollbar-thin"
+                className="relative flex gap-3 overflow-x-auto pb-2 scrollbar-thin"
                 tabIndex={0}
                 role="region"
                 aria-label="跨平台热点，可横向滚动"
@@ -74,7 +74,7 @@ export function HotTrends({
                           target="_blank"
                           rel="noopener noreferrer"
                           title={entry.title}
-                          className="rounded-lg border bg-background px-2 py-1 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="relative rounded-lg border bg-background px-2 py-1 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           {entry.source.name} <span className="tabular-nums">#{entry.rank}</span>
                           <span className="sr-only">：{entry.title}（在新标签页打开）</span>
@@ -101,7 +101,7 @@ export function HotTrends({
             </h2>
             {data.rising.length ? (
               <ol
-                className="max-h-40 space-y-3 overflow-y-auto overscroll-contain pr-1 scrollbar-thin"
+                className="relative max-h-40 space-y-3 overflow-x-hidden overflow-y-auto overscroll-contain pr-1 scrollbar-thin"
                 tabIndex={0}
                 aria-label="飙升排行，可滚动"
               >
@@ -112,7 +112,7 @@ export function HotTrends({
                         href={item.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="line-clamp-1 rounded-md text-sm hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="relative line-clamp-1 rounded-md text-sm hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         {item.title}
                         <span className="sr-only">（在新标签页打开）</span>

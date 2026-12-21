@@ -140,7 +140,7 @@ export function HotBoardCard({ board, onRefresh }: { board: HotBoard; onRefresh:
       </div>
       {board.items.length ? (
         <div
-          className="h-96 overflow-y-auto overscroll-contain scrollbar-thin"
+          className="relative h-96 overflow-x-hidden overflow-y-auto overscroll-contain scrollbar-thin"
           tabIndex={0}
           role="region"
           aria-label={`${board.source.name}排行，可滚动`}
@@ -166,7 +166,7 @@ export function HotBoardCard({ board, onRefresh }: { board: HotBoard; onRefresh:
                     href={item.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="line-clamp-2 rounded-md text-sm leading-5 hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="relative line-clamp-2 rounded-md text-sm leading-5 hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {item.title}
                     <span className="sr-only">（在新标签页打开）</span>

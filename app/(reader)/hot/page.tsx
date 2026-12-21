@@ -24,7 +24,7 @@ export default function HotPage() {
 
   return (
     <TooltipProvider>
-      <div className="flex h-full min-h-0 flex-col">
+      <div className="flex h-full min-h-0 min-w-0 flex-col">
         <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border/60 px-4">
           <SidebarToggle className="size-11 md:hidden" />
           <Flame aria-hidden="true" className="size-4 text-orange-600 dark:text-orange-400" />
@@ -33,8 +33,8 @@ export default function HotPage() {
             聚合热门话题 · 每 5 分钟自动更新
           </span>
         </header>
-        <main className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
-          <div className="space-y-5 p-4 md:p-6">
+        <main className="relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto scrollbar-thin">
+          <div className="min-w-0 space-y-5 p-4 md:p-6">
             <HotTrends
               data={trending.data}
               loading={trending.loading}

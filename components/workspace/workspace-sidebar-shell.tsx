@@ -44,7 +44,7 @@ export function WorkspaceSidebarShell({
       data-workspace-sidebar-shell=""
       style={{ "--sidebar-width": "14rem", "--sidebar-width-icon": "4rem", ...style }}
       className={cn(
-        "h-full min-h-0 w-full overflow-hidden bg-[var(--workspace-sidebar-shell-background,var(--muted))] text-foreground",
+        "relative h-full min-h-0 w-full overflow-hidden bg-[var(--workspace-sidebar-shell-background,var(--muted))] text-foreground",
         className,
       )}
     >
@@ -78,7 +78,7 @@ export function WorkspaceSidebarShell({
             data-slot="workspace-content"
             data-scroll={scroll}
             className={cn(
-              "min-h-0 min-w-0 flex-1",
+              "relative min-h-0 min-w-0 flex-1",
               scroll === "content"
                 ? "overflow-auto overscroll-contain"
                 : "flex flex-col overflow-hidden",
