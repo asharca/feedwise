@@ -1,9 +1,6 @@
 import { NextResponse } from "next/server";
 import { withAuth } from "@/lib/api/with-auth";
-import { db } from "@/lib/db";
-import { tags } from "@/lib/db/schema";
-import { eq } from "drizzle-orm";
-import { getArticleById } from "@/lib/db/queries/articles";
+import { getArticleById, getUserTagsWithCounts } from "@/lib/db/queries/articles";
 import { getUserLlmConfig } from "@/lib/digest/llm-config";
 import { generateTagsForArticle } from "@/lib/articles/enrichment";
 
@@ -22,10 +19,11 @@ export const POST = withAuth(async (_req, session, ctx) => {
     );
   }
 
-  const userTags = await db
-    .select({ id: tags.id, name: tags.name })
-    .from(tags)
-    .where(eq(tags.userId, session.user.id));
+  const rankedTags = await getUserTagsWithCounts(session.user.id);
+  const userTags = rankedTags
+    .filter((tag) => tag.articleCount > 0)
+    .slice(0, 150)
+    .map(({ id: tagId, name }) => ({ id: tagId, name }));
 
   try {
     const suggestions = await generateTagsForArticle(article, userTags, llmConfig);

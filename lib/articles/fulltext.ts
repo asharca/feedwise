@@ -54,7 +54,15 @@ export function extractFullText(body: string, url: string): string | null {
     maxElemsToParse: 60_000,
     serializer: (node) => serialize(node, base),
   }).parse();
-  return article?.textContent?.trim() && article.content ? article.content : null;
+  const text = article?.textContent?.trim() ?? "";
+  if (!text || !article?.content) return null;
+  if (
+    text.length < 240 &&
+    /违法和不良信息举报|(?:粤|京|沪|浙|苏|川|鄂)ICP备|公网安备/i.test(text)
+  ) {
+    return null;
+  }
+  return article.content;
 }
 
 interface FullTextResult {

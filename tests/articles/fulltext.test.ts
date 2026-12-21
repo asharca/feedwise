@@ -41,3 +41,9 @@ it("bounds the synchronous request and records oversized, inaccessible and missi
   expect(await readFullText(null, request)).toEqual({ status: "failed", html: null });
   expect(request).toHaveBeenCalledTimes(1);
 });
+
+it("rejects short ICP/anti-scrape footer pages instead of storing polluted full text", () => {
+  const footerOnly =
+    "<html><head><title>酷安</title></head><body><main><p>Copyright © 2010- 酷安网 粤ICP备15030494号-2 违法和不良信息举报电话</p></main></body></html>";
+  expect(extractFullText(footerOnly, "https://www.coolapk.com/feed/123")).toBeNull();
+});

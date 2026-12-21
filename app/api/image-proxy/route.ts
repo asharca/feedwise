@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth/session";
+import { fallbackOriginReferer, resolveImageReferer } from "@/lib/images/referer";
 import { pickWidthTier, resizeImage } from "@/lib/images/resize-image";
 import { verifyImageProxySignature } from "@/lib/images/sign";
 import { readLimitedBytes, safeFetch } from "@/lib/net/safe-fetch";
@@ -51,19 +52,40 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    // Do NOT send Referer: many CDNs block requests with a foreign Referer.
-    const res = await safeFetch(url, {
+    const baseHeaders: Record<string, string> = {
+      "User-Agent":
+        req.headers.get("user-agent") ??
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+      Accept: "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+      "Accept-Language": req.headers.get("accept-language") ?? "en-US,en;q=0.9",
+    };
+
+    // Send a domain-specific Referer for CDNs that require one; omit otherwise
+    // since some hosts reject foreign Referers, and retry once with same-origin Referer on failure.
+    const preferredReferer = resolveImageReferer(url);
+    const initialHeaders = preferredReferer
+      ? { ...baseHeaders, Referer: preferredReferer }
+      : baseHeaders;
+
+    let res = await safeFetch(url, {
       timeoutMs: UPSTREAM_TIMEOUT_MS,
-      headers: {
-        "User-Agent":
-          req.headers.get("user-agent") ??
-          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-        Accept: "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
-        "Accept-Language": req.headers.get("accept-language") ?? "en-US,en;q=0.9",
-      },
+      headers: initialHeaders,
     });
 
-    const contentType = res.headers.get("content-type") ?? "";
+    let contentType = res.headers.get("content-type") ?? "";
+    if ((!res.ok || !contentType.startsWith("image/")) && !preferredReferer) {
+      await res.body?.cancel().catch(() => {});
+      const originReferer = fallbackOriginReferer(url);
+      if (!originReferer) {
+        return placeholderResponse();
+      }
+      res = await safeFetch(url, {
+        timeoutMs: UPSTREAM_TIMEOUT_MS,
+        headers: { ...baseHeaders, Referer: originReferer },
+      });
+      contentType = res.headers.get("content-type") ?? "";
+    }
+
     if (!res.ok || !contentType.startsWith("image/")) {
       await res.body?.cancel().catch(() => {});
       return placeholderResponse();
