@@ -17,6 +17,7 @@ const payload = z.object({
 export type ProviderEntry = z.infer<typeof payload>["data"][number];
 
 export const dailyhot = {
-  path: (key: string) => `/${encodeURIComponent(key)}`,
+  // Its cache defaults to an hour, longer than our own polling interval.
+  path: (key: string) => `/${encodeURIComponent(key)}?cache=false`,
   entries: (input: unknown) => payload.parse(input).data,
 };

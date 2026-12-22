@@ -35,6 +35,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        - HF_ENDPOINT=${HF_ENDPOINT:-https://huggingface.co}
     container_name: feedwise-migrate
     restart: "no"
     depends_on:
@@ -48,6 +50,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        - HF_ENDPOINT=${HF_ENDPOINT:-https://huggingface.co}
     container_name: feedwise
     depends_on:
       feedwise-migrate:
@@ -75,6 +79,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        - HF_ENDPOINT=${HF_ENDPOINT:-https://huggingface.co}
     container_name: feedwise-worker
     depends_on:
       feedwise-migrate:

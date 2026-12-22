@@ -2,7 +2,7 @@
 
 import { TrendingUp, Layers } from "lucide-react";
 import { Button } from "@/components/motion/button";
-import { RankChange } from "@/components/hot/hot-board-card";
+import { RankChange, regionLabels } from "@/components/hot/hot-board-card";
 import type { HotTrending } from "@/lib/hooks/use-hot";
 
 export function HotTrends({
@@ -58,31 +58,39 @@ export function HotTrends({
                 role="region"
                 aria-label="跨平台热点，可横向滚动"
               >
-                {data.crossPlatform.map((event) => (
-                  <article
-                    key={event.title}
-                    className="w-64 shrink-0 rounded-xl border bg-muted/20 p-3 sm:w-72"
-                  >
-                    <h3 className="mb-3 line-clamp-2 text-sm font-medium leading-5">
-                      {event.title}
-                    </h3>
-                    <div className="flex flex-wrap gap-1.5">
-                      {event.sources.map((entry) => (
-                        <a
-                          key={entry.source.key}
-                          href={entry.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          title={entry.title}
-                          className="relative rounded-lg border bg-background px-2 py-1 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          {entry.source.name} <span className="tabular-nums">#{entry.rank}</span>
-                          <span className="sr-only">：{entry.title}（在新标签页打开）</span>
-                        </a>
-                      ))}
-                    </div>
-                  </article>
-                ))}
+                {data.crossPlatform.map((event) => {
+                  const regions = [...new Set(event.sources.map((entry) => entry.source.region))];
+                  return (
+                    <article
+                      key={event.title}
+                      className="w-64 shrink-0 rounded-xl border bg-muted/20 p-3 sm:w-72"
+                    >
+                      <h3 className="mb-3 line-clamp-2 text-sm font-medium leading-5">
+                        {event.title}
+                      </h3>
+                      {regions.length > 1 && (
+                        <p className="mb-2 text-[11px] text-orange-700 dark:text-orange-400">
+                          {regions.map((region) => regionLabels[region]).join(" · ")}
+                        </p>
+                      )}
+                      <div className="flex flex-wrap gap-1.5">
+                        {event.sources.map((entry) => (
+                          <a
+                            key={entry.source.key}
+                            href={entry.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={entry.title}
+                            className="relative rounded-lg border bg-background px-2 py-1 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            {entry.source.name} <span className="tabular-nums">#{entry.rank}</span>
+                            <span className="sr-only">：{entry.title}（在新标签页打开）</span>
+                          </a>
+                        ))}
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
             ) : (
               <p className="py-8 text-center text-sm text-muted-foreground">暂无跨平台热点</p>

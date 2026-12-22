@@ -18,9 +18,21 @@ const categories: Array<{ value: HotCategory | "all"; label: string }> = [
   { value: "entertainment", label: "娱乐" },
 ];
 
+type Area = "all" | "cn" | "overseas";
+
+const areas: Array<{ value: Area; label: string }> = [
+  { value: "all", label: "全球" },
+  { value: "cn", label: "国内" },
+  { value: "overseas", label: "海外" },
+];
+
 export default function HotPage() {
+  const [area, setArea] = useState<Area>("all");
   const [category, setCategory] = useState<HotCategory | "all">("all");
   const { boards, trending, reload } = useHot(category);
+  const visibleBoards = boards.data?.boards.filter(
+    ({ source }) => area === "all" || (source.region === "cn") === (area === "cn"),
+  );
 
   return (
     <TooltipProvider>
@@ -30,7 +42,7 @@ export default function HotPage() {
           <Flame aria-hidden="true" className="size-4 text-orange-600 dark:text-orange-400" />
           <h1 className="text-base font-semibold">热榜</h1>
           <span className="ml-auto hidden text-xs text-muted-foreground sm:block">
-            聚合热门话题 · 每 5 分钟自动更新
+            聚合全球热门话题 · 约每 20–30 分钟更新
           </span>
         </header>
         <main className="relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto scrollbar-thin">
@@ -42,14 +54,17 @@ export default function HotPage() {
               onRetry={trending.reload}
             />
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <Segmented
-                value={category}
-                options={categories}
-                onChange={setCategory}
-                aria-label="热榜分类"
-              />
+              <div className="flex flex-wrap items-center gap-3">
+                <Segmented value={area} options={areas} onChange={setArea} aria-label="热榜地区" />
+                <Segmented
+                  value={category}
+                  options={categories}
+                  onChange={setCategory}
+                  aria-label="热榜分类"
+                />
+              </div>
               <span aria-live="polite" className="text-xs text-muted-foreground">
-                {boards.loading ? "正在更新榜单…" : `${boards.data?.boards.length ?? 0} 个来源`}
+                {boards.loading ? "正在更新榜单…" : `${visibleBoards?.length ?? 0} 个来源`}
               </span>
             </div>
             {boards.error && (
@@ -69,16 +84,16 @@ export default function HotPage() {
             {!boards.data && boards.loading ? (
               <HotBoardsSkeleton />
             ) : (
-              boards.data &&
-              (boards.data.boards.length ? (
+              visibleBoards &&
+              (visibleBoards.length ? (
                 <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-                  {boards.data.boards.map((board) => (
+                  {visibleBoards.map((board) => (
                     <HotBoardCard key={board.source.key} board={board} onRefresh={reload} />
                   ))}
                 </div>
               ) : (
                 <p className="rounded-xl border bg-card px-4 py-16 text-center text-sm text-muted-foreground">
-                  此分类暂无热榜来源
+                  此筛选下暂无热榜来源
                 </p>
               ))
             )}

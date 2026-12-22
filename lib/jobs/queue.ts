@@ -24,6 +24,7 @@ export function getJobQueue(name: string): Queue {
 
 export const getFeedFetchQueue = () => getJobQueue("feed.fetch");
 export const getHotFetchQueue = () => getJobQueue("hot.fetch");
+export const getHotTrendsQueue = () => getJobQueue("hot.trends");
 export const getMarketFetchQueue = () => getJobQueue("market.fetch");
 export const getMaintenanceQueue = () => getJobQueue("maintenance");
 
@@ -49,6 +50,15 @@ export function enqueueHotFetch(key: string) {
       removeOnComplete: true,
       removeOnFail: true,
     },
+  );
+}
+
+/** A fixed id: while one run is pending or active, further requests are redundant. */
+export function enqueueHotTrends() {
+  return getHotTrendsQueue().add(
+    "refresh",
+    {},
+    { jobId: "hot-trends", attempts: 1, removeOnComplete: true, removeOnFail: true },
   );
 }
 

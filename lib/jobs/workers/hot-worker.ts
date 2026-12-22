@@ -1,8 +1,9 @@
 import { Worker } from "bullmq";
-import { enqueueHotFetch, getConnection } from "@/lib/jobs/queue";
-import { getHotSourceStates, pruneHotHistory } from "@/lib/db/queries/hot";
+import { enqueueHotFetch, enqueueHotTrends, getConnection } from "@/lib/jobs/queue";
+import { getHotSourceStates } from "@/lib/db/queries/hot";
 import { ingestHotSource } from "@/lib/hot/ingest";
 import { getHotSource, HOT_SOURCES, refreshDelayMs } from "@/lib/hot/sources";
+import { refreshHotTrends } from "@/lib/hot/trends";
 
 export function startHotWorker() {
   const worker = new Worker<{ key: string }>(
@@ -20,9 +21,19 @@ export function startHotWorker() {
   return worker;
 }
 
-/** Called at startup and every five minutes; failures do not disable a source. */
+/** Separate from fetching and maintenance, which embedding would hold up for minutes. */
+export function startHotTrendsWorker() {
+  const worker = new Worker("hot.trends", () => refreshHotTrends(), {
+    connection: getConnection(),
+  });
+  worker.on("failed", (_job, error) => {
+    console.error("[hot-trends] failed:", error);
+  });
+  return worker;
+}
+
+/** Called at startup and every minute; failures do not disable a source. */
 export async function scheduleHotRefreshes(now = new Date()) {
-  await pruneHotHistory(now);
   const states = new Map((await getHotSourceStates()).map((state) => [state.key, state]));
   let queued = 0;
   for (const source of HOT_SOURCES) {
@@ -36,5 +47,7 @@ export async function scheduleHotRefreshes(now = new Date()) {
     await enqueueHotFetch(source.key);
     queued++;
   }
+  // Cheap when no board changed; otherwise picks up what the last fetches brought in.
+  await enqueueHotTrends();
   return queued;
 }

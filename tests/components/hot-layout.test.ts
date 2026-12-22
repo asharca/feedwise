@@ -9,6 +9,8 @@ const sampleSource = {
   key: "zhihu",
   name: "知乎",
   category: "community" as const,
+  region: "cn" as const,
+  lang: "zh" as const,
   homeUrl: "https://www.zhihu.com",
 };
 

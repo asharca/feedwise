@@ -1,10 +1,15 @@
-import { readHotBoards } from "@/lib/db/queries/hot";
-import { HOT_SOURCES, sourceInfo } from "./sources";
+import { readHotBoards, readHotTrends } from "@/lib/db/queries/hot";
+import { getHotSource, HOT_SOURCES, sourceInfo } from "./sources";
 import { computeHotItems, type StoredHotRank } from "./ranks";
-import { clusterHotItems } from "./cluster";
 import type { HotBoard, HotCategory, HotTrending } from "./types";
 
-export async function getHotBoards(category: HotCategory | "all" = "all"): Promise<HotBoard[]> {
+/** Snapshots only move when a ranking changes, so old movement has to expire. */
+const MOVEMENT_TTL_MS = 3 * 60 * 60_000;
+
+export async function getHotBoards(
+  category: HotCategory | "all" = "all",
+  now = new Date(),
+): Promise<HotBoard[]> {
   const sources = HOT_SOURCES.filter(
     (source) => category === "all" || source.category === category,
   );
@@ -21,25 +26,27 @@ export async function getHotBoards(category: HotCategory | "all" = "all"): Promi
     const [latest, previous] = data.snapshots.filter(
       (snapshot) => snapshot.sourceKey === source.key,
     );
+    const moving = latest && now.getTime() - latest.capturedAt.getTime() < MOVEMENT_TTL_MS;
     const items = latest
       ? computeHotItems(
           latest,
           ranks.get(latest.id) ?? [],
-          previous ? (ranks.get(previous.id) ?? []) : null,
+          previous && moving ? (ranks.get(previous.id) ?? []) : null,
         )
       : [];
     return {
       source: sourceInfo(source),
       status: state?.lastError ? "error" : items.length > 0 ? "ok" : "empty",
       error: state?.lastError ?? null,
-      fetchedAt: latest?.capturedAt.toISOString() ?? null,
+      fetchedAt: (state?.lastSuccessAt ?? latest?.capturedAt)?.toISOString() ?? null,
       items,
     };
   });
 }
 
-export function computeHotTrending(boards: HotBoard[]): HotTrending {
-  const rising = boards
+export function computeRising(boards: HotBoard[]): HotTrending["rising"] {
+  return boards
+    .filter((board) => !getHotSource(board.source.key)?.chronological)
     .flatMap((board) =>
       board.items
         .filter((item) => item.rank <= 30 && ((item.rankDelta ?? 0) > 0 || item.isNew))
@@ -53,5 +60,20 @@ export function computeHotTrending(boards: HotBoard[]): HotTrending {
         a.source.key.localeCompare(b.source.key),
     )
     .slice(0, 20);
-  return { rising, crossPlatform: clusterHotItems(boards) };
+}
+
+/** Clusters come precomputed from the worker; see refreshHotTrends. */
+export async function getHotTrending(): Promise<HotTrending> {
+  const [boards, trends] = await Promise.all([getHotBoards(), readHotTrends()]);
+  const crossPlatform = (trends?.clusters ?? []).map(({ title, members }) => ({
+    title,
+    sources: members.flatMap(({ sourceKey, ...member }) => {
+      const source = getHotSource(sourceKey);
+      return source ? [{ source: sourceInfo(source), ...member }] : [];
+    }),
+  }));
+  return {
+    rising: computeRising(boards),
+    crossPlatform: crossPlatform.filter((cluster) => cluster.sources.length >= 2),
+  };
 }

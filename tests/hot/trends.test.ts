@@ -1,0 +1,74 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("@/lib/db/queries/hot", () => ({
+  latestHotSnapshots: vi.fn(),
+  readHotSubjects: vi.fn(),
+  readHotTrends: vi.fn(),
+  saveHotEmbeddings: vi.fn(),
+  saveHotTrends: vi.fn(),
+}));
+import * as queries from "@/lib/db/queries/hot";
+import { refreshHotTrends } from "@/lib/hot/trends";
+
+const now = new Date("2026-12-22T00:00:00Z");
+const row = (sourceKey: string, title: string, desc: string | null = null) => ({
+  id: `${sourceKey}-id`,
+  sourceKey,
+  title,
+  url: `https://${sourceKey}.test`,
+  desc,
+  rank: 1,
+  embedding: null as number[] | null,
+  embeddingKey: null as string | null,
+});
+const embed = vi.fn(async (texts: string[]) => texts.map(() => [1, 0]));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(queries.latestHotSnapshots).mockResolvedValue([{ id: "s1", sourceKey: "zhihu" }]);
+  vi.mocked(queries.readHotTrends).mockResolvedValue(null);
+});
+
+describe("hot trends refresh", () => {
+  it("does nothing until a board changes", async () => {
+    vi.mocked(queries.readHotSubjects).mockResolvedValue([]);
+    expect(await refreshHotTrends(embed, now)).toBe(true);
+    const [fingerprint] = vi.mocked(queries.saveHotTrends).mock.calls[0];
+    const stored = { id: 1, fingerprint, clusters: [], computedAt: now };
+    vi.mocked(queries.readHotTrends).mockResolvedValue(stored);
+    expect(await refreshHotTrends(embed, now)).toBe(false);
+    vi.mocked(queries.latestHotSnapshots).mockResolvedValue([{ id: "s2", sourceKey: "zhihu" }]);
+    expect(await refreshHotTrends(embed, now)).toBe(true);
+  });
+
+  it("embeds only new or reworded entries, with the headline behind a search keyword", async () => {
+    const rows = [row("zhihu", "标题", "摘要"), row("google-trends-jp", "喫煙", "関連記事")];
+    vi.mocked(queries.readHotSubjects).mockResolvedValue(rows);
+    await refreshHotTrends(embed, now);
+    expect(embed).toHaveBeenLastCalledWith(["标题", "喫煙: 関連記事"]);
+
+    const saved = vi.mocked(queries.saveHotEmbeddings).mock.calls[0][0];
+    const embedded = rows.map((entry, i) => ({ ...entry, ...saved[i] }));
+    vi.mocked(queries.readHotSubjects).mockResolvedValue([
+      { ...embedded[0], title: "改过的标题" },
+      embedded[1],
+    ]);
+    await refreshHotTrends(embed, now);
+    expect(embed).toHaveBeenLastCalledWith(["改过的标题"]);
+  });
+
+  it("falls back to matching words when the model is unavailable", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(queries.readHotSubjects).mockResolvedValue([
+      row("zhihu", "相同事件今天正式公布结果"),
+      row("weibo", "相同事件今天正式公布结果"),
+    ]);
+    await refreshHotTrends(async () => {
+      throw new Error("offline");
+    }, now);
+    expect(queries.saveHotEmbeddings).not.toHaveBeenCalled();
+    expect(vi.mocked(queries.saveHotTrends).mock.calls[0][1]).toHaveLength(1);
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
+  });
+});

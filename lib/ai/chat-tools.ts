@@ -8,7 +8,7 @@ import {
   resolveRsshubUrl,
 } from "@/lib/feeds/rsshub";
 import type { HotTrending } from "@/lib/hot/types";
-import { computeHotTrending, getHotBoards } from "@/lib/hot/boards";
+import { getHotTrending } from "@/lib/hot/boards";
 import { getFeedFetchQueue } from "@/lib/jobs/queue";
 import { assertFetchableUrl } from "@/lib/net/safe-fetch";
 import { htmlToText } from "@/lib/utils";
@@ -223,7 +223,7 @@ const defaultDeps: ChatToolDeps = {
   listArticles: mcpQueries.listArticles,
   getArticle: mcpQueries.getArticle,
   markArticles: mcpQueries.markArticles,
-  getHotTrending: async () => computeHotTrending(await getHotBoards("all")),
+  getHotTrending,
 };
 
 export function createChatTools(

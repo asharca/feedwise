@@ -40,6 +40,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# embedding model weights (pnpm model:download)
+/models/
+
 # superpowers brainstorm scratch
 .superpowers/
 

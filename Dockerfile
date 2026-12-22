@@ -23,6 +23,12 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN pnpm build
 
+# Embedding model for cross-language hot topics (checksum-verified, ~135 MB)
+FROM deps AS model
+ARG HF_ENDPOINT=https://huggingface.co
+COPY lib/hot/embedding-model.ts lib/hot/download-model.ts ./lib/hot/
+RUN HF_ENDPOINT=$HF_ENDPOINT pnpm exec tsx lib/hot/download-model.ts
+
 # Production dependencies + runtime tools (tsx for worker, drizzle-kit for migrations)
 FROM base AS prod-deps
 WORKDIR /app
@@ -48,6 +54,7 @@ COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=builder /app/.next ./.next
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/drizzle ./drizzle
+COPY --from=model /app/models ./models
 COPY package.json drizzle.config.ts tsconfig.json ./
 COPY lib ./lib
 

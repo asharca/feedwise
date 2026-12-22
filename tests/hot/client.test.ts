@@ -63,13 +63,40 @@ describe("hot client normalization", () => {
       await fetchHotSource("qq-news", { fetch: fetcher, baseUrl: "http://upstream:6688/" }),
     ).toHaveLength(1);
     expect(fetcher).toHaveBeenCalledWith(
-      "http://upstream:6688/qq-news",
+      "http://upstream:6688/qq-news?cache=false",
       expect.objectContaining({
         signal: expect.any(AbortSignal),
         cache: "no-store",
         headers: { Accept: "application/json" },
       }),
     );
+  });
+
+  it("identifies search-board entries by title, so switching upstreams adds nothing new", async () => {
+    const upstream = vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json({
+        code: 200,
+        data: [
+          {
+            title: "某个话题",
+            url: "https://s.weibo.com/weibo?q=%23x%23&t=31&band_rank=1&Refer=top",
+          },
+        ],
+      }),
+    );
+    const direct = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response("", { status: 500 }))
+      .mockResolvedValueOnce(Response.json({ data: { realtime: [{ note: "#某个话题#" }] } }));
+    const [a] = await fetchHotSource("weibo", { fetch: upstream, baseUrl: "http://hot" });
+    const [b] = await fetchHotSource("weibo", {
+      fetch: direct,
+      baseUrl: "http://hot",
+      directFallback: true,
+    });
+    expect(a.url).not.toBe(b.url);
+    expect(a.itemKey).toBe("某个话题");
+    expect(b.itemKey).toBe(a.itemKey);
   });
 
   it("treats HTML responses and non-200 upstream codes as failures", async () => {

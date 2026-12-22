@@ -38,6 +38,7 @@ import type {
   MarketProvider,
   MarketRegion,
 } from "./schema-types";
+import type { StoredHotCluster } from "@/lib/hot/types";
 
 const tsvector = customType<{ data: string }>({
   dataType() {
@@ -394,7 +395,9 @@ export const emailDigestLogArticles = pgTable(
 // Hot lists are independent of RSS articles and per-user unread state.
 export const hotSources = pgTable("hot_sources", {
   key: varchar("key", { length: 80 }).primaryKey(),
+  /** Last attempt, successful or not; drives scheduling. */
   lastFetchedAt: timestamp("last_fetched_at"),
+  lastSuccessAt: timestamp("last_success_at"),
   lastError: text("last_error"),
   consecutiveFailures: integer("consecutive_failures").notNull().default(0),
 });
@@ -414,6 +417,10 @@ export const hotItems = pgTable(
     firstSeenAt: timestamp("first_seen_at").notNull().defaultNow(),
     lastSeenAt: timestamp("last_seen_at").notNull().defaultNow(),
     peakRank: integer("peak_rank").notNull(),
+    /** Sentence vector of the entry's subject text, for cross-language matching. */
+    embedding: real("embedding").array(),
+    /** Hash of model + text the vector was made from; a mismatch means it is stale. */
+    embeddingKey: varchar("embedding_key", { length: 40 }),
   },
   (t) => [
     unique().on(t.sourceKey, t.itemKey),
@@ -421,6 +428,7 @@ export const hotItems = pgTable(
   ],
 );
 
+/** A new row is written only when the ranking changes; heat is refreshed in place. */
 export const hotSnapshots = pgTable(
   "hot_snapshots",
   {
@@ -445,8 +453,20 @@ export const hotRanks = pgTable(
     rank: integer("rank").notNull(),
     heat: doublePrecision("heat"),
   },
-  (t) => [primaryKey({ columns: [t.snapshotId, t.itemId] })],
+  (t) => [
+    primaryKey({ columns: [t.snapshotId, t.itemId] }),
+    index("hot_ranks_item_idx").on(t.itemId),
+  ],
 );
+
+/** Single row holding the clusters computed by the worker for the current boards. */
+export const hotTrends = pgTable("hot_trends", {
+  id: integer("id").primaryKey().default(1),
+  /** Hash of the snapshots the clusters were computed from. */
+  fingerprint: varchar("fingerprint", { length: 40 }).notNull(),
+  clusters: jsonb("clusters").$type<StoredHotCluster[]>().notNull(),
+  computedAt: timestamp("computed_at").notNull(),
+});
 
 // ─── Rules (per-user automation over new articles / hot items) ──
 export const rules = pgTable(
@@ -481,7 +501,10 @@ export const ruleHotHits = pgTable(
       .notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
-  (t) => [primaryKey({ columns: [t.ruleId, t.itemId] })],
+  (t) => [
+    primaryKey({ columns: [t.ruleId, t.itemId] }),
+    index("rule_hot_hits_item_idx").on(t.itemId),
+  ],
 );
 
 // ─── Notification channels ────────────────────────────────────

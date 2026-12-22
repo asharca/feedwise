@@ -2,13 +2,14 @@ import { ensureEncryptionConfigured } from "@/lib/crypto/startup-check";
 ensureEncryptionConfigured();
 
 import { Worker } from "bullmq";
+import { pruneHotHistory } from "@/lib/db/queries/hot";
 import { startFullTextWorker } from "@/lib/jobs/workers/fulltext-worker";
 import { startNotifyWorker } from "@/lib/jobs/workers/notify-worker";
 import { startFeedWorker } from "./workers/feed-worker";
 import { scheduleFeedRefreshes } from "./scheduler";
 import { processDailyDigests } from "./workers/digest-worker";
 import { runAutoTagging, runAutoSummarizing } from "./workers/enrichment-worker";
-import { scheduleHotRefreshes, startHotWorker } from "./workers/hot-worker";
+import { scheduleHotRefreshes, startHotTrendsWorker, startHotWorker } from "./workers/hot-worker";
 import { scheduleMarketRefreshes, startMarketWorker } from "./workers/market-worker";
 import { refreshFxRates } from "@/lib/market/fx";
 import { closeJobQueues, getConnection, getMaintenanceQueue } from "./queue";
@@ -16,7 +17,8 @@ import { closeJobQueues, getConnection, getMaintenanceQueue } from "./queue";
 const minute = 60_000;
 const tasks = new Map<string, { every: number; run: () => Promise<unknown> }>([
   ["feed-schedule", { every: minute, run: scheduleFeedRefreshes }],
-  ["hot-schedule", { every: 5 * minute, run: scheduleHotRefreshes }],
+  ["hot-schedule", { every: minute, run: scheduleHotRefreshes }],
+  ["hot-prune", { every: 60 * minute, run: pruneHotHistory }],
   ["market-schedule", { every: minute, run: scheduleMarketRefreshes }],
   ["market-fx", { every: 12 * 60 * minute, run: refreshFxRates }],
   ["digest", { every: minute, run: processDailyDigests }],
@@ -55,6 +57,7 @@ async function start() {
   for (const create of [
     startFeedWorker,
     startHotWorker,
+    startHotTrendsWorker,
     startMarketWorker,
     startFullTextWorker,
     startNotifyWorker,

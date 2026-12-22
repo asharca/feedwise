@@ -38,7 +38,7 @@ lib/                      Business logic (no Next.js imports)
   events/                 Redis pub/sub events for SSE
   feeds/                  Feed/HTML-source fetching, parsing, ingest, scheduling
   hooks/                  Shared React hooks
-  hot/                    Hot-list providers (DailyHotApi / newsnow) + ingest
+  hot/                    Hot-list providers (DailyHotApi / newsnow / overseas), ingest, cross-language clustering
   jobs/                   BullMQ workers, queues, job schedulers
   mcp/                    MCP tool registry (stdio + HTTP)
   net/                    safe-fetch: SSRF-safe outbound HTTP

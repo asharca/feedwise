@@ -7,6 +7,7 @@ import { Info, RefreshCw } from "lucide-react";
 import { Button } from "@/components/motion/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/motion/tooltip";
 import { useRefreshHotSource, type HotBoard, type HotItem } from "@/lib/hooks/use-hot";
+import type { HotRegion } from "@/lib/hot/types";
 import { cn } from "@/lib/utils";
 
 const categoryColors = {
@@ -14,6 +15,20 @@ const categoryColors = {
   tech: "bg-blue-500",
   community: "bg-emerald-500",
   entertainment: "bg-violet-500",
+};
+
+export const regionLabels: Record<HotRegion, string> = {
+  cn: "中国",
+  us: "美国",
+  gb: "英国",
+  de: "德国",
+  fr: "法国",
+  jp: "日本",
+  kr: "韩国",
+  in: "印度",
+  br: "巴西",
+  qa: "中东",
+  global: "全球",
 };
 
 function formatHeat(value: number) {
@@ -68,7 +83,8 @@ export function HotBoardCard({ board, onRefresh }: { board: HotBoard; onRefresh:
   const refresh = () => {
     if (refreshing) return;
     refreshMutation.mutate(board.source.key, {
-      onSuccess: () => setQueued(true),
+      // Not queued means the board was fetched moments ago: just show that result.
+      onSuccess: (result) => (result.queued ? setQueued(true) : onRefresh()),
     });
   };
   const fetchedDate = board.fetchedAt ? new Date(board.fetchedAt) : null;
@@ -85,6 +101,11 @@ export function HotBoardCard({ board, onRefresh }: { board: HotBoard; onRefresh:
           className={cn("size-2 shrink-0 rounded-full", categoryColors[board.source.category])}
         />
         <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{board.source.name}</h2>
+        {board.source.region !== "cn" && (
+          <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+            {regionLabels[board.source.region]}
+          </span>
+        )}
         {validDate ? (
           <time
             dateTime={board.fetchedAt!}

@@ -4,44 +4,9 @@ import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/query/api";
 import { queryKeys } from "@/lib/query/keys";
+import type { HotBoard, HotCategory, HotItem, HotTrending } from "@/lib/hot/types";
 
-export type HotCategory = "news" | "tech" | "community" | "entertainment";
-
-export interface HotSourceInfo {
-  key: string;
-  name: string;
-  category: HotCategory;
-  homeUrl: string | null;
-}
-
-export interface HotItem {
-  id: string;
-  title: string;
-  url: string;
-  rank: number;
-  heat: number | null;
-  rankDelta: number | null;
-  isNew: boolean;
-  firstSeenAt: string;
-  cover: string | null;
-  desc: string | null;
-}
-
-export interface HotBoard {
-  source: HotSourceInfo;
-  status: "ok" | "error" | "empty";
-  error: string | null;
-  fetchedAt: string | null;
-  items: HotItem[];
-}
-
-export interface HotTrending {
-  rising: Array<HotItem & { source: HotSourceInfo }>;
-  crossPlatform: Array<{
-    title: string;
-    sources: Array<{ source: HotSourceInfo; title: string; url: string; rank: number }>;
-  }>;
-}
+export type { HotBoard, HotCategory, HotItem, HotTrending };
 
 const HOT_POLL_INTERVAL_MS = 5 * 60 * 1000;
 
@@ -101,7 +66,7 @@ export function useHot(category: HotCategory | "all") {
 }
 
 export function refreshHotSource(key: string, signal?: AbortSignal) {
-  return apiFetch<{ queued: true }>(`/api/hot/${encodeURIComponent(key)}/refresh`, {
+  return apiFetch<{ queued: boolean }>(`/api/hot/${encodeURIComponent(key)}/refresh`, {
     method: "POST",
     signal,
   });

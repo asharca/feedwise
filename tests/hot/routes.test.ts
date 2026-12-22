@@ -1,10 +1,12 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/auth/session", () => ({ requireSession: vi.fn() }));
-vi.mock("@/lib/hot/boards", () => ({ getHotBoards: vi.fn(), computeHotTrending: vi.fn() }));
+vi.mock("@/lib/hot/boards", () => ({ getHotBoards: vi.fn(), getHotTrending: vi.fn() }));
+vi.mock("@/lib/db/queries/hot", () => ({ getHotSourceState: vi.fn() }));
 vi.mock("@/lib/jobs/queue", () => ({ enqueueHotFetch: vi.fn() }));
 import { requireSession } from "@/lib/auth/session";
-import { computeHotTrending, getHotBoards } from "@/lib/hot/boards";
+import { getHotSourceState } from "@/lib/db/queries/hot";
+import { getHotBoards, getHotTrending } from "@/lib/hot/boards";
 import { enqueueHotFetch } from "@/lib/jobs/queue";
 import { GET as getBoards } from "@/app/api/hot/route";
 import { GET as getTrending } from "@/app/api/hot/trending/route";
@@ -15,7 +17,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireSession).mockResolvedValue({ user: { id: "u1" } } as never);
   vi.mocked(getHotBoards).mockResolvedValue([]);
-  vi.mocked(computeHotTrending).mockReturnValue({ rising: [], crossPlatform: [] });
+  vi.mocked(getHotTrending).mockResolvedValue({ rising: [], crossPlatform: [] });
+  vi.mocked(getHotSourceState).mockResolvedValue(null);
 });
 
 describe("hot API", () => {
@@ -54,6 +57,28 @@ describe("hot API", () => {
     );
     expect(unknown.status).toBe(404);
     expect(enqueueHotFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not hit the upstream again within a minute of the last attempt", async () => {
+    const state = (secondsAgo: number) => ({
+      key: "zhihu",
+      lastFetchedAt: new Date(Date.now() - secondsAgo * 1000),
+      lastSuccessAt: null,
+      lastError: null,
+      consecutiveFailures: 0,
+    });
+    const post = async () =>
+      (
+        await refresh(new Request("https://test.local/api/hot/zhihu/refresh", { method: "POST" }), {
+          params: Promise.resolve({ key: "zhihu" }),
+        })
+      ).json();
+    vi.mocked(getHotSourceState).mockResolvedValue(state(10));
+    expect(await post()).toEqual({ success: true, data: { queued: false } });
+    expect(enqueueHotFetch).not.toHaveBeenCalled();
+    vi.mocked(getHotSourceState).mockResolvedValue(state(90));
+    expect(await post()).toEqual({ success: true, data: { queued: true } });
+    expect(enqueueHotFetch).toHaveBeenCalledOnce();
   });
 
   it("requires authentication for every endpoint", async () => {

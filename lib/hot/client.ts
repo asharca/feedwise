@@ -1,6 +1,8 @@
 import { dailyhot, type ProviderEntry } from "./providers/dailyhot";
 import { fetchDirectHotSource, hasDirectHotSource } from "./providers/direct";
 import { newsnow } from "./providers/newsnow";
+import { fetchOverseasHotSource, isOverseasHotSource } from "./providers/overseas";
+import { getHotSource, type HotSource } from "./sources";
 import { canonicalizeUrl } from "@/lib/digest/normalize-url";
 import { getDefaultTimeoutMs } from "@/lib/net/safe-fetch";
 import type { NormalizedHotItem } from "./types";
@@ -27,12 +29,20 @@ export function normalizeHotResponse(input: unknown): NormalizedHotItem[] {
   return normalizeEntries(dailyhot.entries(input));
 }
 
-function normalizeEntries(entries: ProviderEntry[]): NormalizedHotItem[] {
+function titleKey(title: string): string {
+  // Weibo wraps topics in #…# on some endpoints only.
+  return title.normalize("NFKC").replace(/\s+/g, " ").trim().replace(/^#|#$/g, "");
+}
+
+function normalizeEntries(
+  entries: ProviderEntry[],
+  identity: HotSource["identity"] = "url",
+): NormalizedHotItem[] {
   const seen = new Set<string>();
   const items: NormalizedHotItem[] = [];
   entries.forEach((entry, index) => {
     const url = webUrl(entry.url) ?? webUrl(entry.mobileUrl) ?? "";
-    const itemKey = url || entry.title.normalize("NFKC").replace(/\s+/g, " ").trim();
+    const itemKey = (identity === "url" && url) || titleKey(entry.title);
     if (seen.has(itemKey)) return;
     seen.add(itemKey);
     items.push({
@@ -65,8 +75,17 @@ export async function fetchHotSource(
     directFallback: true,
   },
 ): Promise<NormalizedHotItem[]> {
-  const provider = selectProvider(deps.provider);
   const timeoutMs = deps.timeoutMs ?? getDefaultTimeoutMs();
+  const identity = getHotSource(key)?.identity;
+  if (isOverseasHotSource(key)) {
+    const items = normalizeEntries(
+      await fetchOverseasHotSource(key, deps.fetch, timeoutMs),
+      identity,
+    );
+    if (!items.length) throw new Error("热榜源返回为空");
+    return items;
+  }
+  const provider = selectProvider(deps.provider);
   const canFallback = Boolean(deps.directFallback) && hasDirectHotSource(key);
 
   let primaryError: unknown = null;
@@ -85,7 +104,7 @@ export async function fetchHotSource(
     }
     let items: NormalizedHotItem[];
     try {
-      items = normalizeEntries(provider.entries(payload, key));
+      items = normalizeEntries(provider.entries(payload, key), identity);
     } catch {
       throw new Error("热榜源返回了无效的数据格式");
     }
@@ -96,7 +115,10 @@ export async function fetchHotSource(
   }
 
   try {
-    const fallbackItems = normalizeEntries(await fetchDirectHotSource(key, deps.fetch, timeoutMs));
+    const fallbackItems = normalizeEntries(
+      await fetchDirectHotSource(key, deps.fetch, timeoutMs),
+      identity,
+    );
     if (fallbackItems.length > 0) return fallbackItems;
     throw new Error(`直连热榜源返回为空：${key}`);
   } catch (fallbackErr) {
