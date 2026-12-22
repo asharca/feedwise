@@ -10,7 +10,7 @@
 - RSS 2.0 / Atom / RDF / JSON Feed，OPML 导入导出
 - RSSHub 路由发现页，一键订阅
 - 任意网页：用 CSS 选择器把页面变成订阅源，保存前可预览
-- 热榜：国内外 43 个榜单，排名变化、新上榜与跨语言的跨平台事件
+- 热点：汇总国内外 43 个榜单，跨语言归并为事件，提供热度走势、报道时间线与关注推送
 - 抓取讲礼貌：ETag / Last-Modified 条件请求，遵守 `Cache-Control` 与 `Retry-After`，按订阅源发布节奏自适应轮询（15 分钟–24 小时），失败退避，单站点并发限制
 
 **阅读**
@@ -116,7 +116,8 @@ worker 可以水平扩容：订阅调度用 `FOR UPDATE SKIP LOCKED` 认领，�
 - 海外榜单（BBC、纽约时报、Google 新闻与趋势、Hacker News、Yahoo! Japan、维基百科等 21 个）由 worker 直接抓取，不经过上述上游，运行环境需能访问这些站点。
 - 国内源 20 分钟、海外源 30 分钟刷新（维基百科 3 小时），连续失败按 2、4、8 倍退避；快照和 14 天未出现的条目自动清理。
 - 某个源暂时不可用时保留最后成功的榜单，其他源照常更新。新来源首次抓取只建立基线，不触发规则推送。
-- 跨平台事件由 worker 用本地多语言向量模型（[multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small)，约 135 MB，无需 API key）跨语言聚类，属启发式结果。模型已内置于 Docker 镜像；非 Docker 环境首次使用时自动下载，也可先运行 `pnpm model:download`，下载慢可设置 `HF_ENDPOINT` 镜像。模型不可用时退回标题词匹配。计算期间 worker 会短暂多占约 1 GB 内存。
+- 「热点事件」把各榜单上报道同一件事的条目归为一个事件，热度按榜内名次、平台数与覆盖地区数计算。事件会跨榜单更新延续，合并时关注关系一并转移，14 天未上榜后清理。关注事件后可选择通知渠道，有新报道跟进时推送，最多每 30 分钟一次。
+- 事件由 worker 用本地多语言向量模型（[multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small)，约 135 MB，无需 API key）跨语言聚类，属启发式结果。模型已内置于 Docker 镜像；非 Docker 环境首次使用时自动下载，也可先运行 `pnpm model:download`，下载慢可设置 `HF_ENDPOINT` 镜像。模型不可用时退回标题词匹配。计算期间 worker 会短暂多占约 1 GB 内存。
 
 ## 技术栈
 

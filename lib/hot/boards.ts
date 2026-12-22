@@ -1,8 +1,10 @@
-import { readHotBoards, readHotTrends } from "@/lib/db/queries/hot";
+import { readHotBoards } from "@/lib/db/queries/hot";
+import { getHotClusters } from "./event-feed";
 import { getHotSource, HOT_SOURCES, sourceInfo } from "./sources";
 import { computeHotItems, type StoredHotRank } from "./ranks";
 import type { HotBoard, HotCategory, HotTrending } from "./types";
 
+const MAX_CROSS_PLATFORM = 20;
 /** Snapshots only move when a ranking changes, so old movement has to expire. */
 const MOVEMENT_TTL_MS = 3 * 60 * 60_000;
 
@@ -62,18 +64,10 @@ export function computeRising(boards: HotBoard[]): HotTrending["rising"] {
     .slice(0, 20);
 }
 
-/** Clusters come precomputed from the worker; see refreshHotTrends. */
 export async function getHotTrending(): Promise<HotTrending> {
-  const [boards, trends] = await Promise.all([getHotBoards(), readHotTrends()]);
-  const crossPlatform = (trends?.clusters ?? []).map(({ title, members }) => ({
-    title,
-    sources: members.flatMap(({ sourceKey, ...member }) => {
-      const source = getHotSource(sourceKey);
-      return source ? [{ source: sourceInfo(source), ...member }] : [];
-    }),
-  }));
-  return {
-    rising: computeRising(boards),
-    crossPlatform: crossPlatform.filter((cluster) => cluster.sources.length >= 2),
-  };
+  const [boards, crossPlatform] = await Promise.all([
+    getHotBoards(),
+    getHotClusters(MAX_CROSS_PLATFORM),
+  ]);
+  return { rising: computeRising(boards), crossPlatform };
 }

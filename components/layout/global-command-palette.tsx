@@ -107,10 +107,10 @@ export function GlobalCommandPalette({
       },
       {
         id: "nav-hot",
-        label: "热榜",
+        label: "热点",
         group: "导航",
         icon: Flame,
-        keywords: ["hot", "trending", "热点"],
+        keywords: ["hot", "trending", "热榜"],
         onSelect: () => go("/hot"),
       },
       {

@@ -3,34 +3,15 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { ArrowUpRight, Flame, TrendingUp } from "lucide-react";
+import type { HotTrending } from "@/lib/hot/types";
 import { apiFetch } from "@/lib/query/api";
 import { queryKeys } from "@/lib/query/keys";
-
-interface TrendingPreview {
-  crossPlatform: Array<{
-    title: string;
-    sources: Array<{
-      source: { key: string; name: string };
-      title: string;
-      url: string;
-      rank: number;
-    }>;
-  }>;
-  rising: Array<{
-    id: string;
-    title: string;
-    url: string;
-    rankDelta: number | null;
-    isNew: boolean;
-    source: { key: string; name: string };
-  }>;
-}
 
 export function HotPreview() {
   // This optional overview must never block or spam retries on the RSS reading dashboard.
   const { data: trending } = useQuery({
     queryKey: queryKeys.hot.trending(),
-    queryFn: ({ signal }) => apiFetch<TrendingPreview>("/api/hot/trending", { signal }),
+    queryFn: ({ signal }) => apiFetch<HotTrending>("/api/hot/trending", { signal }),
     retry: false,
   });
   if (!trending || (!trending.crossPlatform.length && !trending.rising.length)) return null;
@@ -55,8 +36,13 @@ export function HotPreview() {
             <h3 className="mb-1 text-xs font-medium text-muted-foreground">多平台关注</h3>
             <ol className="divide-y divide-border/60">
               {trending.crossPlatform.slice(0, 5).map((event) => (
-                <li key={event.title} className="py-2.5">
-                  <p className="line-clamp-2 text-sm font-medium leading-relaxed">{event.title}</p>
+                <li key={event.id} className="py-2.5">
+                  <Link
+                    href={`/hot/events/${event.id}`}
+                    className="line-clamp-2 text-sm font-medium leading-relaxed hover:text-primary"
+                  >
+                    {event.title}
+                  </Link>
                   <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                     <span>{event.sources.length} 个平台</span>
                     {event.sources.map(({ source, url }) => (

@@ -1,7 +1,14 @@
 import { and, asc, desc, eq, inArray, lt, lte, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { hotItems, hotRanks, hotSnapshots, hotSources, hotTrends } from "@/lib/db/schema";
-import type { NormalizedHotItem, StoredHotCluster } from "@/lib/hot/types";
+import {
+  hotEvents,
+  hotItems,
+  hotRanks,
+  hotSnapshots,
+  hotSources,
+  hotTrends,
+} from "@/lib/db/schema";
+import type { NormalizedHotItem } from "@/lib/hot/types";
 
 export interface HotBoardData {
   states: Array<typeof hotSources.$inferSelect>;
@@ -171,6 +178,7 @@ export async function pruneHotHistory(now = new Date()) {
   await db.transaction(async (tx) => {
     await tx.delete(hotSnapshots).where(lt(hotSnapshots.capturedAt, cutoff));
     await tx.delete(hotItems).where(lt(hotItems.lastSeenAt, cutoff));
+    await tx.delete(hotEvents).where(lt(hotEvents.lastSeenAt, cutoff));
   });
 }
 
@@ -245,8 +253,8 @@ export async function readHotSubjects(snapshotIds: string[], maxRank: number) {
       id: hotItems.id,
       sourceKey: hotItems.sourceKey,
       title: hotItems.title,
-      url: hotItems.url,
       desc: hotItems.desc,
+      firstSeenAt: hotItems.firstSeenAt,
       rank: hotRanks.rank,
       embedding: hotItems.embedding,
       embeddingKey: hotItems.embeddingKey,
@@ -268,16 +276,4 @@ export async function saveHotEmbeddings(
 export async function readHotTrends() {
   const rows = await db.select().from(hotTrends).limit(1);
   return rows.at(0) ?? null;
-}
-
-export async function saveHotTrends(
-  fingerprint: string,
-  clusters: StoredHotCluster[],
-  computedAt: Date,
-) {
-  const values = { fingerprint, clusters, computedAt };
-  await db
-    .insert(hotTrends)
-    .values({ id: 1, ...values })
-    .onConflictDoUpdate({ target: hotTrends.id, set: values });
 }

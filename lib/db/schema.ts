@@ -38,7 +38,6 @@ import type {
   MarketProvider,
   MarketRegion,
 } from "./schema-types";
-import type { StoredHotCluster } from "@/lib/hot/types";
 
 const tsvector = customType<{ data: string }>({
   dataType() {
@@ -459,14 +458,76 @@ export const hotRanks = pgTable(
   ],
 );
 
-/** Single row holding the clusters computed by the worker for the current boards. */
+/** Single row describing the worker's last clustering run. */
 export const hotTrends = pgTable("hot_trends", {
   id: integer("id").primaryKey().default(1),
-  /** Hash of the snapshots the clusters were computed from. */
+  /** Hash of the snapshots that run was based on. */
   fingerprint: varchar("fingerprint", { length: 40 }).notNull(),
-  clusters: jsonb("clusters").$type<StoredHotCluster[]>().notNull(),
   computedAt: timestamp("computed_at").notNull(),
 });
+
+/** One story covered by several sources, kept across clustering runs. */
+export const hotEvents = pgTable("hot_events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  title: text("title").notNull(),
+  /** Heat right now; 0 once fewer than two sources list it. See eventScore. */
+  score: real("score").notNull(),
+  peakScore: real("peak_score").notNull(),
+  firstSeenAt: timestamp("first_seen_at").notNull(),
+  lastSeenAt: timestamp("last_seen_at").notNull(),
+});
+
+/** An entry belongs to one event at a time and stays with it after leaving the boards. */
+export const hotEventItems = pgTable(
+  "hot_event_items",
+  {
+    itemId: uuid("item_id")
+      .primaryKey()
+      .references(() => hotItems.id, { onDelete: "cascade" }),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => hotEvents.id, { onDelete: "cascade" }),
+    /** Current position on its board; null when it is no longer part of the event's coverage. */
+    rank: integer("rank"),
+    joinedAt: timestamp("joined_at").notNull(),
+  },
+  (t) => [index("hot_event_items_event_idx").on(t.eventId)],
+);
+
+/** Heat curve, one point per event and ten-minute slot. */
+export const hotEventPoints = pgTable(
+  "hot_event_points",
+  {
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => hotEvents.id, { onDelete: "cascade" }),
+    capturedAt: timestamp("captured_at").notNull(),
+    score: real("score").notNull(),
+    sources: integer("sources").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.eventId, t.capturedAt] })],
+);
+
+export const hotEventFollows = pgTable(
+  "hot_event_follows",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => hotEvents.id, { onDelete: "cascade" }),
+    /** Where to push new coverage; empty = follow silently. */
+    channelIds: jsonb("channel_ids").$type<string[]>().notNull().default([]),
+    /** Coverage that joined after this moment has not been pushed yet. */
+    notifiedAt: timestamp("notified_at").notNull().defaultNow(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.eventId] }),
+    index("hot_event_follows_event_idx").on(t.eventId),
+  ],
+);
 
 // ─── Rules (per-user automation over new articles / hot items) ──
 export const rules = pgTable(

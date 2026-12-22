@@ -4,11 +4,13 @@ import {
   readHotSubjects,
   readHotTrends,
   saveHotEmbeddings,
-  saveHotTrends,
 } from "@/lib/db/queries/hot";
+import { readEventMemberships, saveHotEvents } from "@/lib/db/queries/hot-events";
 import { clusterHotItems } from "./cluster";
 import { EMBEDDING_MODEL_ID } from "./embedding-model";
 import { embedTexts } from "./embeddings";
+import { eventScore, eventTitle, matchEvents } from "./events";
+import { notifyEventFollowers } from "./follows";
 import { getHotSource, HOT_SOURCES, subjectText } from "./sources";
 
 /** The part of each board that readers see. */
@@ -19,7 +21,7 @@ function digest(value: string) {
 }
 
 /**
- * Recompute cross-platform clusters if any board changed since the last run.
+ * Regroup the boards into events if any of them changed since the last run.
  * Too slow to do per request: the cost grows with the square of the item count.
  */
 export async function refreshHotTrends(embed = embedTexts, now = new Date()): Promise<boolean> {
@@ -41,6 +43,7 @@ export async function refreshHotTrends(embed = embedTexts, now = new Date()): Pr
       ...row,
       region: source.region,
       lang: source.lang,
+      chronological: source.chronological,
       subject,
       embeddingKey,
       vector: row.embeddingKey === embeddingKey ? row.embedding : null,
@@ -64,6 +67,22 @@ export async function refreshHotTrends(embed = embedTexts, now = new Date()): Pr
     console.error("[hot] 向量计算失败，本次改用标题词匹配", error);
   }
 
-  await saveHotTrends(fingerprint, clusterHotItems(subjects), now);
+  const clusters = clusterHotItems(subjects);
+  const memberships = await readEventMemberships(clusters.flat().map((entry) => entry.id));
+  const eventOfItem = new Map(memberships.map((row) => [row.itemId, row.eventId]));
+  const titles = new Map(memberships.map((row) => [row.eventId, row.title]));
+  const continued = matchEvents(clusters, eventOfItem);
+  await saveHotEvents(
+    clusters.map((members, i) => ({
+      id: continued[i],
+      title: eventTitle(members, titles.get(continued[i] ?? "")),
+      score: eventScore(members),
+      firstSeenAt: new Date(Math.min(...members.map((member) => member.firstSeenAt.getTime()))),
+      items: members.map(({ id, rank }) => ({ id, rank })),
+    })),
+    fingerprint,
+    now,
+  );
+  await notifyEventFollowers(now);
   return true;
 }

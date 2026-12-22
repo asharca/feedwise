@@ -32,6 +32,8 @@ export const queryKeys = {
     all: ["hot"] as const,
     boards: (category: string) => ["hot", "boards", category] as const,
     trending: () => ["hot", "trending"] as const,
+    events: () => ["hot", "events"] as const,
+    event: (id: string) => ["hot", "events", id] as const,
   },
   market: {
     all: ["market"] as const,

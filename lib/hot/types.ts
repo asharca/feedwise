@@ -44,14 +44,54 @@ export interface HotBoard {
 }
 
 export interface HotCluster {
+  /** Event id, for /hot/events/[id]. */
+  id: string;
   title: string;
   sources: Array<{ source: HotSourceInfo; title: string; url: string; rank: number }>;
 }
 
-/** Persisted form of a cluster; source details are resolved from config on read. */
-export interface StoredHotCluster {
+export interface HotEventSummary extends HotCluster {
+  score: number;
+  /** Change over the last three hours. */
+  delta: number;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  /** Scores over the last day, oldest first. */
+  trend: number[];
+  followed: boolean;
+}
+
+/** One report about an event, including those that have left the boards. */
+export interface HotEventReport {
+  id: string;
+  source: HotSourceInfo;
   title: string;
-  members: Array<{ sourceKey: string; title: string; url: string; rank: number }>;
+  url: string;
+  rank: number | null;
+  peakRank: number;
+  firstSeenAt: string;
+}
+
+export interface HotEventArticle {
+  id: string;
+  title: string;
+  feedTitle: string | null;
+  publishedAt: string;
+}
+
+export interface HotEventDetail {
+  id: string;
+  title: string;
+  score: number;
+  peakScore: number;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  points: Array<{ at: string; score: number; sources: number }>;
+  /** Newest first. */
+  reports: HotEventReport[];
+  /** Matching articles from the reader's own subscriptions. */
+  articles: HotEventArticle[];
+  follow: { channelIds: string[] } | null;
 }
 
 export interface HotTrending {

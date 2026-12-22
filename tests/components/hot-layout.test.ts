@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { cleanup, render } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { HotBoard, HotTrending } from "@/lib/hooks/use-hot";
+import type { HotBoard, HotEventSummary, HotTrending } from "@/lib/hooks/use-hot";
 
 const sampleSource = {
   key: "zhihu",
@@ -36,38 +36,38 @@ const sampleBoard: HotBoard = {
 };
 
 const sampleTrending: HotTrending = {
-  crossPlatform: [
-    {
-      title: "跨平台测试热点",
-      sources: [
-        {
-          source: sampleSource,
-          title: "跨平台来源标题",
-          url: "https://example.com/cross-1",
-          rank: 1,
-        },
-      ],
-    },
-  ],
-  rising: [
-    {
-      ...sampleBoard.items[0],
-      source: sampleSource,
-    },
-  ],
+  crossPlatform: [],
+  rising: [{ ...sampleBoard.items[0], source: sampleSource }],
 };
 
+function sampleEvent(overrides: Partial<HotEventSummary> = {}): HotEventSummary {
+  return {
+    id: "event-1",
+    title: "测试事件",
+    sources: [{ source: sampleSource, title: "来源标题", url: "https://example.com/a", rank: 1 }],
+    score: 30,
+    delta: 5,
+    firstSeenAt: "2026-12-21T11:00:00.000Z",
+    lastSeenAt: "2026-12-21T12:00:00.000Z",
+    trend: [10, 30],
+    followed: false,
+    ...overrides,
+  };
+}
+
+const query = (data: unknown) => ({ data, error: null, isFetching: false, refetch: vi.fn() });
+const mutation = { mutate: vi.fn(), isPending: false, error: null };
 vi.mock("@/lib/hooks/use-hot", () => ({
-  useHot: () => ({
-    boards: { data: { boards: [sampleBoard] }, loading: false, error: null, reload: vi.fn() },
-    trending: { data: sampleTrending, loading: false, error: null, reload: vi.fn() },
-    reload: vi.fn(),
-  }),
-  useRefreshHotSource: () => ({
-    mutate: vi.fn(),
-    isPending: false,
-    error: null,
-  }),
+  useHotBoards: () => query({ boards: [sampleBoard] }),
+  useHotTrending: () => query(sampleTrending),
+  useHotEvents: () => query({ events: [sampleEvent()] }),
+  useFollowHotEvent: () => mutation,
+  useRefreshHotSource: () => mutation,
+}));
+
+const search = vi.hoisted(() => ({ value: "" }));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(search.value),
 }));
 
 vi.mock("@/components/layout/sidebar-toggle", () => ({
@@ -75,7 +75,9 @@ vi.mock("@/components/layout/sidebar-toggle", () => ({
 }));
 
 import { HotBoardCard } from "@/components/hot/hot-board-card";
-import { HotTrends } from "@/components/hot/hot-trends";
+import { HotEventCard } from "@/components/hot/hot-event-card";
+import { selectEvents } from "@/components/hot/hot-filters";
+import { HotRising } from "@/components/hot/hot-rising";
 import { TooltipProvider } from "@/components/motion/tooltip";
 import { WorkspaceSidebarShell } from "@/components/workspace/workspace-sidebar-shell";
 import HotPage from "@/app/(reader)/hot/page";
@@ -114,7 +116,7 @@ afterEach(() => {
 });
 
 describe("/hot layout containment", () => {
-  it("contains sr-only spans inside relative anchors and scroll containers in HotTrends and HotBoardCard", () => {
+  it("contains sr-only spans inside relative anchors and scroll containers on event, rising and board links", () => {
     const qc = new QueryClient();
     const { container } = render(
       createElement(
@@ -123,12 +125,8 @@ describe("/hot layout containment", () => {
         createElement(
           TooltipProvider,
           null,
-          createElement(HotTrends, {
-            data: sampleTrending,
-            loading: false,
-            error: null,
-            onRetry: vi.fn(),
-          }),
+          createElement(HotEventCard, { event: sampleEvent(), position: 1 }),
+          createElement(HotRising),
           createElement(HotBoardCard, { board: sampleBoard, onRefresh: vi.fn() }),
         ),
       ),
@@ -143,36 +141,24 @@ describe("/hot layout containment", () => {
       expect(anchor?.classList.contains("relative")).toBe(true);
     }
 
-    const crossScroll = container.querySelector('[aria-label="跨平台热点，可横向滚动"]');
-    expect(crossScroll?.classList.contains("relative")).toBe(true);
-
-    const risingScroll = container.querySelector('[aria-label="飙升排行，可滚动"]');
-    expect(risingScroll?.classList.contains("relative")).toBe(true);
-    expect(risingScroll?.classList.contains("overflow-x-hidden")).toBe(true);
-
-    const boardScroll = container.querySelector(
-      '[aria-label$="排行，可滚动"]:not([aria-label="飙升排行，可滚动"])',
-    );
+    const boardScroll = container.querySelector('[aria-label$="排行，可滚动"]');
     expect(boardScroll?.classList.contains("relative")).toBe(true);
     expect(boardScroll?.classList.contains("overflow-x-hidden")).toBe(true);
-
-    const grid = container.querySelector('[aria-label="热点趋势"] > div');
-    expect(grid?.classList.contains("grid-cols-1")).toBe(true);
-    expect(grid?.classList.contains("lg:grid-cols-3")).toBe(true);
   });
 
-  it("prevents horizontal overflow on HotPage main container", () => {
-    const qc = new QueryClient();
+  it.each([
+    ["", "测试事件"],
+    ["tab=boards", "测试热榜条目"],
+  ])("prevents horizontal overflow on HotPage (%s)", (params, text) => {
+    search.value = params;
     const { container } = render(
-      createElement(QueryClientProvider, { client: qc }, createElement(HotPage)),
+      createElement(QueryClientProvider, { client: new QueryClient() }, createElement(HotPage)),
     );
-
     const main = container.querySelector("main");
-    expect(main).not.toBeNull();
-    expect(main?.classList.contains("relative")).toBe(true);
-    expect(main?.classList.contains("min-w-0")).toBe(true);
-    expect(main?.classList.contains("overflow-x-hidden")).toBe(true);
-    expect(main?.classList.contains("overflow-y-auto")).toBe(true);
+    expect(main?.textContent).toContain(text);
+    for (const name of ["relative", "min-w-0", "overflow-x-hidden", "overflow-y-auto"]) {
+      expect(main?.classList.contains(name)).toBe(true);
+    }
   });
 
   it("anchors WorkspaceSidebarShell wrapper and content with relative positioning and overflow containment", () => {
@@ -191,5 +177,42 @@ describe("/hot layout containment", () => {
     expect(wrapper?.classList.contains("overflow-hidden")).toBe(true);
     expect(content?.classList.contains("relative")).toBe(true);
     expect(content?.classList.contains("overflow-hidden")).toBe(true);
+  });
+});
+
+describe("event filters", () => {
+  const from = (region: HotEventSummary["sources"][0]["source"]["region"]) => ({
+    ...sampleEvent().sources[0],
+    source: { ...sampleSource, key: region, region },
+  });
+  const events = [
+    sampleEvent({ id: "cn", sources: [from("cn")], score: 50, delta: 0 }),
+    sampleEvent({ id: "both", sources: [from("cn"), from("us")], score: 40, delta: 9 }),
+    sampleEvent({
+      id: "us",
+      sources: [from("us")],
+      score: 10,
+      delta: 2,
+      followed: true,
+      firstSeenAt: "2026-12-21T11:30:00.000Z",
+    }),
+  ];
+  const ids = (options: Partial<Parameters<typeof selectEvents>[1]>) =>
+    selectEvents(events, { scope: "all", category: "all", sort: "score", ...options }).map(
+      (event) => event.id,
+    );
+
+  it("narrows by where an event is covered", () => {
+    expect(ids({ scope: "global" })).toEqual(["both"]);
+    expect(ids({ scope: "cn" })).toEqual(["cn", "both"]);
+    expect(ids({ scope: "overseas" })).toEqual(["both", "us"]);
+    expect(ids({ scope: "followed" })).toEqual(["us"]);
+    expect(ids({ category: "tech" })).toEqual([]);
+  });
+
+  it("sorts by heat, change or age", () => {
+    expect(ids({})).toEqual(["cn", "both", "us"]);
+    expect(ids({ sort: "delta" })).toEqual(["both", "us", "cn"]);
+    expect(ids({ sort: "newest" })).toEqual(["us", "cn", "both"]);
   });
 });

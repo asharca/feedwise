@@ -10,11 +10,9 @@ function board(
 ): ClusterEntry[] {
   return titles.map((title, i) => ({
     sourceKey: key,
-    region: "cn",
     lang: "zh",
     subject: title,
     title,
-    url: `https://${key}.com/${i}`,
     rank: rank + i,
     vector: null,
     ...overrides,
@@ -30,14 +28,16 @@ function vector(lang: number, topic: number, size = 40): number[] {
 }
 
 describe("cross-platform hot event clustering", () => {
-  it("merges the same Chinese event and chooses its best-ranked headline", () => {
+  it("merges the same Chinese event, best-ranked headline first", () => {
     const result = clusterHotItems([
       ...board("a", ["神舟二十一号载人飞船发射成功，三名航天员顺利进入太空"], 5),
       ...board("b", ["神舟二十一号载人飞船发射成功，三名航天员进入太空"], 1),
     ]);
     expect(result).toHaveLength(1);
-    expect(result[0].members).toHaveLength(2);
-    expect(result[0].title).toBe("神舟二十一号载人飞船发射成功，三名航天员进入太空");
+    expect(result[0].map((entry) => entry.title)).toEqual([
+      "神舟二十一号载人飞船发射成功，三名航天员进入太空",
+      "神舟二十一号载人飞船发射成功，三名航天员顺利进入太空",
+    ]);
   });
 
   it("supports Latin words and normalized punctuation/case", () => {
@@ -59,9 +59,9 @@ describe("cross-platform hot event clustering", () => {
       ...board("c", ["相同事件今天正式公布结果"]),
     ]);
     expect(result).toHaveLength(1);
-    expect(result[0].members).toHaveLength(3);
+    expect(result[0]).toHaveLength(3);
     for (const group of result)
-      expect(new Set(group.members.map((item) => item.sourceKey)).size).toBe(group.members.length);
+      expect(new Set(group.map((item) => item.sourceKey)).size).toBe(group.length);
   });
 
   it("keeps unrelated titles apart and ignores punctuation-only titles", () => {
@@ -71,19 +71,6 @@ describe("cross-platform hot event clustering", () => {
         ...board("b", ["苹果发布全新笔记本电脑，芯片性能提升", "？？？"]),
       ]),
     ).toEqual([]);
-  });
-
-  it("orders by platform count then best rank and limits to 20 events", () => {
-    const titles = Array.from({ length: 25 }, (_, i) => `topic${i} exclusive${i} event${i}`);
-    const result = clusterHotItems([
-      ...board("a", titles),
-      ...board("b", titles),
-      ...board("c", [titles[24]], 30),
-    ]);
-    expect(result).toHaveLength(20);
-    expect(result[0].members).toHaveLength(3);
-    expect(result[0].title).toBe(titles[24]);
-    expect(result[1].title).toBe(titles[0]);
   });
 });
 
@@ -97,21 +84,17 @@ describe("vector matching", () => {
         // Only topics 0 and 1 are shared between the languages.
         vector: vector(1, i < 2 ? i : i + 10),
         lang: "en",
-        region: "us",
       }),
     ),
   ];
 
   it("pairs translations although raw similarity favours the same language", () => {
-    expect(clusterHotItems(entries).map((c) => c.members.map((m) => m.title).sort())).toEqual([
+    expect(
+      clusterHotItems(entries).map((group) => group.map((entry) => entry.title).sort()),
+    ).toEqual([
       ["english0", "中文甲"],
       ["english1", "中文乙"],
     ]);
-  });
-
-  it("titles a cluster in Chinese even when another language ranks higher", () => {
-    const shifted = entries.map((e) => (e.lang === "zh" ? { ...e, rank: e.rank + 20 } : e));
-    expect(clusterHotItems(shifted)[0].title).toBe("中文甲");
   });
 
   it("still matches words when some entries have no vector", () => {
@@ -133,19 +116,6 @@ describe("vector matching", () => {
         board(`s${i}`, [`topic${i}`], i + 1, { vector: at(degrees) }),
       ),
     );
-    expect(result.map((c) => c.members.length)).toEqual([2, 2]);
-  });
-
-  it("ranks an event covered in several regions above a local one of equal size", () => {
-    const result = clusterHotItems([
-      ...board("a", ["本地事件今天正式公布结果"], 1),
-      ...board("b", ["本地事件今天正式公布结果"], 1),
-      ...board("c", ["全球事件今天突然发生变化"], 5),
-      ...board("d", ["全球事件今天突然发生变化"], 5, { region: "jp" }),
-    ]);
-    expect(result.map((c) => c.title)).toEqual([
-      "全球事件今天突然发生变化",
-      "本地事件今天正式公布结果",
-    ]);
+    expect(result.map((group) => group.length)).toEqual([2, 2]);
   });
 });

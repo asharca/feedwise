@@ -22,7 +22,7 @@ import { AnimatedNumber } from "@/components/motion/animated-number";
 
 const smartViews = [
   { key: "all", label: "首页", icon: Home },
-  { key: "hot", label: "热榜", icon: Flame },
+  { key: "hot", label: "热点", icon: Flame },
   { key: "unread", label: "未读", icon: CircleDot },
   { key: "starred", label: "收藏", icon: Star },
 ] as const;
@@ -54,7 +54,7 @@ export function SidebarNav({ totalUnread }: SidebarNavProps) {
         {smartViews.map(({ key, label, icon: Icon }) => {
           const isActive =
             key === "hot"
-              ? pathname === "/hot"
+              ? pathname.startsWith("/hot")
               : activeView === key &&
                 !activeFeedId &&
                 !activeFolderId &&

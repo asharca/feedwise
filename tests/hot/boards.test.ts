@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
-vi.mock("@/lib/db/queries/hot", () => ({ readHotBoards: vi.fn(), readHotTrends: vi.fn() }));
-import { readHotBoards, readHotTrends } from "@/lib/db/queries/hot";
-import { computeRising, getHotBoards, getHotTrending } from "@/lib/hot/boards";
+vi.mock("@/lib/db/queries/hot", () => ({ readHotBoards: vi.fn() }));
+vi.mock("@/lib/hot/event-feed", () => ({ getHotClusters: vi.fn() }));
+import { readHotBoards } from "@/lib/db/queries/hot";
+import { computeRising, getHotBoards } from "@/lib/hot/boards";
 import { getHotSource, HOT_SOURCES, sourceInfo } from "@/lib/hot/sources";
 import type { HotBoard, HotItem } from "@/lib/hot/types";
 
@@ -134,35 +135,6 @@ describe("rank movement", () => {
 });
 
 describe("hot trending", () => {
-  it("resolves stored clusters against the configured sources", async () => {
-    vi.mocked(readHotBoards).mockResolvedValue({ states: [], snapshots: [], ranks: [] });
-    const member = { title: "事件", url: "https://example.com", rank: 1 };
-    vi.mocked(readHotTrends).mockResolvedValue({
-      id: 1,
-      fingerprint: "f",
-      computedAt: now,
-      clusters: [
-        {
-          title: "事件",
-          members: ["zhihu", "bbc", "removed"].map((sourceKey) => ({ sourceKey, ...member })),
-        },
-        {
-          title: "只剩一个来源",
-          members: ["zhihu", "removed"].map((sourceKey) => ({ sourceKey, ...member })),
-        },
-      ],
-    });
-    const { crossPlatform } = await getHotTrending();
-    expect(crossPlatform).toHaveLength(1);
-    expect(crossPlatform[0].sources.map((entry) => entry.source.region)).toEqual(["cn", "gb"]);
-  });
-
-  it("has no clusters before the worker's first run", async () => {
-    vi.mocked(readHotBoards).mockResolvedValue({ states: [], snapshots: [], ranks: [] });
-    vi.mocked(readHotTrends).mockResolvedValue(null);
-    expect(await getHotTrending()).toEqual({ rising: [], crossPlatform: [] });
-  });
-
   it("does not treat position in a newest-first feed as rising", () => {
     const board: HotBoard = {
       source: sourceInfo(getHotSource("aljazeera")!),

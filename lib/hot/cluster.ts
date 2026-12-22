@@ -1,19 +1,15 @@
-import type { HotLang, HotRegion, StoredHotCluster } from "./types";
+import type { HotLang } from "./types";
 
 export interface ClusterEntry {
   sourceKey: string;
-  region: HotRegion;
   lang: HotLang;
   /** What the entry is about; may carry more context than the title. */
   subject: string;
   title: string;
-  url: string;
   rank: number;
   /** Unit-length sentence vector; null falls back to comparing words. */
   vector: ArrayLike<number> | null;
 }
-
-const MAX_CLUSTERS = 20;
 
 /**
  * Cosine thresholds after language centering, tuned on ~1000 live headlines in
@@ -26,7 +22,7 @@ const LINKAGE_SLACK = 0.05;
 /** Languages with fewer entries are centered on everything instead. */
 const MIN_LANG_SAMPLE = 8;
 
-function titleTokens(title: string): Set<string> {
+export function titleTokens(title: string): Set<string> {
   const normalized = title.normalize("NFKC").toLowerCase();
   const tokens = new Set<string>();
   for (const match of normalized.matchAll(/[\p{Script=Han}]+|[a-z0-9]+/gu)) {
@@ -38,7 +34,7 @@ function titleTokens(title: string): Set<string> {
   return tokens;
 }
 
-function wordsMatch(a: Set<string>, b: Set<string>): boolean {
+export function wordsMatch(a: Set<string>, b: Set<string>): boolean {
   let shared = 0;
   for (const token of a) if (b.has(token)) shared++;
   const score = shared / (a.size + b.size - shared);
@@ -90,8 +86,9 @@ function centerByLanguage(entries: ClusterEntry[]): Array<Float32Array | null> {
  * Deterministic event clustering; a cluster contains at most one entry per
  * source. Pairs merge best first, and only while the groups agree on average,
  * so a chain of loosely related headlines doesn't collapse into one event.
+ * Returns groups of at least two entries, each ordered by rank.
  */
-export function clusterHotItems(input: ClusterEntry[]): StoredHotCluster[] {
+export function clusterHotItems<T extends ClusterEntry>(input: T[]): T[][] {
   const entries = input.toSorted(
     (a, b) =>
       a.rank - b.rank || a.sourceKey.localeCompare(b.sourceKey) || a.title.localeCompare(b.title),
@@ -139,25 +136,5 @@ export function clusterHotItems(input: ClusterEntry[]): StoredHotCluster[] {
 
   return groups
     .filter((group) => group.length >= 2)
-    .map((group) => {
-      const members = group.toSorted((a, b) => a - b).map((i) => entries[i]);
-      const regions = new Set(members.map((member) => member.region)).size;
-      return { members, reach: members.length + regions - 1 };
-    })
-    .sort(
-      (a, b) =>
-        b.reach - a.reach ||
-        a.members[0].rank - b.members[0].rank ||
-        a.members[0].title.localeCompare(b.members[0].title),
-    )
-    .slice(0, MAX_CLUSTERS)
-    .map(({ members }) => ({
-      // Readers are Chinese-speaking: prefer a headline they can read.
-      title: (
-        members.find((member) => member.lang === "zh") ??
-        members.find((member) => member.lang === "en") ??
-        members[0]
-      ).title,
-      members: members.map(({ sourceKey, title, url, rank }) => ({ sourceKey, title, url, rank })),
-    }));
+    .map((group) => group.toSorted((a, b) => a - b).map((i) => entries[i]));
 }

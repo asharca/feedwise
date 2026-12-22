@@ -5,9 +5,14 @@ vi.mock("@/lib/db/queries/hot", () => ({
   readHotSubjects: vi.fn(),
   readHotTrends: vi.fn(),
   saveHotEmbeddings: vi.fn(),
-  saveHotTrends: vi.fn(),
 }));
+vi.mock("@/lib/db/queries/hot-events", () => ({
+  readEventMemberships: vi.fn(),
+  saveHotEvents: vi.fn(),
+}));
+vi.mock("@/lib/hot/follows", () => ({ notifyEventFollowers: vi.fn() }));
 import * as queries from "@/lib/db/queries/hot";
+import { readEventMemberships, saveHotEvents } from "@/lib/db/queries/hot-events";
 import { refreshHotTrends } from "@/lib/hot/trends";
 
 const now = new Date("2026-12-22T00:00:00Z");
@@ -15,9 +20,9 @@ const row = (sourceKey: string, title: string, desc: string | null = null) => ({
   id: `${sourceKey}-id`,
   sourceKey,
   title,
-  url: `https://${sourceKey}.test`,
   desc,
   rank: 1,
+  firstSeenAt: now,
   embedding: null as number[] | null,
   embeddingKey: null as string | null,
 });
@@ -27,14 +32,15 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(queries.latestHotSnapshots).mockResolvedValue([{ id: "s1", sourceKey: "zhihu" }]);
   vi.mocked(queries.readHotTrends).mockResolvedValue(null);
+  vi.mocked(readEventMemberships).mockResolvedValue([]);
 });
 
 describe("hot trends refresh", () => {
   it("does nothing until a board changes", async () => {
     vi.mocked(queries.readHotSubjects).mockResolvedValue([]);
     expect(await refreshHotTrends(embed, now)).toBe(true);
-    const [fingerprint] = vi.mocked(queries.saveHotTrends).mock.calls[0];
-    const stored = { id: 1, fingerprint, clusters: [], computedAt: now };
+    const [, fingerprint] = vi.mocked(saveHotEvents).mock.calls[0];
+    const stored = { id: 1, fingerprint, computedAt: now };
     vi.mocked(queries.readHotTrends).mockResolvedValue(stored);
     expect(await refreshHotTrends(embed, now)).toBe(false);
     vi.mocked(queries.latestHotSnapshots).mockResolvedValue([{ id: "s2", sourceKey: "zhihu" }]);
@@ -67,8 +73,32 @@ describe("hot trends refresh", () => {
       throw new Error("offline");
     }, now);
     expect(queries.saveHotEmbeddings).not.toHaveBeenCalled();
-    expect(vi.mocked(queries.saveHotTrends).mock.calls[0][1]).toHaveLength(1);
+    expect(vi.mocked(saveHotEvents).mock.calls[0][0]).toHaveLength(1);
     expect(error).toHaveBeenCalled();
     error.mockRestore();
+  });
+
+  it("continues the event its entries already belong to, keeping the title", async () => {
+    const titles = ["相同事件今天正式公布结果", "相同事件今天正式公布结果！"];
+    vi.mocked(queries.readHotSubjects).mockResolvedValue([
+      row("zhihu", titles[0]),
+      { ...row("weibo", titles[1]), firstSeenAt: new Date(now.getTime() - 1000) },
+    ]);
+    vi.mocked(readEventMemberships).mockResolvedValue([
+      { itemId: "zhihu-id", eventId: "known", title: titles[0] },
+    ]);
+    await refreshHotTrends(embed, now);
+    expect(vi.mocked(saveHotEvents).mock.calls[0][0]).toEqual([
+      {
+        id: "known",
+        title: titles[0],
+        score: 20,
+        firstSeenAt: new Date(now.getTime() - 1000),
+        items: [
+          { id: "weibo-id", rank: 1 },
+          { id: "zhihu-id", rank: 1 },
+        ],
+      },
+    ]);
   });
 });

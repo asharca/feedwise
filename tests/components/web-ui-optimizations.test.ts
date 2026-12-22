@@ -121,7 +121,7 @@ describe("SidebarNav Chinese localization", () => {
 
     for (const label of [
       "首页",
-      "热榜",
+      "热点",
       "未读",
       "收藏",
       "搜索",
