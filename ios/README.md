@@ -21,6 +21,19 @@ open Feedwise.xcodeproj
 - 构建 **macOS**：选择 Scheme **`FeedwiseMac`**，目标选 `My Mac`，运行 `⌘R`（测试用 `⌘U` 运行 `FeedwiseMacTests`）。
 - 构建 **iOS**：选择 Scheme **`Feedwise`**，选择模拟器或真机运行（测试用 `FeedwiseTests`）。
 
+## 发布 macOS 版本
+
+推送 `mac-v` 开头的标签，GitHub Actions 会运行测试、构建通用版 DMG 并发布到 Release，版本号取自标签：
+
+```bash
+git tag mac-v1.2.0
+git push origin mac-v1.2.0
+```
+
+在 Actions 页面手动运行 “Release macOS app” 只构建 DMG 供下载，不会发布。
+
+构建产物使用 ad-hoc 签名，未经公证。首次打开需先尝试打开一次，再到「系统设置 → 隐私与安全性」点「仍要打开」。
+
 ## 快捷键
 
 带 `⌘` 的快捷键在外接键盘的 iPad 上同样可用（设置除外），单键快捷键仅限 macOS。
