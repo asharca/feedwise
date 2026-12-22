@@ -10,12 +10,14 @@ import { EventPushSettings } from "@/components/hot/event-push-settings";
 import { FollowButton } from "@/components/hot/follow-button";
 import { LoadError } from "@/components/hot/load-error";
 import { SidebarToggle } from "@/components/layout/sidebar-toggle";
+import { useRecordVisit } from "@/lib/hooks/use-record-visit";
 import { useHotEvent, type HotEventDetail } from "@/lib/hooks/use-hot";
 import { REGION_LABELS } from "@/lib/hot/regions";
 
 export default function HotEventPage() {
   const { id } = useParams<{ id: string }>();
   const { data: event, error, refetch } = useHotEvent(id);
+  useRecordVisit("hotEvent", event?.id);
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border/60 px-4">

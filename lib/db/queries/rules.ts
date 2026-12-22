@@ -19,13 +19,11 @@ import type { ArticleState, TagAssignment } from "@/lib/rules/plan";
 import type { RuleInput } from "@/lib/rules/validation";
 
 type RuleRow = typeof rules.$inferSelect;
-const owned = (userId: string, id: string) => and(eq(rules.userId, userId), eq(rules.id, id));
+/** The user's own rules; the automatic one is managed through auto_rules. */
+const manual = (userId: string) => and(eq(rules.userId, userId), eq(rules.auto, false));
+const owned = (userId: string, id: string) => and(manual(userId), eq(rules.id, id));
 export function listRules(userId: string) {
-  return db
-    .select()
-    .from(rules)
-    .where(eq(rules.userId, userId))
-    .orderBy(asc(rules.position), asc(rules.id));
+  return db.select().from(rules).where(manual(userId)).orderBy(asc(rules.position), asc(rules.id));
 }
 
 export async function ownsReferences(userId: string, actions: RuleAction[]) {
@@ -101,7 +99,7 @@ export function reorderRules(userId: string, ids: string[]) {
     const current = await tx
       .select({ id: rules.id })
       .from(rules)
-      .where(eq(rules.userId, userId))
+      .where(manual(userId))
       .for("update");
     const wanted = new Set(ids);
     if (current.length !== ids.length || !current.every((r) => wanted.has(r.id))) return false;

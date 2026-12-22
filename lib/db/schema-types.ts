@@ -96,6 +96,21 @@ export interface ShareFeedFilter {
   view?: ContentView;
 }
 
+// ─── Automatic rules (derived from reading history) ───────────
+
+export type AutoRuleKind = "hot" | "market";
+export type BrowseKind = "hotEvent" | "marketAsset";
+
+export interface AutoRuleInterest {
+  /** Keyword, or asset slug. */
+  value: string;
+  label: string;
+  reads: number;
+  /** Market only: times the asset was opened, and the daily move that alerts. */
+  visits?: number;
+  thresholdPct?: number;
+}
+
 // ─── Market (Crypto / GPU / RAM price tracking) ───────────────
 
 export type MarketCategory = "crypto" | "gpu" | "ram" | "storage" | "equity" | "macro";

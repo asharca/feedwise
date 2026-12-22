@@ -25,6 +25,7 @@ import {
   useRemoveMarketAsset,
   useToggleMarketAlert,
 } from "@/lib/hooks/use-market";
+import { useRecordVisit } from "@/lib/hooks/use-record-visit";
 import type { AssetOverviewDto } from "@/lib/market/overview";
 import type { MarketAlertKind, MarketCurrency, MarketRegion } from "@/lib/db/schema-types";
 import { toast } from "@/lib/toast";
@@ -79,6 +80,7 @@ export function MarketDetailDialog({ asset, displayCurrency, onClose }: MarketDe
   const [alertChannelId, setAlertChannelId] = useState("");
 
   const history = useMarketHistory(asset?.slug ?? null, range);
+  useRecordVisit("marketAsset", asset?.slug);
   const alertsQuery = useMarketAlerts();
   const channelsQuery = useNotificationChannels();
   const refreshMutation = useRefreshMarket();
@@ -88,7 +90,9 @@ export function MarketDetailDialog({ asset, displayCurrency, onClose }: MarketDe
   const deleteAlertMutation = useDeleteMarketAlert();
   const removeAssetMutation = useRemoveMarketAsset();
 
-  const assetAlerts = (alertsQuery.data ?? []).filter((a) => a.assetSlug === asset?.slug);
+  const assetAlerts = (alertsQuery.data ?? []).filter(
+    (a) => a.assetSlug === asset?.slug && (a.enabled || !a.auto),
+  );
   const channels = channelsQuery.data ?? [];
   const selectedChannelId = alertChannelId || channels[0]?.id || "";
   const isFx = asset ? isFxAssetSlug(asset.slug) : false;
@@ -354,27 +358,33 @@ export function MarketDetailDialog({ asset, displayCurrency, onClose }: MarketDe
                               : ""}
                           </div>
                         </div>
-                        <div className="flex shrink-0 items-center gap-3">
-                          <Switch
-                            checked={alert.enabled}
-                            onCheckedChange={(enabled) =>
-                              toggleAlertMutation.mutate({ id: alert.id, enabled })
-                            }
-                            ariaLabel="切换提醒开关"
-                          />
-                          <button
-                            type="button"
-                            onClick={() =>
-                              deleteAlertMutation.mutate(alert.id, {
-                                onSuccess: () => toast.success("已删除提醒"),
-                              })
-                            }
-                            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-rose-500"
-                            aria-label="删除提醒"
-                          >
-                            <Trash2 className="size-3.5" />
-                          </button>
-                        </div>
+                        {alert.auto ? (
+                          <span className="shrink-0 text-[11px] text-muted-foreground">
+                            自动生成 · 在「设置 → 规则」中管理
+                          </span>
+                        ) : (
+                          <div className="flex shrink-0 items-center gap-3">
+                            <Switch
+                              checked={alert.enabled}
+                              onCheckedChange={(enabled) =>
+                                toggleAlertMutation.mutate({ id: alert.id, enabled })
+                              }
+                              ariaLabel="切换提醒开关"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                deleteAlertMutation.mutate(alert.id, {
+                                  onSuccess: () => toast.success("已删除提醒"),
+                                })
+                              }
+                              className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-rose-500"
+                              aria-label="删除提醒"
+                            >
+                              <Trash2 className="size-3.5" />
+                            </button>
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>

@@ -64,6 +64,7 @@ export const queryKeys = {
   },
   rules: {
     all: ["rules"] as const,
+    auto: () => ["auto-rules"] as const,
   },
   notificationChannels: {
     all: ["notification-channels"] as const,

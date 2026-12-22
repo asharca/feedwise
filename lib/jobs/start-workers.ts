@@ -11,6 +11,7 @@ import { processDailyDigests } from "./workers/digest-worker";
 import { runAutoTagging, runAutoSummarizing } from "./workers/enrichment-worker";
 import { scheduleHotRefreshes, startHotTrendsWorker, startHotWorker } from "./workers/hot-worker";
 import { scheduleMarketRefreshes, startMarketWorker } from "./workers/market-worker";
+import { refreshStaleAutoRules } from "@/lib/interests/refresh";
 import { refreshFxRates } from "@/lib/market/fx";
 import { closeJobQueues, getConnection, getMaintenanceQueue } from "./queue";
 
@@ -21,6 +22,7 @@ const tasks = new Map<string, { every: number; run: () => Promise<unknown> }>([
   ["hot-prune", { every: 60 * minute, run: pruneHotHistory }],
   ["market-schedule", { every: minute, run: scheduleMarketRefreshes }],
   ["market-fx", { every: 12 * 60 * minute, run: refreshFxRates }],
+  ["auto-rules", { every: 60 * minute, run: refreshStaleAutoRules }],
   ["digest", { every: minute, run: processDailyDigests }],
   ["auto-tag", { every: 5 * minute, run: runAutoTagging }],
   ["auto-summary", { every: 5 * minute, run: runAutoSummarizing }],

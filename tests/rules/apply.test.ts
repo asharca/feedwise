@@ -27,6 +27,7 @@ const rule: typeof rules.$inferSelect = {
   conditions: [{ field: "title", op: "contains", value: "AI" }],
   actions: [{ type: "notify", channelIds: ["c"] }],
   minHeat: 20,
+  auto: false,
   updatedAt: new Date(),
   createdAt: new Date(),
 };

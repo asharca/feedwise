@@ -13,6 +13,7 @@ import {
   doublePrecision,
   jsonb,
   unique,
+  uniqueIndex,
   index,
   primaryKey,
   customType,
@@ -21,6 +22,9 @@ import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import type {
   ArticleMedia,
+  AutoRuleInterest,
+  AutoRuleKind,
+  BrowseKind,
   ContentView,
   FeedSourceType,
   FullContentStatus,
@@ -546,10 +550,53 @@ export const rules = pgTable(
     /** Hot scope only: heat an event needs before it alerts. See eventScore. */
     minHeat: integer("min_heat").notNull().default(20),
     position: integer("position").notNull().default(0),
+    /** Written from auto_rules, and hidden from the user's own rules. */
+    auto: boolean("auto").notNull().default(false),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
-  (t) => [index("rules_user_idx").on(t.userId)],
+  (t) => [
+    index("rules_user_idx").on(t.userId),
+    uniqueIndex("rules_auto_idx").on(t.userId).where(sql`${t.auto}`),
+  ],
+);
+
+/** Opt-in rules derived from what the user reads; one row per kind. */
+export const autoRules = pgTable(
+  "auto_rules",
+  {
+    userId: text("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    kind: varchar("kind", { length: 10 }).$type<AutoRuleKind>().notNull(),
+    enabled: boolean("enabled").notNull().default(false),
+    channelIds: jsonb("channel_ids").$type<string[]>().notNull().default([]),
+    /** Hot kind only. */
+    minHeat: integer("min_heat").notNull().default(20),
+    /** Keywords or asset slugs the user removed; never suggested again. */
+    excluded: jsonb("excluded").$type<string[]>().notNull().default([]),
+    interests: jsonb("interests").$type<AutoRuleInterest[]>().notNull().default([]),
+    refreshedAt: timestamp("refreshed_at"),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.kind] })],
+);
+
+/** Hot events and market assets the user opened; articles have user_articles. */
+export const browseHistory = pgTable(
+  "browse_history",
+  {
+    userId: text("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    kind: varchar("kind", { length: 12 }).$type<BrowseKind>().notNull(),
+    /** Event ID or asset slug. */
+    key: varchar("key", { length: 80 }).notNull(),
+    /** Kept here because events expire sooner than history. */
+    title: text("title").notNull(),
+    visits: integer("visits").notNull().default(1),
+    lastVisitedAt: timestamp("last_visited_at").defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.kind, t.key] })],
 );
 
 /** Entries of events already notified per rule. Kept by entry so that merged and split events don't alert again. */
@@ -761,11 +808,14 @@ export const marketAlerts = pgTable(
     cooldownMinutes: integer("cooldown_minutes").notNull().default(360),
     lastTriggeredAt: timestamp("last_triggered_at"),
     enabled: boolean("enabled").notNull().default(true),
+    /** Written from auto_rules; not editable on its own. */
+    auto: boolean("auto").notNull().default(false),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
   (t) => [
     index("market_alerts_user_idx").on(t.userId),
     index("market_alerts_asset_idx").on(t.assetId),
+    uniqueIndex("market_alerts_auto_idx").on(t.userId, t.assetId, t.kind).where(sql`${t.auto}`),
   ],
 );

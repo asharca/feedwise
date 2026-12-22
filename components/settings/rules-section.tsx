@@ -74,13 +74,13 @@ export function RulesSection() {
   });
 
   if (rulesQuery.isPending) {
-    return <SectionLoadingState label="自动化规则" />;
+    return <SectionLoadingState label="自定义规则" />;
   }
 
   if (rulesQuery.isError) {
     return (
       <SectionErrorState
-        label="自动化规则"
+        label="自定义规则"
         error={rulesQuery.error}
         onRetry={() => void rulesQuery.refetch()}
       />
@@ -115,7 +115,7 @@ export function RulesSection() {
         <div className="space-y-1">
           <CardTitle className="flex items-center gap-2">
             <Workflow className="size-4" />
-            自动化规则
+            自定义规则
           </CardTitle>
           <CardDescription>
             自动处理新文章（标记已读、加星、隐藏、打标签、抓取全文、推送），或在感兴趣的热点够热时推送
@@ -136,7 +136,7 @@ export function RulesSection() {
       <CardContent>
         {rules.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border p-6 text-center space-y-2">
-            <p className="text-sm font-medium">还没有自动化规则</p>
+            <p className="text-sm font-medium">还没有自定义规则</p>
             <p className="text-xs text-muted-foreground">
               例如：过滤标题含广告词的文章、将重点订阅源自动抓取全文并加星，或填写感兴趣的关键词，够热时推送。
             </p>

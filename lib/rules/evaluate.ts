@@ -12,7 +12,7 @@ export function compileRegex(value: string): RegExp {
  * and "Ukraine". A Latin keyword therefore has to start a word, and one of up to
  * three characters has to be the whole word (or its plural).
  */
-function compileKeyword(value: string): (text: string) => boolean {
+export function compileKeyword(value: string): (text: string) => boolean {
   const needle = value.trim().toLowerCase();
   if (!/^[a-z0-9]/.test(needle)) return (text) => text.toLowerCase().includes(needle);
   const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

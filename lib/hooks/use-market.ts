@@ -52,6 +52,8 @@ export interface MarketAlertDto {
   cooldownMinutes: number;
   lastTriggeredAt: string | null;
   enabled: boolean;
+  /** Derived from reading history; managed in settings. */
+  auto: boolean;
 }
 
 export interface NotificationChannelSummary {

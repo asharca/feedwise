@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { AppearanceSection } from "@/components/settings/appearance-section";
 import { FeedsSection } from "@/components/settings/feeds-section";
+import { AutoRulesSection } from "@/components/settings/auto-rules-section";
 import { RulesSection } from "@/components/settings/rules-section";
 import { NotificationsSection } from "@/components/settings/notifications-section";
 import { DigestEmailSection } from "@/components/settings/digest-email-section";
@@ -78,7 +79,12 @@ export function SettingsContent({
       case "feeds":
         return <FeedsSection />;
       case "rules":
-        return <RulesSection />;
+        return (
+          <div className="space-y-6">
+            <AutoRulesSection />
+            <RulesSection />
+          </div>
+        );
       case "notifications":
         return <NotificationsSection />;
       case "digest":

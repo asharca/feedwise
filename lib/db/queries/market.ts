@@ -454,7 +454,13 @@ export async function updateMarketAlert(
   const [row] = await db
     .update(marketAlerts)
     .set({ ...patch, updatedAt: new Date() })
-    .where(and(eq(marketAlerts.id, alertId), eq(marketAlerts.userId, userId)))
+    .where(
+      and(
+        eq(marketAlerts.id, alertId),
+        eq(marketAlerts.userId, userId),
+        eq(marketAlerts.auto, false),
+      ),
+    )
     .returning();
   return row ?? null;
 }
@@ -462,7 +468,13 @@ export async function updateMarketAlert(
 export async function deleteMarketAlert(userId: string, alertId: string) {
   const [row] = await db
     .delete(marketAlerts)
-    .where(and(eq(marketAlerts.id, alertId), eq(marketAlerts.userId, userId)))
+    .where(
+      and(
+        eq(marketAlerts.id, alertId),
+        eq(marketAlerts.userId, userId),
+        eq(marketAlerts.auto, false),
+      ),
+    )
     .returning({ id: marketAlerts.id });
   return Boolean(row);
 }

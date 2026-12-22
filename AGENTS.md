@@ -39,6 +39,7 @@ lib/                      Business logic (no Next.js imports)
   feeds/                  Feed/HTML-source fetching, parsing, ingest, scheduling
   hooks/                  Shared React hooks
   hot/                    Hot-list providers (DailyHotApi / newsnow / overseas), ingest, cross-language events
+  interests/              Automatic rules derived from reading history
   jobs/                   BullMQ workers, queues, job schedulers
   mcp/                    MCP tool registry (stdio + HTTP)
   net/                    safe-fetch: SSRF-safe outbound HTTP
@@ -66,6 +67,7 @@ docs/                     Design specs and architecture decisions
 | `lib/net/`      | `undici`, `ipaddr.js`                                | `lib/feeds/`, `lib/articles/`, `lib/notify/`, `app/api/image-proxy`             | Every server-side fetch of a user- or feed-controlled URL MUST go through `safeFetch`.              |
 | `lib/feeds/`    | `lib/db/`, `lib/net/`, `feedsmith`, `linkedom`       | `lib/jobs/`, `app/api/`                                                         | Fetching + parsing + ingest. No HTTP server logic.                                                  |
 | `lib/rules/`    | `lib/db/`, `lib/jobs/queues/`                        | `lib/feeds/`, `lib/hot/`, `app/api/`                                            | Runs after ingest commits; never throws into ingest.                                                |
+| `lib/interests/`| `lib/db/`, `lib/rules/`                              | `lib/jobs/`, `app/api/`                                                         | Opt-in. Writes the `auto` rows in `rules` and `market_alerts`; the engines that evaluate them stay unaware.|
 | `lib/notify/`   | `lib/db/`, `lib/net/`, `lib/crypto/`, `web-push`     | `lib/jobs/`, `app/api/`                                                         | One adapter per channel type; channel config stored encrypted.                                      |
 | `lib/email/`    | `lib/db/`, `nodemailer`                              | `lib/jobs/`                                                                     | Email sending + templates. No digest logic.                                                         |
 | `lib/digest/`   | `lib/db/`                                            | `lib/jobs/`, `lib/email/`, `app/api/`                                           | Content organization pipeline. LLM client utilities live here and may be reused by Web UI features. |
