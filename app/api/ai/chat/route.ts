@@ -52,6 +52,7 @@ export const POST = withAuth(async (req, session) => {
   if (toolPlane) {
     events = runToolPlaneChat(
       createToolPlaneClient(toolPlane, userId),
+      toolPlane.mcpId,
       { userId, resource: `${oauthOrigin(req)}/api/mcp`, history: messages, conversationId },
       req.signal,
     );

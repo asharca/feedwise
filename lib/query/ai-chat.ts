@@ -8,8 +8,7 @@ export interface AiChatRequest {
   conversationId: string | null;
 }
 
-const turnUrl = (conversationId: string, turnId: string) =>
-  `/api/ai/chat/turns/${encodeURIComponent(turnId)}?conversationId=${encodeURIComponent(conversationId)}`;
+const turnUrl = (turnId: string) => `/api/ai/chat/turns/${encodeURIComponent(turnId)}`;
 
 async function open(url: string, init: RequestInit) {
   const response = await fetch(url, {
@@ -41,12 +40,12 @@ export async function streamAiChat(
   onEvent: (event: ChatStreamEvent) => void,
   delays: readonly number[] = RECONNECT_DELAYS_MS,
 ): Promise<void> {
-  let turn: { conversationId: string; turnId: string } | null = null;
+  let turnId: string | null = null;
   let attempt = 0;
   while (true) {
     try {
-      const body: ReadableStream<Uint8Array> = turn
-        ? await open(turnUrl(turn.conversationId, turn.turnId), { signal })
+      const body: ReadableStream<Uint8Array> = turnId
+        ? await open(turnUrl(turnId), { signal })
         : await open("/api/ai/chat", {
             method: "POST",
             signal,
@@ -55,23 +54,23 @@ export async function streamAiChat(
           });
       for await (const { event, data } of readServerSentEvents(body)) {
         const next = { type: event, ...JSON.parse(data) } as ChatStreamEvent;
-        if (next.type === "started") turn = next;
+        if (next.type === "started") turnId = next.turnId;
         else attempt = 0;
         onEvent(next);
         if (next.type === "done" || next.type === "error") return;
       }
     } catch (error) {
       // Before the turn exists there is nothing to follow; a refusal is final.
-      if (signal.aborted || !turn || error instanceof ApiError) throw error;
+      if (signal.aborted || !turnId || error instanceof ApiError) throw error;
     }
-    if (!turn || attempt >= delays.length) throw new Error("连接已断开，请重试");
+    if (!turnId || attempt >= delays.length) throw new Error("连接已断开，请重试");
     await wait(delays[attempt], signal);
     signal.throwIfAborted();
     attempt += 1;
   }
 }
 
-export async function stopAiChat(conversationId: string, turnId: string): Promise<void> {
-  const response = await fetch(turnUrl(conversationId, turnId), { method: "DELETE" });
+export async function stopAiChat(turnId: string): Promise<void> {
+  const response = await fetch(turnUrl(turnId), { method: "DELETE" });
   if (!response.ok) throw new Error("停止失败，请重试");
 }

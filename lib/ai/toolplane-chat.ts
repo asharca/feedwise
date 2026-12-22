@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
+import OpenAI from "openai";
+import type { ResponseStreamEvent } from "openai/resources/responses/responses";
 import type { ConversationTurn } from "@/lib/ai/chat";
 import type { ChatStreamEvent } from "@/lib/ai/chat-events";
 import { TURN_TTL_SECONDS, findTurnTrace, readTurnTrace, rememberTurn } from "@/lib/ai/chat-turns";
-import { ToolPlaneError, type ToolPlaneClient, type ToolPlaneEvent } from "@/lib/ai/toolplane";
 import { issueTurnToken } from "@/lib/oauth/store";
 
-const MAX_INPUT_CHARS = 20_000;
+/** Leaves room for what ToolPlane adds around the messages. */
+const MAX_INPUT_CHARS = 19_000;
 /** Issued by this server to itself, never through client registration. */
 const TURN_CLIENT_ID = "toolplane-chat";
 
@@ -23,32 +25,21 @@ const defaultDeps: ToolPlaneChatDeps = {
 };
 
 export function toolPlaneErrorMessage(error: unknown): string {
-  if (error instanceof ToolPlaneError) {
+  if (error instanceof OpenAI.APIError) {
     if (error.code === "conversation_busy") return "上一条消息还在处理，请稍后再试";
-    if (["rate_limited", "concurrency_limited"].includes(error.code))
-      return "AI 对话请求过多，请稍后再试";
+    if (error.status === 429) return "AI 对话请求过多，请稍后再试";
   }
   return "AI 对话服务暂时不可用，请稍后再试";
 }
 
-/**
- * The new message, with earlier turns as text when the conversation does not
- * hold them. The oldest ones are dropped first when the text would be too long.
- */
-export function turnInput(history: ConversationTurn[], includeHistory: boolean): string {
-  const message = history.at(-1)?.content ?? "";
-  let used = message.length + 40;
-  const earlier: string[] = [];
-  if (includeHistory)
-    for (const { role, content } of history.slice(0, -1).reverse()) {
-      const line = `${role === "user" ? "用户" : "助手"}：${content}`;
-      used += line.length + 1;
-      if (used > MAX_INPUT_CHARS) break;
-      earlier.unshift(line);
-    }
-  return earlier.length
-    ? `此前的对话：\n${earlier.join("\n")}\n\n用户的新消息：\n${message}`
-    : message;
+/** The latest messages that fit; the oldest ones are dropped first. */
+export function recentMessages(history: ConversationTurn[]): ConversationTurn[] {
+  let used = 0;
+  const first = history.findLastIndex((message) => {
+    used += message.content.length;
+    return used > MAX_INPUT_CHARS;
+  });
+  return history.slice(Math.min(first + 1, history.length - 1));
 }
 
 export interface ToolPlaneChatRequest {
@@ -61,14 +52,14 @@ export interface ToolPlaneChatRequest {
 }
 
 export async function* runToolPlaneChat(
-  client: ToolPlaneClient,
+  client: OpenAI,
+  mcpId: string,
   request: ToolPlaneChatRequest,
   signal?: AbortSignal,
   deps: ToolPlaneChatDeps = defaultDeps,
 ): AsyncGenerator<ChatStreamEvent> {
   const trace = randomUUID();
-  const idempotencyKey = randomUUID();
-  const mcpToken = await deps.issueTurnToken(
+  const authorization = await deps.issueTurnToken(
     {
       userId: request.userId,
       clientId: TURN_CLIENT_ID,
@@ -77,82 +68,120 @@ export async function* runToolPlaneChat(
     },
     TURN_TTL_SECONDS,
   );
-  const start = (id: string, includeHistory: boolean) =>
-    client.startTurn(
-      id,
-      { text: turnInput(request.history, includeHistory), idempotencyKey, mcpToken },
-      signal,
+  const start = (conversation: string | undefined) =>
+    client.responses.create(
+      {
+        // ToolPlane holds the earlier messages of a conversation it continues.
+        input: conversation ? request.history.slice(-1) : recentMessages(request.history),
+        conversation,
+        tools: [{ type: "mcp", server_label: mcpId, authorization }],
+        // A dropped connection must not stop the reply; it is followed again.
+        background: true,
+        stream: true,
+      },
+      // Lets the SDK retry without running the message twice.
+      { signal, headers: { "Idempotency-Key": randomUUID() } },
     );
-  const startFresh = async () => {
-    const id = await client.createConversation(signal);
-    return { id, events: await start(id, true) };
-  };
 
   const { conversationId } = request;
-  const { id, events } = conversationId
-    ? await start(conversationId, false).then(
-        (events) => ({ id: conversationId, events }),
-        (error: unknown) => {
-          // Deleted there, or created by an app that was replaced since.
-          if (error instanceof ToolPlaneError && error.code === "conversation_not_found")
-            return startFresh();
-          throw error;
-        },
-      )
-    : await startFresh();
+  const events = await start(conversationId ?? undefined).catch((error: unknown) => {
+    // Deleted there, or created by an app that was replaced since.
+    if (
+      conversationId &&
+      error instanceof OpenAI.APIError &&
+      error.code === "conversation_not_found"
+    )
+      return start(undefined);
+    throw error;
+  });
 
+  let used: string | undefined;
   let finished = false;
-  for await (const event of events) {
-    if (event.type === "started") await deps.rememberTurn(request.userId, event.turn_id, trace);
-    for await (const next of toChatEvents(event, id, trace, deps)) {
-      finished ||= next.type === "done" || next.type === "error";
-      yield next;
+  for await (const event of toChatEvents(events, trace, deps)) {
+    if (event.type === "started") {
+      used = event.conversationId;
+      await deps.rememberTurn(request.userId, event.turnId, trace);
     }
+    finished ||= event.type === "done" || event.type === "error";
+    yield event;
   }
-  if (finished && conversationId === undefined)
-    await client.deleteConversation(id).catch((cause: unknown) => {
+  if (finished && used && conversationId === undefined)
+    await client.conversations.delete(used).catch((cause: unknown) => {
       console.error("[ai-chat] Could not delete a one-off conversation", cause);
     });
 }
 
 /** Follow a turn again after the connection dropped; it replays from its start. */
 export async function* resumeToolPlaneChat(
-  client: ToolPlaneClient,
-  turn: { userId: string; conversationId: string; turnId: string },
+  client: OpenAI,
+  turn: { userId: string; turnId: string },
   signal?: AbortSignal,
   deps: ToolPlaneChatDeps = defaultDeps,
 ): AsyncGenerator<ChatStreamEvent> {
   const trace = await deps.findTurnTrace(turn.userId, turn.turnId);
-  if (!trace) throw new ToolPlaneError("turn_not_found", 404);
-  const events = await client.resumeTurn(turn.conversationId, turn.turnId, signal);
-  for await (const event of events) yield* toChatEvents(event, turn.conversationId, trace, deps);
+  if (!trace) throw new Error("Unknown AI chat turn");
+  yield* toChatEvents(
+    await client.responses.retrieve(turn.turnId, { stream: true }, { signal }),
+    trace,
+    deps,
+  );
 }
 
 async function* toChatEvents(
-  event: ToolPlaneEvent,
-  conversationId: string,
+  events: AsyncIterable<ResponseStreamEvent>,
   trace: string,
   deps: ToolPlaneChatDeps,
 ): AsyncGenerator<ChatStreamEvent> {
-  switch (event.type) {
-    case "started":
-      yield { type: "started", conversationId, turnId: event.turn_id };
-      return;
-    case "text":
-    case "tool":
-      yield event;
-      return;
-    case "completed":
-      if (event.status === "failed") {
-        yield { type: "error", error: "AI 回复失败，请重试" };
-        return;
+  let offset = 0;
+  for await (const event of events) {
+    switch (event.type) {
+      case "response.created":
+        yield {
+          type: "started",
+          conversationId: event.response.conversation?.id ?? "",
+          turnId: event.response.id,
+        };
+        break;
+      case "response.output_text.delta":
+        yield { type: "text", offset, text: event.delta };
+        offset += event.delta.length;
+        break;
+      case "response.output_item.added":
+      case "response.output_item.done": {
+        const { item } = event;
+        if (item.type !== "mcp_call") break;
+        yield {
+          type: "tool",
+          id: item.id,
+          name: item.name,
+          status:
+            event.type === "response.output_item.added"
+              ? "running"
+              : item.status === "completed"
+                ? "completed"
+                : "failed",
+        };
+        break;
       }
-      yield {
-        type: "done",
-        reply: event.text || (event.status === "cancelled" ? "已停止。" : "已完成操作。"),
-        conversationId,
-        ...(event.status === "cancelled" ? { stopped: true } : {}),
-        ...(await deps.readTurnTrace(trace)),
-      };
+      case "response.failed":
+        yield { type: "error", error: "AI 回复失败，请重试" };
+        break;
+      case "response.completed":
+      case "response.incomplete": {
+        const { output, status, conversation } = event.response;
+        const reply = output
+          .flatMap((item) => (item.type === "message" ? item.content : []))
+          .map((part) => (part.type === "output_text" ? part.text : ""))
+          .join("");
+        const stopped = status === "cancelled";
+        yield {
+          type: "done",
+          reply: reply || (stopped ? "已停止。" : "已完成操作。"),
+          conversationId: conversation?.id ?? null,
+          ...(stopped ? { stopped } : {}),
+          ...(await deps.readTurnTrace(trace)),
+        };
+      }
+    }
   }
 }

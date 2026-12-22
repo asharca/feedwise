@@ -65,9 +65,8 @@ it("still asks for a model key, and reports a failed model as 502", async () => 
 });
 
 it("has no turn to follow without ToolPlane", async () => {
-  const response = await GET(
-    new Request("https://feedwise.test/api/ai/chat/turns/t1?conversationId=c1"),
-    { params: Promise.resolve({ turnId: "t1" }) },
-  );
+  const response = await GET(new Request("https://feedwise.test/api/ai/chat/turns/t1"), {
+    params: Promise.resolve({ turnId: "t1" }),
+  });
   expect(response.status).toBe(404);
 });

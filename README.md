@@ -115,7 +115,7 @@ worker 可以水平扩容：订阅调度用 `FOR UPDATE SKIP LOCKED` 认领，�
 
 1. 在 ToolPlane 添加远程 MCP `<站点地址>/api/mcp`，用一个 Feedwise 账号完成 OAuth 授权。该账号只用来读取工具列表。
 2. 把这个 MCP 挂到 Assistant 或 Agent，并在「外部应用」中创建应用和密钥。不要打开该 MCP 的账号共用，否则所有用户都会读到授权账号的数据。
-3. 设置 `TOOLPLANE_API_URL`、`TOOLPLANE_APP_KEY` 和 `TOOLPLANE_MCP_ID`（应用页面「MCP 账号」中显示的 ID），然后重启。
+3. 设置 `TOOLPLANE_API_URL`（应用页面的接口地址，以 `/api/openai/v1` 结尾）、`TOOLPLANE_APP_KEY` 和 `TOOLPLANE_MCP_ID`（应用页面「MCP 账号」中显示的 ID），然后重启。
 
 每次对话，Feedwise 会为当前用户签发只在这一轮有效的 MCP 令牌，工具因此只能访问该用户自己的数据。三个变量缺任何一个都会继续使用自带 Key 模式。
 

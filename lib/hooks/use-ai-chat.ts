@@ -107,9 +107,9 @@ export function useAiChat() {
   }
 
   async function stop() {
-    if (!pending?.turnId || !conversationId.current) return;
+    if (!pending?.turnId) return;
     try {
-      await stopAiChat(conversationId.current, pending.turnId);
+      await stopAiChat(pending.turnId);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "停止失败，请重试");
     }

@@ -47,8 +47,8 @@ it("follows the same turn again after the connection drops", async () => {
   expect(events.at(-1)).toMatchObject({ type: "done", reply: "你好，世界" });
   expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
     "/api/ai/chat",
-    "/api/ai/chat/turns/t1?conversationId=c%2F1",
-    "/api/ai/chat/turns/t1?conversationId=c%2F1",
+    "/api/ai/chat/turns/t1",
+    "/api/ai/chat/turns/t1",
   ]);
 });
 

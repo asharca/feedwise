@@ -9,7 +9,7 @@ import {
   resumeToolPlaneChat,
   runToolPlaneChat,
   toolPlaneErrorMessage,
-  turnInput,
+  recentMessages,
   type ToolPlaneChatDeps,
 } from "@/lib/ai/toolplane-chat";
 
@@ -28,7 +28,7 @@ async function json(req: IncomingMessage) {
   for await (const chunk of req) chunks.push(chunk as Buffer);
   return JSON.parse(Buffer.concat(chunks).toString() || "null");
 }
-/** Speaks the ToolPlane external app contract. */
+/** Speaks the part of the OpenAI Responses API that ToolPlane serves. */
 const server = createServer((req, res) => {
   void (async () => {
     seen.push({
@@ -38,22 +38,35 @@ const server = createServer((req, res) => {
       body: await json(req),
     });
     if (req.headers.authorization !== "Bearer app-key") return void res.writeHead(401).end("{}");
-    const id = /conversations\/([^/]+)/.exec(req.url ?? "")?.[1];
-    if (id && missing.has(id))
+    const body = seen.at(-1)?.body;
+    const conversation = (body?.conversation as string | undefined) ?? "conv_new";
+    if (missing.has(conversation))
       return void res
         .writeHead(404, { "content-type": "application/json" })
-        .end(JSON.stringify({ error: { code: "conversation_not_found" } }));
-    if (req.method === "DELETE") return void res.writeHead(204).end();
-    if (req.url === "/conversations")
-      return void res.writeHead(201).end(JSON.stringify({ id: "new" }));
+        .end(JSON.stringify({ error: { code: "conversation_not_found", message: "gone" } }));
+    if (req.method === "DELETE")
+      return void res.writeHead(200, { "content-type": "application/json" }).end("{}");
     res.writeHead(200, { "content-type": "text/event-stream" });
-    const send = (event: string, data: object) =>
-      res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    let sequence_number = 0;
+    const send = (type: string, data: object) =>
+      res.write(
+        `event: ${type}\ndata: ${JSON.stringify({ type, sequence_number: sequence_number++, ...data })}\n\n`,
+      );
+    const response = { id: "resp_1", conversation: { id: conversation }, output: [] as object[] };
+    const call = { type: "mcp_call", id: "c1", name: "search_articles" };
     res.write(": ping\n\n");
-    send("started", { conversation_id: id, turn_id: "turn-1" });
-    send("text", { offset: 0, text: "你好" });
-    send("tool", { id: "c1", name: "search_articles", status: "running" });
-    send("completed", { status: turnStatus, text: "你好，世界" });
+    send("response.created", { response: { ...response, status: "in_progress" } });
+    send("response.output_text.delta", { delta: "你好" });
+    send("response.output_item.added", { item: { ...call, status: "in_progress" } });
+    send("response.output_item.done", { item: { ...call, status: "completed" } });
+    send("response.output_text.delta", { delta: "，世界" });
+    send(`response.${turnStatus === "cancelled" ? "incomplete" : turnStatus}`, {
+      response: {
+        ...response,
+        status: turnStatus,
+        output: [{ type: "message", content: [{ type: "output_text", text: "你好，世界" }] }],
+      },
+    });
     res.end();
   })();
 });
@@ -83,6 +96,7 @@ async function run(userId: string, conversationId?: string | null) {
   const events: ChatStreamEvent[] = [];
   for await (const event of runToolPlaneChat(
     client(userId),
+    "mcp-1",
     {
       userId,
       resource: "https://feedwise.test/api/mcp",
@@ -99,7 +113,7 @@ async function run(userId: string, conversationId?: string | null) {
     events.push(event);
   return events;
 }
-const turnBody = () => seen.find((request) => request.url?.endsWith("/turns"))?.body;
+const turnBody = () => seen.find((request) => request.url === "/responses")?.body;
 
 beforeAll(async () => {
   server.listen(0, "127.0.0.1");
@@ -116,7 +130,7 @@ beforeEach(() => {
 });
 
 it("runs as the signed-in user with a token bound to this turn", async () => {
-  const events = await run("alice", "existing");
+  const events = await run("alice", "conv_1");
   expect(seen.every((request) => request.user === "alice")).toBe(true);
   expect(deps.issueTurnToken).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -128,38 +142,44 @@ it("runs as the signed-in user with a token bound to this turn", async () => {
   );
   // ToolPlane holds the earlier messages of a continued conversation.
   expect(turnBody()).toMatchObject({
-    input: "第二问",
-    mcp_tokens: { "mcp-1": "token-of-alice" },
+    input: [{ role: "user", content: "第二问" }],
+    conversation: "conv_1",
+    background: true,
+    tools: [{ type: "mcp", server_label: "mcp-1", authorization: "token-of-alice" }],
   });
-  expect(events.map((event) => event.type)).toEqual(["started", "text", "tool", "done"]);
+  expect(events.slice(0, -1)).toEqual([
+    { type: "started", conversationId: "conv_1", turnId: "resp_1" },
+    { type: "text", offset: 0, text: "你好" },
+    { type: "tool", id: "c1", name: "search_articles", status: "running" },
+    { type: "tool", id: "c1", name: "search_articles", status: "completed" },
+    { type: "text", offset: 2, text: "，世界" },
+  ]);
   expect(events.at(-1)).toEqual({
     type: "done",
     reply: "你好，世界",
-    conversationId: "existing",
+    conversationId: "conv_1",
     ...trace,
   });
   expect(seen.some((request) => request.method === "DELETE")).toBe(false);
 });
 
 it("carries the history into a new conversation when the old one is gone", async () => {
-  missing.add("gone");
-  const events = await run("alice", "gone");
-  expect(events.at(-1)).toMatchObject({ type: "done", conversationId: "new" });
-  const inputs = seen
-    .filter((request) => request.url?.endsWith("/turns"))
-    .map((request) => request.body?.input);
-  expect(inputs).toEqual(["第二问", turnInput(historyOf(), true)]);
-  expect(inputs[1]).toContain("助手：第一答");
+  missing.add("conv_gone");
+  const events = await run("alice", "conv_gone");
+  expect(events.at(-1)).toMatchObject({ type: "done", conversationId: "conv_new" });
+  expect(seen.map((request) => request.body?.input)).toEqual([
+    [{ role: "user", content: "第二问" }],
+    [
+      { role: "user", content: "第一问" },
+      { role: "assistant", content: "第一答" },
+      { role: "user", content: "第二问" },
+    ],
+  ]);
 });
-const historyOf = () => [
-  { role: "user" as const, content: "第一问" },
-  { role: "assistant" as const, content: "第一答" },
-  { role: "user" as const, content: "第二问" },
-];
 
 it("removes the conversation of a client that cannot continue it", async () => {
   await run("alice");
-  expect(seen.at(-1)).toMatchObject({ method: "DELETE", url: "/conversations/new" });
+  expect(seen.at(-1)).toMatchObject({ method: "DELETE", url: "/conversations/conv_new" });
   seen = [];
   await run("alice", null);
   expect(seen.some((request) => request.method === "DELETE")).toBe(false);
@@ -167,12 +187,12 @@ it("removes the conversation of a client that cannot continue it", async () => {
 
 it("reports a failed turn without details and keeps a stopped reply", async () => {
   turnStatus = "failed";
-  expect((await run("alice", "existing")).at(-1)).toEqual({
+  expect((await run("alice", "conv_1")).at(-1)).toEqual({
     type: "error",
     error: "AI 回复失败，请重试",
   });
   turnStatus = "cancelled";
-  expect((await run("alice", "existing")).at(-1)).toMatchObject({
+  expect((await run("alice", "conv_1")).at(-1)).toMatchObject({
     type: "done",
     reply: "你好，世界",
     stopped: true,
@@ -184,7 +204,7 @@ it("follows a turn again only for the user who started it", async () => {
     const events: ChatStreamEvent[] = [];
     for await (const event of resumeToolPlaneChat(
       client(userId),
-      { userId, conversationId: "existing", turnId: "turn-1" },
+      { userId, turnId: "resp_1" },
       undefined,
       deps,
     ))
@@ -193,7 +213,7 @@ it("follows a turn again only for the user who started it", async () => {
   };
   expect((await resume("alice")).at(-1)).toMatchObject({ type: "done", articles: trace.articles });
   seen = [];
-  await expect(resume("bob")).rejects.toMatchObject({ code: "turn_not_found" });
+  await expect(resume("bob")).rejects.toThrow("Unknown AI chat turn");
   expect(seen).toEqual([]);
 });
 
@@ -205,15 +225,11 @@ it("never shows the service's own error to the user", () => {
 
 it("drops the oldest messages first when the history is too long", () => {
   const long = "长".repeat(15_000);
-  const input = turnInput(
-    [
-      { role: "user", content: long },
-      { role: "assistant", content: `近${long.slice(0, 5_000)}` },
-      { role: "user", content: "新问题" },
-    ],
-    true,
-  );
-  expect(input.length).toBeLessThanOrEqual(20_000);
-  expect(input).toContain("助手：近");
-  expect(input).not.toContain("用户：长");
+  const kept = recentMessages([
+    { role: "user", content: long },
+    { role: "assistant", content: `近${long.slice(0, 5_000)}` },
+    { role: "user", content: "新问题" },
+  ]);
+  expect(kept.map((message) => message.content[0])).toEqual(["近", "新"]);
+  expect(recentMessages([{ role: "user", content: "长".repeat(20_000) }])).toHaveLength(1);
 });
