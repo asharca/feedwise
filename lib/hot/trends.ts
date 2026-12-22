@@ -10,6 +10,7 @@ import { clusterHotItems } from "./cluster";
 import { EMBEDDING_MODEL_ID } from "./embedding-model";
 import { embedTexts } from "./embeddings";
 import { eventScore, eventTitle, matchEvents } from "./events";
+import { applyRulesToHotEvents } from "@/lib/rules/apply";
 import { notifyEventFollowers } from "./follows";
 import { getHotSource, HOT_SOURCES, subjectText } from "./sources";
 
@@ -83,6 +84,7 @@ export async function refreshHotTrends(embed = embedTexts, now = new Date()): Pr
     fingerprint,
     now,
   );
+  await applyRulesToHotEvents();
   await notifyEventFollowers(now);
   return true;
 }

@@ -25,7 +25,7 @@
 
 **规则与推送**
 - 规则按标题、正文、作者、链接、订阅源、文件夹匹配（包含 / 正则 / 等于…），对新文章执行标记已读、加星、隐藏、打标签、抓全文、通知
-- 热榜规则：关键词上榜即提醒，同一条目只提醒一次
+- 热点规则：事件命中感兴趣的关键词且达到热度门槛才推送，每个事件只推一次
 - 通知渠道：Webhook（HMAC 签名）、Telegram、Bark、ntfy、飞书、钉钉、企业微信、浏览器推送（PWA）
 
 ![规则设置](docs/images/rules.jpg)
@@ -115,8 +115,9 @@ worker 可以水平扩容：订阅调度用 `FOR UPDATE SKIP LOCKED` 认领，�
 - 国内榜单上游由 `HOT_API_PROVIDER` 选择：`dailyhot`（默认，[DailyHotApi](https://github.com/imsyy/DailyHotApi)）或 `newsnow`（[newsnow](https://github.com/newsnext/newsnow)），地址为 `HOT_API_URL`；newsnow 未提供的榜单显示明确错误。
 - 海外榜单（BBC、纽约时报、Google 新闻与趋势、Hacker News、Yahoo! Japan、维基百科等 21 个）由 worker 直接抓取，不经过上述上游，运行环境需能访问这些站点。
 - 国内源 20 分钟、海外源 30 分钟刷新（维基百科 3 小时），连续失败按 2、4、8 倍退避；快照和 14 天未出现的条目自动清理。
-- 某个源暂时不可用时保留最后成功的榜单，其他源照常更新。新来源首次抓取只建立基线，不触发规则推送。
+- 某个源暂时不可用时保留最后成功的榜单，其他源照常更新。
 - 「热点事件」把各榜单上报道同一件事的条目归为一个事件，热度按榜内名次、平台数与覆盖地区数计算。事件会跨榜单更新延续，合并时关注关系一并转移，14 天未上榜后清理。关注事件后可选择通知渠道，有新报道跟进时推送，最多每 30 分钟一次。
+- 热点规则（设置 → 规则，范围选「热点」）按事件匹配：任一平台的标题命中即可，热度门槛分不限、较热（默认）、很热。英文关键词按单词匹配，`AI` 不会命中 `said`。只在一个平台上榜的内容不会推送。
 - 事件由 worker 用本地多语言向量模型（[multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small)，约 135 MB，无需 API key）跨语言聚类，属启发式结果。模型已内置于 Docker 镜像；非 Docker 环境首次使用时自动下载，也可先运行 `pnpm model:download`，下载慢可设置 `HF_ENDPOINT` 镜像。模型不可用时退回标题词匹配。计算期间 worker 会短暂多占约 1 GB 内存。
 
 ## 技术栈

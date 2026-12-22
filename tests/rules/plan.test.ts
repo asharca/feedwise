@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { planArticles, notifications } from "@/lib/rules/plan";
+import { planArticles } from "@/lib/rules/plan";
 import type { RuleAction, RuleCondition } from "@/lib/db/schema-types";
 
 const reader = "https://app.example/reader";
@@ -74,23 +74,4 @@ it("queues once per matching (rule, channel); aggregate counts all hits but list
     deepLink: "feedwise://reader",
     source: "books",
   });
-  expect(notifications(rule, [], reader)).toEqual([]);
-  const hotRule = { ...rule, scope: "hot" as const, conditions: [] };
-  expect(
-    notifications(
-      hotRule,
-      [{ id: "h1", title: "Hot 1", url: "https://news.example/h1", hotSource: "zhihu" }],
-      reader,
-    )[0].message.deepLink,
-  ).toBe("feedwise://hot/zhihu?url=https%3A%2F%2Fnews.example%2Fh1");
-  expect(
-    notifications(
-      hotRule,
-      [
-        { id: "h1", title: "Hot 1", url: "https://news.example/h1", hotSource: "zhihu" },
-        { id: "h2", title: "Hot 2", url: "https://news.example/h2", hotSource: "weibo" },
-      ],
-      reader,
-    )[0].message.deepLink,
-  ).toBe("feedwise://hot");
 });

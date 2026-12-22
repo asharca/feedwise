@@ -1,11 +1,11 @@
-import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   articles,
   feeds,
+  hotEventItems,
+  hotEvents,
   hotItems,
-  hotRanks,
-  hotSnapshots,
   notificationChannels,
   ruleHotHits,
   rules,
@@ -149,12 +149,66 @@ export function enabledHotRules() {
     .orderBy(asc(rules.position), asc(rules.id));
 }
 
-export function claimHotHits(ruleId: string, ids: string[]) {
-  return db
-    .insert(ruleHotHits)
-    .values(ids.map((itemId) => ({ ruleId, itemId })))
-    .onConflictDoNothing()
-    .returning({ id: ruleHotHits.itemId });
+/** Current events, hottest first, with what a rule can match on. */
+export async function readHotEventSubjects() {
+  const rows = await db
+    .select({
+      eventId: hotEvents.id,
+      eventTitle: hotEvents.title,
+      score: hotEvents.score,
+      lastSeenAt: hotEvents.lastSeenAt,
+      title: hotItems.title,
+      url: hotItems.url,
+      content: hotItems.desc,
+      hotSource: hotItems.sourceKey,
+    })
+    .from(hotEvents)
+    .innerJoin(hotEventItems, eq(hotEventItems.eventId, hotEvents.id))
+    .innerJoin(hotItems, eq(hotItems.id, hotEventItems.itemId))
+    .where(and(gt(hotEvents.score, 0), isNotNull(hotEventItems.rank)))
+    .orderBy(desc(hotEvents.score), asc(hotEvents.id), asc(hotEventItems.rank));
+  const events = new Map<
+    string,
+    { id: string; title: string; score: number; lastSeenAt: Date; reports: typeof rows }
+  >();
+  for (const row of rows) {
+    const event = events.get(row.eventId);
+    if (event) event.reports.push(row);
+    else {
+      events.set(row.eventId, {
+        id: row.eventId,
+        title: row.eventTitle,
+        score: row.score,
+        lastSeenAt: row.lastSeenAt,
+        reports: [row],
+      });
+    }
+  }
+  return [...events.values()];
+}
+
+/** Record the events this rule has not alerted on yet and return their IDs. */
+export function claimHotEvents(ruleId: string, eventIds: string[]) {
+  return db.transaction(async (tx) => {
+    const seen = await tx
+      .selectDistinct({ eventId: hotEventItems.eventId })
+      .from(ruleHotHits)
+      .innerJoin(hotEventItems, eq(hotEventItems.itemId, ruleHotHits.itemId))
+      .where(and(eq(ruleHotHits.ruleId, ruleId), inArray(hotEventItems.eventId, eventIds)));
+    const known = new Set(seen.map((row) => row.eventId));
+    const items = await tx
+      .select({ itemId: hotEventItems.itemId })
+      .from(hotEventItems)
+      .where(inArray(hotEventItems.eventId, eventIds));
+    // Known events are topped up too, so coverage that later splits off stays quiet.
+    if (items.length) {
+      await tx
+        .insert(ruleHotHits)
+        .values(items.map(({ itemId }) => ({ ruleId, itemId })))
+        .onConflictDoNothing();
+    }
+    return eventIds.filter((id) => !known.has(id));
+  });
 }
 
 /** JSON recordsets keep the parameter count independent of subscriber and item counts. */
@@ -208,26 +262,4 @@ export function previewArticles(userId: string, since: Date, offset: number, lim
     .orderBy(desc(articles.sortAt), desc(articles.id))
     .offset(offset)
     .limit(limit);
-}
-
-export function previewHotItems() {
-  const latest = db
-    .selectDistinctOn([hotSnapshots.sourceKey], { id: hotSnapshots.id })
-    .from(hotSnapshots)
-    .orderBy(hotSnapshots.sourceKey, desc(hotSnapshots.capturedAt), desc(hotSnapshots.id))
-    .as("latest");
-  return db
-    .select({
-      id: hotItems.id,
-      title: hotItems.title,
-      url: hotItems.url,
-      content: hotItems.desc,
-      hotSource: hotItems.sourceKey,
-      source: hotItems.sourceKey,
-      at: hotItems.lastSeenAt,
-    })
-    .from(latest)
-    .innerJoin(hotRanks, eq(hotRanks.snapshotId, latest.id))
-    .innerJoin(hotItems, eq(hotItems.id, hotRanks.itemId))
-    .orderBy(desc(hotItems.lastSeenAt), hotRanks.rank, hotItems.id);
 }

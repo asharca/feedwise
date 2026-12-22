@@ -11,7 +11,8 @@ import {
   readCurrentReports,
   readDueFollows,
 } from "@/lib/db/queries/hot-events";
-import { followMessage, notifyEventFollowers } from "@/lib/hot/follows";
+import { followMessage } from "@/lib/hot/event-message";
+import { notifyEventFollowers } from "@/lib/hot/follows";
 import { enqueueNotification } from "@/lib/jobs/queues/notify";
 
 const now = new Date("2026-12-22T12:00:00Z");
@@ -59,7 +60,7 @@ it("links to the event and summarizes long updates", () => {
   vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://feedwise.test/");
   const message = followMessage(
     { id: "e1", title: "事件" },
-    Array.from({ length: 7 }, (_, i) => ({ sourceKey: "bbc", title: `t${i}` })),
+    Array.from({ length: 7 }, (_, i) => ({ hotSource: "bbc", title: `t${i}` })),
   );
   vi.unstubAllEnvs();
   expect(message.url).toBe("https://feedwise.test/hot/events/e1");

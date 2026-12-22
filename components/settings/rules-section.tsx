@@ -24,6 +24,7 @@ import {
 import type { RuleDto } from "@/components/settings/types";
 import { apiFetch } from "@/lib/query/api";
 import { queryKeys } from "@/lib/query/keys";
+import { heatLabel } from "@/lib/rules/heat";
 import { cn } from "@/lib/utils";
 
 export function RulesSection() {
@@ -117,7 +118,7 @@ export function RulesSection() {
             自动化规则
           </CardTitle>
           <CardDescription>
-            按顺序自动处理新入库文章或热榜条目：标记已读、加星、隐藏、打标签、抓取全文或推送通知
+            自动处理新文章（标记已读、加星、隐藏、打标签、抓取全文、推送），或在感兴趣的热点够热时推送
           </CardDescription>
         </div>
         <Button
@@ -137,7 +138,7 @@ export function RulesSection() {
           <div className="rounded-lg border border-dashed border-border p-6 text-center space-y-2">
             <p className="text-sm font-medium">还没有自动化规则</p>
             <p className="text-xs text-muted-foreground">
-              例如：过滤标题含广告词的文章、将重点订阅源自动抓取全文并加星，或监听热榜关键词并发送推送。
+              例如：过滤标题含广告词的文章、将重点订阅源自动抓取全文并加星，或填写感兴趣的关键词，够热时推送。
             </p>
           </div>
         ) : (
@@ -172,10 +173,11 @@ export function RulesSection() {
                       size="sm"
                       showIcon={false}
                     >
-                      {rule.scope === "hot" ? "热榜" : "文章"}
+                      {rule.scope === "hot" ? "热点" : "文章"}
                     </AnimatedBadge>
                     <span className="text-[11px] text-muted-foreground">
                       {rule.matchMode === "all" ? "全部满足" : "任一满足"}
+                      {rule.scope === "hot" && ` · 热度${heatLabel(rule.minHeat)}`}
                     </span>
                   </div>
                   <p className="text-xs text-muted-foreground truncate">

@@ -2,7 +2,8 @@
 
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { Flame } from "lucide-react";
+import Link from "next/link";
+import { BellRing, Flame } from "lucide-react";
 import { SidebarToggle } from "@/components/layout/sidebar-toggle";
 import { Segmented } from "@/components/ui/segmented";
 import { TooltipProvider } from "@/components/motion/tooltip";
@@ -33,6 +34,15 @@ function HotPageContent() {
           <span className="ml-auto hidden text-xs text-muted-foreground lg:block">
             聚合全球热门话题 · 约每 20–30 分钟更新
           </span>
+          <Link
+            href="/hot?settings=rules"
+            aria-label="兴趣推送"
+            title="设置感兴趣的关键词和热度门槛"
+            className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-lg:ml-auto"
+          >
+            <BellRing aria-hidden="true" className="size-4" />
+            <span className="hidden sm:inline">兴趣推送</span>
+          </Link>
         </header>
         <main className="relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto scrollbar-thin">
           <div className="mx-auto min-w-0 max-w-[100rem] p-4 md:p-6">

@@ -63,7 +63,7 @@ describe("rule validation", () => {
       conditions: [{ field: "title", op: "contains", value: "发布" }],
       actions: [{ type: "markRead" }],
     });
-    expect(wrongAction).toContain("热榜规则仅支持发送通知");
+    expect(wrongAction).toContain("热点规则仅支持发送通知");
 
     const wrongField = validateRuleDraft({
       name: "热榜用作者",

@@ -169,6 +169,13 @@
       "when": 1797909125397,
       "tag": "0023_hot_events",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797911245452,
+      "tag": "0024_rule_min_heat",
+      "breakpoints": true
     }
   ]
 }

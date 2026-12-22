@@ -1,0 +1,1 @@
+ALTER TABLE "rules" ADD COLUMN "min_heat" integer DEFAULT 20 NOT NULL;

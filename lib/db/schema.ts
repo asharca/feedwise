@@ -543,6 +543,8 @@ export const rules = pgTable(
     matchMode: varchar("match_mode", { length: 3 }).$type<RuleMatchMode>().notNull().default("all"),
     conditions: jsonb("conditions").$type<RuleCondition[]>().notNull().default([]),
     actions: jsonb("actions").$type<RuleAction[]>().notNull().default([]),
+    /** Hot scope only: heat an event needs before it alerts. See eventScore. */
+    minHeat: integer("min_heat").notNull().default(20),
     position: integer("position").notNull().default(0),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
@@ -550,7 +552,7 @@ export const rules = pgTable(
   (t) => [index("rules_user_idx").on(t.userId)],
 );
 
-/** Hot items already notified per rule, so a re-ranked item doesn't alert twice. */
+/** Entries of events already notified per rule. Kept by entry so that merged and split events don't alert again. */
 export const ruleHotHits = pgTable(
   "rule_hot_hits",
   {

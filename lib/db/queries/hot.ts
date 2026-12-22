@@ -23,9 +23,6 @@ export interface HotBoardData {
  * Store one fetch. A snapshot is a change of ranking: when the board looks the
  * same as last time only the heat values move, so rank changes keep comparing
  * against the previous distinct ranking instead of a copy of the current one.
- *
- * `newItems` stays empty for a source's first items. They are its baseline, not
- * news, and must not trigger rules.
  */
 export async function saveHotSnapshot(
   sourceKey: string,
@@ -38,11 +35,6 @@ export async function saveHotSnapshot(
       .insert(hotSources)
       .values({ key: sourceKey })
       .onConflictDoUpdate({ target: hotSources.key, set: { key: sourceKey } });
-    const known = await tx
-      .select({ id: hotItems.id })
-      .from(hotItems)
-      .where(eq(hotItems.sourceKey, sourceKey))
-      .limit(1);
     const [latest] = await tx
       .select({ id: hotSnapshots.id })
       .from(hotSnapshots)
@@ -56,19 +48,12 @@ export async function saveHotSnapshot(
           .where(eq(hotRanks.snapshotId, latest.id))
       : [];
 
-    const newItems: Array<
-      Pick<typeof hotItems.$inferSelect, "id" | "sourceKey" | "title" | "url" | "desc">
-    > = [];
     let ids = new Map<string, string>();
     if (items.length > 0) {
-      // Conflicts retain their original PK. Comparing RETURNING with our proposed
-      // UUIDs distinguishes inserts from updates even at identical capture times.
-      const proposed = new Map(items.map((item) => [item.itemKey, crypto.randomUUID()]));
       const stored = await tx
         .insert(hotItems)
         .values(
           items.map((item) => ({
-            id: proposed.get(item.itemKey),
             sourceKey,
             itemKey: item.itemKey,
             title: item.title,
@@ -93,14 +78,6 @@ export async function saveHotSnapshot(
         })
         .returning({ id: hotItems.id, itemKey: hotItems.itemKey });
       ids = new Map(stored.map((item) => [item.itemKey, item.id]));
-      if (known.length > 0) {
-        for (const item of items) {
-          const id = ids.get(item.itemKey)!;
-          if (id === proposed.get(item.itemKey)) {
-            newItems.push({ id, sourceKey, title: item.title, url: item.url, desc: item.desc });
-          }
-        }
-      }
     }
 
     const previous = new Map(latestRanks.map((row) => [row.itemId, row.rank]));
@@ -141,7 +118,7 @@ export async function saveHotSnapshot(
         consecutiveFailures: 0,
       })
       .where(eq(hotSources.key, sourceKey));
-    return { itemCount: items.length, newItems };
+    return { itemCount: items.length };
   });
 }
 

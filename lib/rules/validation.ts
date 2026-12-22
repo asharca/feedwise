@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { compileRegex } from "./evaluate";
+import { DEFAULT_MIN_HEAT } from "./heat";
 
 const condition = z
   .strictObject({
@@ -34,6 +35,7 @@ const definition = z.strictObject({
   matchMode: z.enum(["all", "any"]),
   conditions: z.array(condition),
 });
+const minHeat = z.number().int().min(0).max(1000);
 
 function validFields({ scope, conditions }: z.infer<typeof definition>) {
   return conditions.every(({ field }) =>
@@ -49,13 +51,17 @@ const fields = definition.extend({
   actions: z.array(action),
 });
 
-export const rulePatchSchema = fields.partial();
-export const previewSchema = definition.refine(validFields, "条件字段不适用于此规则范围");
+// No default here: it would reset the stored value on every patch.
+export const rulePatchSchema = fields.extend({ minHeat }).partial();
+export const previewSchema = definition
+  .extend({ minHeat: minHeat.default(DEFAULT_MIN_HEAT) })
+  .refine(validFields, "条件字段不适用于此规则范围");
 export const ruleSchema = fields
+  .extend({ minHeat: minHeat.default(DEFAULT_MIN_HEAT) })
   .refine(validFields, "条件字段不适用于此规则范围")
   .refine(
     (r) => r.scope !== "hot" || r.actions.every((a) => a.type === "notify"),
-    "热榜规则仅支持通知动作",
+    "热点规则仅支持通知动作",
   );
 export type RuleInput = z.infer<typeof ruleSchema>;
 export const reorderSchema = z.strictObject({

@@ -103,6 +103,8 @@ export interface RuleDto {
   matchMode: RuleMatchMode;
   conditions: RuleCondition[];
   actions: RuleAction[];
+  /** Hot scope only. */
+  minHeat: number;
   position: number;
   createdAt: string;
   updatedAt: string;

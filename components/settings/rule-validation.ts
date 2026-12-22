@@ -193,7 +193,7 @@ export function validateRuleDraft(draft: RuleDraftInput): string | null {
     const action = draft.actions[i];
     const indexLabel = `第 ${i + 1} 个动作`;
     if (!allowedActionTypes.includes(action.type)) {
-      return `${indexLabel}「${RULE_ACTION_LABELS[action.type]}」不适用于热榜规则（热榜规则仅支持发送通知）`;
+      return `${indexLabel}「${RULE_ACTION_LABELS[action.type]}」不适用于热点规则（热点规则仅支持发送通知）`;
     }
     if (action.type === "addTag" && !action.tagId.trim()) {
       return `${indexLabel}请选择要添加的标签`;

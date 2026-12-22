@@ -72,7 +72,7 @@ struct HotPushRulesView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("还没有服务端热点推送规则")
                             .font(.subheadline.weight(.medium))
-                        Text("后端每次抓取 22 个热榜源时会自动匹配规则并去重推送。")
+                        Text("热点事件命中关键词且热度较高时推送，每个事件只推一次。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         ScrollView(.horizontal, showsIndicators: false) {
@@ -99,7 +99,7 @@ struct HotPushRulesView: View {
             } header: {
                 Text("服务端热点规则")
             } footer: {
-                Text("命中新上榜条目后自动通过 Bark / iOS APNs / Telegram / 飞书等渠道推送，且自动去重不重复打扰。")
+                Text("至少两个平台都在关注的事件才会推送，热度门槛可在网页端「设置 → 规则」中调整。")
             }
 
             // Local background hot monitor fallback

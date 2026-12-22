@@ -1,14 +1,16 @@
 import {
-  claimHotHits,
+  claimHotEvents,
   enabledHotRules,
   newArticleSubjects,
+  readHotEventSubjects,
   subscriberRules,
   writeArticleActions,
 } from "@/lib/db/queries/rules";
 import { enqueueFullText } from "@/lib/jobs/queues/fulltext";
 import { enqueueNotification } from "@/lib/jobs/queues/notify";
-import { compileRule } from "./evaluate";
-import { notifications, planArticles } from "./plan";
+import { ruleEventsMessage } from "@/lib/hot/event-message";
+import { compileEventRule } from "./evaluate";
+import { notifyChannels, planArticles } from "./plan";
 
 function readerUrl() {
   return `${(process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "")}/reader`;
@@ -35,37 +37,38 @@ export async function applyRulesToNewArticles(feedId: string, articleIds: string
   }
 }
 
-export async function applyRulesToNewHotItems(
-  items: Array<{ id: string; sourceKey: string; title: string; url: string; desc: string | null }>,
-): Promise<void> {
+/** Alert on events that match a rule and are hot enough, once per rule and event. */
+export async function applyRulesToHotEvents(): Promise<void> {
   try {
-    if (!items.length) return;
-    const byId = new Map(
-      items.map((item) => [item.id, { ...item, content: item.desc, hotSource: item.sourceKey }]),
-    );
-    for (const rule of await enabledHotRules()) {
+    const rules = await enabledHotRules();
+    if (!rules.length) return;
+    const events = await readHotEventSubjects();
+    for (const rule of rules) {
       try {
-        const hits = [...byId.values()].filter(compileRule(rule.conditions, rule.matchMode));
+        const matches = compileEventRule(rule.conditions, rule.matchMode);
+        const hits = events.filter(
+          (event) => event.score >= rule.minHeat && matches(event.reports),
+        );
         if (!hits.length) continue;
         const claimed = new Set(
-          (
-            await claimHotHits(
-              rule.id,
-              hits.map((item) => item.id),
-            )
-          ).map((row) => row.id),
+          await claimHotEvents(
+            rule.id,
+            hits.map((event) => event.id),
+          ),
         );
-        const jobs = notifications(
-          rule,
-          hits.filter((item) => claimed.has(item.id)),
-          readerUrl(),
+        const fresh = hits.filter((event) => claimed.has(event.id));
+        if (!fresh.length) continue;
+        const message = ruleEventsMessage(rule.name, fresh);
+        await Promise.all(
+          notifyChannels(rule.actions).map((channelId) =>
+            enqueueNotification({ userId: rule.userId, channelId, message }),
+          ),
         );
-        await Promise.all(jobs.map((job) => enqueueNotification(job)));
       } catch (error) {
         console.error("[rules] hot rule failed", rule.id, error);
       }
     }
   } catch (error) {
-    console.error("[rules] hot batch failed", error);
+    console.error("[rules] hot events failed", error);
   }
 }

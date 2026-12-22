@@ -13,8 +13,8 @@ export const PATCH = withAuth(async (req, { user }, ctx) => {
   const row = await updateRule(
     user.id,
     id,
-    async ({ name, enabled, scope, matchMode, conditions, actions }) =>
-      ruleSchema.parse({ name, enabled, scope, matchMode, conditions, actions, ...patch }),
+    async ({ name, enabled, scope, matchMode, conditions, actions, minHeat }) =>
+      ruleSchema.parse({ name, enabled, scope, matchMode, conditions, actions, minHeat, ...patch }),
   );
   return row ? Response.json({ success: true, data: ruleDto(row) }) : missing();
 });

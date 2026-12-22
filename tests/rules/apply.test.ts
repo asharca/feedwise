@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { applyRulesToNewArticles, applyRulesToNewHotItems } from "@/lib/rules/apply";
+import { applyRulesToHotEvents, applyRulesToNewArticles } from "@/lib/rules/apply";
 import * as queries from "@/lib/db/queries/rules";
 import { enqueueNotification } from "@/lib/jobs/queues/notify";
 import { enqueueFullText } from "@/lib/jobs/queues/fulltext";
@@ -11,7 +11,8 @@ vi.mock("@/lib/db/queries/rules", () => ({
   newArticleSubjects: vi.fn(),
   writeArticleActions: vi.fn(),
   enabledHotRules: vi.fn(),
-  claimHotHits: vi.fn(),
+  readHotEventSubjects: vi.fn(),
+  claimHotEvents: vi.fn(),
 }));
 vi.mock("@/lib/jobs/queues/fulltext", () => ({ enqueueFullText: vi.fn() }));
 vi.mock("@/lib/jobs/queues/notify", () => ({ enqueueNotification: vi.fn() }));
@@ -23,47 +24,73 @@ const rule: typeof rules.$inferSelect = {
   enabled: true,
   position: 0,
   matchMode: "all",
-  conditions: [{ field: "hotSource", op: "equals", value: "source" }],
+  conditions: [{ field: "title", op: "contains", value: "AI" }],
   actions: [{ type: "notify", channelIds: ["c"] }],
+  minHeat: 20,
   updatedAt: new Date(),
   createdAt: new Date(),
 };
+const event = (id: string, score: number, title: string) => ({
+  id,
+  title: `${id} title`,
+  score,
+  lastSeenAt: new Date(),
+  reports: [
+    {
+      eventId: id,
+      eventTitle: `${id} title`,
+      score,
+      lastSeenAt: new Date(),
+      title,
+      url: "https://news.example",
+      content: null,
+      hotSource: "bbc",
+    },
+  ],
+});
 beforeEach(() => vi.resetAllMocks());
 afterEach(() => vi.restoreAllMocks());
 
 describe("ingest integration", () => {
-  it("notifies only hot items whose DB claim succeeded", async () => {
+  it("alerts only on matching events above the rule's heat that it has not claimed", async () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://feedwise.test");
     vi.mocked(queries.enabledHotRules).mockResolvedValue([rule]);
-    vi.mocked(queries.claimHotHits).mockResolvedValue([{ id: "new" }]);
-    const items = ["seen", "new", "new", "other"].map((id) => ({
-      id,
-      sourceKey: id === "other" ? "ignored" : "source",
-      title: id,
-      url: `https://news.example/${id}`,
-      desc: null,
-    }));
-    await applyRulesToNewHotItems(items);
-    expect(queries.claimHotHits).toHaveBeenCalledWith("r", ["seen", "new"]);
+    vi.mocked(queries.readHotEventSubjects).mockResolvedValue([
+      event("other", 90, "Celebrity news"),
+      event("seen", 50, "AI chips"),
+      event("new", 20, "New AI model"),
+      event("cold", 19.9, "AI wedding"),
+    ]);
+    vi.mocked(queries.claimHotEvents).mockResolvedValue(["new"]);
+    await applyRulesToHotEvents();
+    expect(queries.claimHotEvents).toHaveBeenCalledExactlyOnceWith("r", ["seen", "new"]);
     expect(enqueueNotification).toHaveBeenCalledExactlyOnceWith({
       userId: "u",
       channelId: "c",
       message: {
-        title: "new",
-        body: "new",
-        url: items[1].url,
-        deepLink: "feedwise://hot/source?url=https%3A%2F%2Fnews.example%2Fnew",
+        title: "new title",
+        body: "热度 20 · 1 个平台\nBBC World（英国）：New AI model",
+        url: "https://feedwise.test/hot/events/new",
+        deepLink: "feedwise://hot",
         source: "today",
       },
     });
+    vi.unstubAllEnvs();
   });
 
-  it("does not send when no claim is returned", async () => {
+  it("combines several events into one push and stays silent when all were claimed", async () => {
     vi.mocked(queries.enabledHotRules).mockResolvedValue([rule]);
-    vi.mocked(queries.claimHotHits).mockResolvedValue([]);
-    await applyRulesToNewHotItems([
-      { id: "seen", sourceKey: "source", title: "t", url: "https://news.example", desc: null },
+    vi.mocked(queries.readHotEventSubjects).mockResolvedValue([
+      event("a", 50, "AI chips"),
+      event("b", 30, "AI model"),
     ]);
-    expect(enqueueNotification).not.toHaveBeenCalled();
+    vi.mocked(queries.claimHotEvents).mockResolvedValueOnce(["a", "b"]).mockResolvedValueOnce([]);
+    await applyRulesToHotEvents();
+    await applyRulesToHotEvents();
+    expect(enqueueNotification).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(enqueueNotification).mock.calls[0][0].message.title).toBe(
+      "「today」有 2 个热点",
+    );
   });
 
   it("passes matching persisted IDs to the article state writer and full-text queue", async () => {
@@ -95,13 +122,10 @@ describe("ingest integration", () => {
     vi.mocked(queries.subscriberRules).mockRejectedValue(new Error("DB unavailable"));
     await expect(applyRulesToNewArticles("feed", ["a"])).resolves.toBeUndefined();
     vi.mocked(queries.enabledHotRules).mockResolvedValue([rule]);
-    vi.mocked(queries.claimHotHits).mockResolvedValue([{ id: "a" }]);
+    vi.mocked(queries.readHotEventSubjects).mockResolvedValue([event("a", 50, "AI")]);
+    vi.mocked(queries.claimHotEvents).mockResolvedValue(["a"]);
     vi.mocked(enqueueNotification).mockRejectedValue(new Error("Redis unavailable"));
-    await expect(
-      applyRulesToNewHotItems([
-        { id: "a", title: "a", sourceKey: "source", url: "https://example.org/", desc: null },
-      ]),
-    ).resolves.toBeUndefined();
+    await expect(applyRulesToHotEvents()).resolves.toBeUndefined();
     expect(log).toHaveBeenCalledTimes(2);
   });
 });

@@ -9,7 +9,7 @@ const h = vi.hoisted(() => ({
   values: [] as Array<{ table: unknown; values: unknown }>,
   conflicts: [] as Array<{ table: unknown; set: Record<string, unknown> }>,
   updates: [] as Array<{ table: unknown; set: unknown }>,
-  /** What the source already has: known items, latest snapshot, its ranks. */
+  /** What the source already has: latest snapshot, its ranks. */
   selects: [] as unknown[][],
 }));
 vi.mock("@/lib/db", () => ({ db: { transaction: h.transaction, insert: h.insert } }));
@@ -49,7 +49,7 @@ beforeEach(() => {
               Array.isArray(values)
                 ? values.map((row) => ({
                     itemKey: row.itemKey,
-                    id: row.itemKey === "https://example.com" ? "item" : row.id,
+                    id: "item",
                   }))
                 : [],
           };
@@ -77,29 +77,9 @@ const item = {
 };
 
 describe("hot transactional storage", () => {
-  it("only returns rule subjects for rows that actually inserted", async () => {
-    h.selects = [[{ id: "item" }]];
-    const fresh = { ...item, itemKey: "https://new.test/", url: "https://new.test/", rank: 1 };
-    const result = await saveHotSnapshot("zhihu", [fresh, item], now);
-    expect(result).toEqual({
-      itemCount: 2,
-      newItems: [
-        {
-          id: expect.any(String),
-          sourceKey: "zhihu",
-          url: fresh.url,
-          title: fresh.title,
-          desc: null,
-        },
-      ],
-    });
-    expect(result.newItems[0].id).not.toBe("item");
-  });
-
   it("stores snapshot, items and ranks atomically and resets source failures", async () => {
-    h.selects = [[{ id: "item" }], [{ id: "old" }], [{ itemId: "item", rank: 5 }]];
-    // The mock returns an existing id, not the newly proposed UUID.
-    expect(await saveHotSnapshot("zhihu", [item], now)).toEqual({ itemCount: 1, newItems: [] });
+    h.selects = [[{ id: "old" }], [{ itemId: "item", rank: 5 }]];
+    expect(await saveHotSnapshot("zhihu", [item], now)).toEqual({ itemCount: 1 });
     expect(h.transaction).toHaveBeenCalledTimes(1);
     expect(h.values).toEqual([
       { table: hotSources, values: { key: "zhihu" } },
@@ -127,13 +107,8 @@ describe("hot transactional storage", () => {
     ).toContain("least(");
   });
 
-  it("treats a source's first items as a baseline, not as news for rules", async () => {
-    const fresh = { ...item, itemKey: "https://new.test/" };
-    expect((await saveHotSnapshot("bbc", [fresh], now)).newItems).toEqual([]);
-  });
-
   it("keeps the snapshot and refreshes heat when the ranking is unchanged", async () => {
-    h.selects = [[{ id: "item" }], [{ id: "old" }], [{ itemId: "item", rank: 2 }]];
+    h.selects = [[{ id: "old" }], [{ itemId: "item", rank: 2 }]];
     await saveHotSnapshot("zhihu", [item], now);
     expect(h.values.some((entry) => entry.table === hotSnapshots)).toBe(false);
     expect(h.values.find((entry) => entry.table === hotRanks)?.values).toEqual([
@@ -144,7 +119,6 @@ describe("hot transactional storage", () => {
 
   it("takes a new snapshot when an entry drops off the board", async () => {
     h.selects = [
-      [{ id: "item" }],
       [{ id: "old" }],
       [
         { itemId: "item", rank: 2 },
@@ -172,7 +146,7 @@ describe("hot transactional storage", () => {
   });
 
   it("records empty snapshots without inserting invalid empty value lists", async () => {
-    expect(await saveHotSnapshot("zhihu", [], now)).toEqual({ itemCount: 0, newItems: [] });
+    expect(await saveHotSnapshot("zhihu", [], now)).toEqual({ itemCount: 0 });
     expect(h.values.map((entry) => entry.table)).toEqual([hotSources, hotSnapshots]);
     expect(h.updates[0].set).toMatchObject({ lastError: null, consecutiveFailures: 0 });
   });

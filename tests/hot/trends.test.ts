@@ -10,6 +10,7 @@ vi.mock("@/lib/db/queries/hot-events", () => ({
   readEventMemberships: vi.fn(),
   saveHotEvents: vi.fn(),
 }));
+vi.mock("@/lib/rules/apply", () => ({ applyRulesToHotEvents: vi.fn() }));
 vi.mock("@/lib/hot/follows", () => ({ notifyEventFollowers: vi.fn() }));
 import * as queries from "@/lib/db/queries/hot";
 import { readEventMemberships, saveHotEvents } from "@/lib/db/queries/hot-events";

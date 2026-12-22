@@ -42,6 +42,7 @@ import type {
 import type { HotBoard } from "@/lib/hot/types";
 import { apiFetch } from "@/lib/query/api";
 import { queryKeys } from "@/lib/query/keys";
+import { DEFAULT_MIN_HEAT, HEAT_LEVELS } from "@/lib/rules/heat";
 import { cn } from "@/lib/utils";
 import { SelectField } from "@/components/ui/select";
 
@@ -61,6 +62,7 @@ function RuleEditorForm({ rule, onClose }: RuleEditorFormProps) {
   const [name, setName] = useState(rule?.name ?? "");
   const [scope, setScope] = useState<RuleScope>(rule?.scope ?? "article");
   const [matchMode, setMatchMode] = useState<RuleMatchMode>(rule?.matchMode ?? "all");
+  const [minHeat, setMinHeat] = useState(rule?.minHeat ?? DEFAULT_MIN_HEAT);
   const [conditions, setConditions] = useState<RuleCondition[]>(
     rule?.conditions.length ? rule.conditions : [createDefaultCondition(rule?.scope ?? "article")],
   );
@@ -99,6 +101,7 @@ function RuleEditorForm({ rule, onClose }: RuleEditorFormProps) {
     mutationFn: (payload: {
       scope: RuleScope;
       matchMode: RuleMatchMode;
+      minHeat: number;
       conditions: RuleCondition[];
     }) =>
       apiFetch<{ matches: RulePreviewMatch[] }>("/api/rules/preview", {
@@ -116,6 +119,7 @@ function RuleEditorForm({ rule, onClose }: RuleEditorFormProps) {
       enabled: boolean;
       scope: RuleScope;
       matchMode: RuleMatchMode;
+      minHeat: number;
       conditions: RuleCondition[];
       actions: RuleAction[];
     }) =>
@@ -158,6 +162,8 @@ function RuleEditorForm({ rule, onClose }: RuleEditorFormProps) {
     const sanitized = sanitizeDraftForScope(nextScope, conditions, actions);
     setConditions(sanitized.conditions);
     setActions(sanitized.actions);
+    // Hot rules are usually a list of interests, any of which should alert.
+    if (nextScope === "hot") setMatchMode("any");
   }
 
   function updateCondition(index: number, patch: Partial<RuleCondition>) {
@@ -219,7 +225,7 @@ function RuleEditorForm({ rule, onClose }: RuleEditorFormProps) {
       return;
     }
     setFormError(null);
-    previewMutation.mutate({ scope, matchMode, conditions });
+    previewMutation.mutate({ scope, matchMode, minHeat, conditions });
   }
 
   function handleSubmit(e: React.FormEvent) {
@@ -235,6 +241,7 @@ function RuleEditorForm({ rule, onClose }: RuleEditorFormProps) {
       enabled: rule?.enabled ?? true,
       scope,
       matchMode,
+      minHeat,
       conditions,
       actions,
     });
@@ -279,7 +286,7 @@ function RuleEditorForm({ rule, onClose }: RuleEditorFormProps) {
               onChange={handleScopeChange}
               options={[
                 { value: "article", label: "文章" },
-                { value: "hot", label: "热榜" },
+                { value: "hot", label: "热点" },
               ]}
               aria-label="作用范围"
             />
@@ -300,6 +307,26 @@ function RuleEditorForm({ rule, onClose }: RuleEditorFormProps) {
             />
           </div>
         </div>
+
+        {scope === "hot" && (
+          <div className="space-y-1.5">
+            <span className="text-xs font-medium text-muted-foreground block">热度门槛</span>
+            <Segmented
+              value={String(minHeat)}
+              onChange={(value) => {
+                setMinHeat(Number(value));
+                previewMutation.reset();
+              }}
+              options={HEAT_LEVELS.map(({ value, label }) => ({ value: String(value), label }))}
+              aria-label="热度门槛"
+            />
+            <p className="text-[11px] text-muted-foreground">
+              {HEAT_LEVELS.find((level) => level.value === minHeat)?.hint ??
+                `热度达到 ${minHeat} 才推送`}
+              。每个事件只推送一次。
+            </p>
+          </div>
+        )}
 
         {/* Conditions */}
         <div className="space-y-2">
@@ -428,7 +455,7 @@ function RuleEditorForm({ rule, onClose }: RuleEditorFormProps) {
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">
-              执行动作{scope === "hot" && "（热榜规则仅支持通知）"}
+              执行动作{scope === "hot" && "（热点规则仅支持通知）"}
             </span>
             <Button
               type="button"
@@ -553,7 +580,7 @@ function RuleEditorForm({ rule, onClose }: RuleEditorFormProps) {
               <p className="text-xs font-medium">预览匹配结果</p>
               <p className="text-[11px] text-muted-foreground">
                 {scope === "hot"
-                  ? "使用当前热榜数据进行试运行（最多显示 20 条）"
+                  ? "使用当前热点事件和所选门槛进行试运行（最多显示 20 条）"
                   : "使用近 7 天的订阅文章进行试运行（最多显示 20 条）"}
               </p>
             </div>

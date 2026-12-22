@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { compileRule } from "@/lib/rules/evaluate";
-import { previewSchema, ruleSchema } from "@/lib/rules/validation";
+import { compileEventRule, compileRule } from "@/lib/rules/evaluate";
+import { previewSchema, rulePatchSchema, ruleSchema } from "@/lib/rules/validation";
 import type { RuleCondition, RuleOperator } from "@/lib/db/schema-types";
 
 const condition = (op: RuleOperator, value: string): RuleCondition => ({
@@ -47,6 +47,37 @@ describe("rule predicates", () => {
   });
 });
 
+describe("event rules", () => {
+  it.each([
+    ["AI", "Iraq commander killed, officials said", false],
+    ["AI", "Ukraine and Thai police", false],
+    ["AI", "OpenAI的AI集体失控", true],
+    ["ai", "消息：国产AI芯片量产", true],
+    ["GPU", "New GPUs announced", true],
+    ["GPT", "GPT5 is out", true],
+    ["chip", "US restricts chipmakers", true],
+    ["chip", "Microchip earnings", false],
+    ["C++", "Modern C++ tips", true],
+    ["芯片", "美国芯片出口法案", true],
+  ])("keyword %s in %s → %s", (value, title, expected) => {
+    expect(compileEventRule([condition("contains", value)], "all")([{ title }])).toBe(expected);
+    expect(compileEventRule([condition("notContains", value)], "all")([{ title }])).toBe(!expected);
+  });
+
+  it("combines all reports of an event, and one excluded report rules it out", () => {
+    const reports = [
+      { title: "US passes chip bill", hotSource: "bbc" },
+      { title: "英伟达丑闻", hotSource: "weibo" },
+    ];
+    const weibo: RuleCondition = { field: "hotSource", op: "equals", value: "weibo" };
+    const test = (...conditions: RuleCondition[]) => compileEventRule(conditions, "all")(reports);
+    expect(test(condition("contains", "chip"), weibo)).toBe(true);
+    expect(test(condition("contains", "chip"), condition("notContains", "丑闻"))).toBe(false);
+    expect(test({ ...weibo, op: "notEquals" })).toBe(false);
+    expect(test()).toBe(false);
+  });
+});
+
 describe("rule input validation", () => {
   const base = {
     scope: "article",
@@ -85,5 +116,10 @@ describe("rule input validation", () => {
         conditions: [{ field: "hotSource", op: "equals", value: "a" }],
       }).success,
     ).toBe(false);
+  });
+  it("defaults the heat on create but leaves it alone on patch", () => {
+    expect(ruleSchema.parse(base).minHeat).toBe(20);
+    expect(rulePatchSchema.parse({ enabled: false })).toEqual({ enabled: false });
+    expect(ruleSchema.safeParse({ ...base, minHeat: -1 }).success).toBe(false);
   });
 });
