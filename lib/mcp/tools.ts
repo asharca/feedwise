@@ -4,10 +4,14 @@ import type * as queries from "@/lib/db/queries/mcp";
 import type { getHotBoards } from "@/lib/hot/boards";
 import type { HotTrending } from "@/lib/hot/types";
 import { CONTENT_VIEWS } from "@/lib/db/schema-types";
-import { assertFetchableUrl } from "@/lib/net/safe-fetch";
+import { traceToolCall, type ChatTrace } from "@/lib/ai/chat-trace";
+import type { searchRsshubRoutes } from "@/lib/feeds/rsshub";
+import type { subscribeReachableFeed } from "@/lib/feeds/subscribe";
 import { htmlToText } from "@/lib/utils";
 
-export type ToolQueries = Omit<typeof queries, "userIdForEmail"> & {
+export type ToolQueries = Omit<typeof queries, "userIdForEmail" | "subscribeFeed"> & {
+  subscribeFeed: typeof subscribeReachableFeed;
+  rsshubRoutes: typeof searchRsshubRoutes;
   hotBoards: typeof getHotBoards;
   hotTrending: () => Promise<HotTrending>;
 };
@@ -21,17 +25,36 @@ const error = (message: string) => ({
   content: [{ type: "text" as const, text: message }],
 });
 
-// Never expose underlying database errors (which may contain SQL or bind parameters).
-async function result(work: Promise<unknown>) {
-  try {
-    return text(await work);
-  } catch (cause) {
-    console.error("[mcp] Tool failed", cause);
-    return error("工具执行失败");
-  }
-}
+const FAILED = "工具执行失败";
 
-export function createToolServer(userId: string, q: ToolQueries) {
+/** `onTrace` reports what each call did, for the chat turn the caller's token belongs to. */
+export function createToolServer(
+  userId: string,
+  q: ToolQueries,
+  onTrace?: (trace: ChatTrace) => Promise<void>,
+) {
+  // Never expose underlying database errors (which may contain SQL or bind parameters).
+  async function attempt<T>(
+    name: string,
+    args: Record<string, unknown>,
+    work: Promise<T>,
+  ): Promise<{ value: T } | { error: string }> {
+    const outcome = await work.then(
+      (value) => ({ value }),
+      (cause: unknown) => {
+        console.error("[mcp] Tool failed", cause);
+        return { error: FAILED };
+      },
+    );
+    await onTrace?.(traceToolCall(name, args, outcome)).catch((cause: unknown) =>
+      console.error("[mcp] Chat trace failed", cause),
+    );
+    return outcome;
+  }
+  async function result(name: string, args: Record<string, unknown>, work: Promise<unknown>) {
+    const outcome = await attempt(name, args, work);
+    return "error" in outcome ? error(outcome.error) : text(outcome.value);
+  }
   const server = new McpServer({ name: "feedwise", version: "0.1.0" });
   server.registerTool(
     "search_articles",
@@ -39,7 +62,7 @@ export function createToolServer(userId: string, q: ToolQueries) {
       description: "Search articles in your subscriptions.",
       inputSchema: { query: z.string().trim().min(1).max(500), limit },
     },
-    ({ query, limit }) => result(q.searchArticles(userId, query, limit)),
+    (args) => result("search_articles", args, q.searchArticles(userId, args.query, args.limit)),
   );
   server.registerTool(
     "list_articles",
@@ -53,27 +76,32 @@ export function createToolServer(userId: string, q: ToolQueries) {
         limit,
       },
     },
-    (filters) => result(q.listArticles(userId, filters)),
+    (args) => result("list_articles", args, q.listArticles(userId, args)),
   );
   server.registerTool(
     "get_article",
     { description: "Read a subscribed article as plain text.", inputSchema: { id } },
-    async ({ id }) => {
-      const article = await q.getArticle(userId, id).catch((cause) => {
+    async (args) => {
+      // A missing article is the model's wrong ID, not a failed tool.
+      const article = await q.getArticle(userId, args.id).catch((cause: unknown) => {
         console.error("[mcp] Article lookup failed", cause);
         return undefined;
       });
-      if (!article) return error(article === null ? "未找到文章" : "工具执行失败");
+      if (!article) return error(article === null ? "未找到文章" : FAILED);
       const { fullContentHtml, contentHtml, contentText, ...metadata } = article;
-      return text({
-        ...metadata,
-        content:
-          htmlToText(fullContentHtml ?? "") ||
-          contentText ||
-          htmlToText(contentHtml ?? "") ||
-          metadata.summary ||
-          "",
-      });
+      return result(
+        "get_article",
+        args,
+        Promise.resolve({
+          ...metadata,
+          content:
+            htmlToText(fullContentHtml ?? "") ||
+            contentText ||
+            htmlToText(contentHtml ?? "") ||
+            metadata.summary ||
+            "",
+        }),
+      );
     },
   );
   server.registerTool(
@@ -86,23 +114,47 @@ export function createToolServer(userId: string, q: ToolQueries) {
         starred: z.boolean().optional(),
       },
     },
-    ({ ids, read, starred }) =>
-      read === undefined && starred === undefined
+    (args) =>
+      args.read === undefined && args.starred === undefined
         ? error("请指定 read 或 starred")
-        : result(q.markArticles(userId, ids, read, starred)),
+        : result("mark_articles", args, q.markArticles(userId, args.ids, args.read, args.starred)),
   );
   server.registerTool(
     "list_feeds",
     { description: "List subscribed feeds and folder names.", inputSchema: {} },
-    () => result(q.listFeeds(userId)),
+    () => result("list_feeds", {}, q.listFeeds(userId)),
+  );
+  server.registerTool(
+    "search_rsshub_routes",
+    {
+      description:
+        "Search RSSHub routes by site, platform or topic (e.g. 'github', 'bilibili'). Use it before subscribing to an RSSHub route to get the exact path and parameters.",
+      inputSchema: {
+        query: z.string().trim().min(1).max(200),
+        limit: z.number().int().min(1).max(20).default(10),
+      },
+    },
+    (args) => result("search_rsshub_routes", args, q.rsshubRoutes(args.query, args.limit)),
   );
   server.registerTool(
     "subscribe_feed",
     {
-      description: "Subscribe to a public feed; folder is an optional folder name.",
-      inputSchema: { url: z.url().max(4096), folder: z.string().trim().min(1).max(255).optional() },
+      description:
+        "Subscribe to a public feed URL or an RSSHub path such as '/github/trending/daily/any'. The feed must be reachable; folder is an optional folder name, created when missing.",
+      inputSchema: {
+        url: z.string().trim().min(1).max(4096),
+        folder: z.string().trim().min(1).max(255).optional(),
+      },
     },
-    ({ url, folder }) => result(q.subscribeFeed(userId, assertFetchableUrl(url).href, folder)),
+    async (args) => {
+      const outcome = await attempt(
+        "subscribe_feed",
+        args,
+        q.subscribeFeed(userId, args.url, args.folder),
+      );
+      if ("error" in outcome) return error(outcome.error);
+      return { ...text(outcome.value), isError: !outcome.value.subscribed };
+    },
   );
   server.registerTool(
     "hot_boards",
@@ -112,12 +164,12 @@ export function createToolServer(userId: string, q: ToolQueries) {
         category: z.enum(["all", "news", "tech", "community", "entertainment"]).optional(),
       },
     },
-    ({ category }) => result(q.hotBoards(category)),
+    (args) => result("hot_boards", args, q.hotBoards(args.category)),
   );
   server.registerTool(
     "hot_trending",
     { description: "Show rising and cross-platform trends.", inputSchema: {} },
-    () => result(q.hotTrending()),
+    () => result("hot_trending", {}, q.hotTrending()),
   );
   server.registerTool(
     "related_coverage",
@@ -125,7 +177,7 @@ export function createToolServer(userId: string, q: ToolQueries) {
       description: "Find similar coverage in your other subscriptions.",
       inputSchema: { article_id: id },
     },
-    ({ article_id }) => result(q.relatedCoverage(userId, article_id)),
+    (args) => result("related_coverage", args, q.relatedCoverage(userId, args.article_id)),
   );
   return server;
 }

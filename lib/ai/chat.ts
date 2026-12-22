@@ -2,13 +2,8 @@ import { callChatWithTools, type LlmChatMessage } from "@/lib/digest/llm-chat";
 import { withLlmRetry } from "@/lib/digest/llm-client";
 import type { LlmConfig } from "@/lib/digest/llm-config";
 import { getRsshubBaseUrl } from "@/lib/feeds/rsshub";
-import {
-  createChatTools,
-  type ChatToolActivity,
-  type ChatToolRuntime,
-  type CitedArticle,
-  type MutatedDomain,
-} from "@/lib/ai/chat-tools";
+import { createChatTools, type ChatToolRuntime } from "@/lib/ai/chat-tools";
+import type { ChatTrace } from "@/lib/ai/chat-trace";
 
 const MAX_TOOL_ROUNDS = 6;
 const MAX_HISTORY_MESSAGES = 20;
@@ -18,11 +13,8 @@ export interface ConversationTurn {
   content: string;
 }
 
-export interface AiChatResult {
+export interface AiChatResult extends ChatTrace {
   reply: string;
-  articles: CitedArticle[];
-  activities: ChatToolActivity[];
-  mutatedDomains: MutatedDomain[];
 }
 
 export function buildAiChatSystemPrompt(rsshubBaseUrl: string): string {
@@ -107,8 +99,6 @@ export async function runAiChat(
 
   return {
     reply: finalReply || "已完成操作。",
-    articles: tools.getCitedArticles(),
-    activities: tools.getActivities(),
-    mutatedDomains: tools.getMutatedDomains(),
+    ...tools.getTrace(),
   };
 }

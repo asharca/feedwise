@@ -27,6 +27,7 @@ app/                      Next.js App Router
   globals.css             Global styles
 
 lib/                      Business logic (no Next.js imports)
+  ai/                     AI chat: built-in tool loop, ToolPlane relay, stream events
   articles/               Per-article enrichment (AI summary, tags, full text)
   auth/                   better-auth configuration
   client-api/             Google Reader + Fever protocol handlers
@@ -78,6 +79,7 @@ docs/                     Design specs and architecture decisions
 ## Key Decisions
 
 - **LLM features**: allowed across digest pipeline and Web UI; always opt-in and gated on the user's own API key/config
+- **AI chat through ToolPlane**: the one exception. With `TOOLPLANE_*` set, the deployment's ToolPlane app runs the chat for everyone (`lib/ai/toolplane*.ts`). Its tools reach user data only through an MCP token issued for that user and turn; never send a shared credential
 - **LLM config**: OpenAI-compatible (baseURL + key + model), JSON mode
 - **File size**: prefer small files, single responsibility
 - **Testing**: new modules must have tests (pure functions mockable, fixtures for templates)

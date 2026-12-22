@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowUp,
   CheckCircle2,
@@ -10,47 +9,13 @@ import {
   Loader2,
   RotateCcw,
   Sparkles,
+  Square,
   Wrench,
   XCircle,
 } from "lucide-react";
-import { toast } from "@/lib/toast";
-import { apiFetch } from "@/lib/query/api";
-import { queryKeys } from "@/lib/query/keys";
+import { useAiChat } from "@/lib/hooks/use-ai-chat";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-
-interface CitedArticle {
-  id: string;
-  title: string;
-  feedTitle: string;
-  url: string | null;
-  summary: string;
-}
-
-interface ChatToolActivity {
-  name: string;
-  label: string;
-  status: "ok" | "error";
-  detail?: string;
-}
-
-type MutatedDomain = "feeds" | "folders" | "articles";
-
-interface AiChatResponse {
-  reply: string;
-  articles: CitedArticle[];
-  activities: ChatToolActivity[];
-  mutatedDomains: MutatedDomain[];
-}
-
-interface ChatMessage {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
-  articles?: CitedArticle[];
-  activities?: ChatToolActivity[];
-  isError?: boolean;
-}
 
 interface AiChatDialogProps {
   open: boolean;
@@ -64,23 +29,16 @@ const SUGGESTIONS = [
   "看看我现在订阅了哪些源",
 ] as const;
 
-let messageSeq = 0;
-function nextMessageId(): string {
-  messageSeq += 1;
-  return `msg-${Date.now()}-${messageSeq}`;
-}
-
 export function AiChatDialog({ open, onOpenChange }: AiChatDialogProps) {
   const router = useRouter();
-  const queryClient = useQueryClient();
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const { messages, pending, send, stop, reset } = useAiChat();
   const [input, setInput] = useState("");
   const scrollEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     scrollEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+  }, [messages, pending?.text]);
 
   useEffect(() => {
     if (open) {
@@ -88,73 +46,10 @@ export function AiChatDialog({ open, onOpenChange }: AiChatDialogProps) {
     }
   }, [open]);
 
-  const chatMutation = useMutation({
-    mutationFn: (history: Array<{ role: "user" | "assistant"; content: string }>) =>
-      apiFetch<AiChatResponse>("/api/ai/chat", {
-        method: "POST",
-        json: { messages: history },
-      }),
-    onSuccess: (data) => {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: nextMessageId(),
-          role: "assistant",
-          content: data.reply,
-          articles: data.articles,
-          activities: data.activities,
-        },
-      ]);
-
-      if (data.mutatedDomains.includes("feeds")) {
-        void queryClient.invalidateQueries({ queryKey: queryKeys.feeds.all });
-      }
-      if (data.mutatedDomains.includes("folders")) {
-        void queryClient.invalidateQueries({ queryKey: queryKeys.folders.all });
-      }
-      if (data.mutatedDomains.includes("articles")) {
-        void queryClient.invalidateQueries({ queryKey: queryKeys.articles.all });
-      }
-
-      const addedSub = data.activities.some(
-        (a) => a.name === "subscribe_feed" && a.status === "ok",
-      );
-      if (addedSub) {
-        toast.success("已更新订阅列表");
-      }
-    },
-    onError: (err) => {
-      const msg = err instanceof Error ? err.message : "AI 对话失败";
-      toast.error(msg);
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: nextMessageId(),
-          role: "assistant",
-          content: msg,
-          isError: true,
-        },
-      ]);
-    },
-  });
-
-  function sendMessage(rawText: string) {
-    const text = rawText.trim();
-    if (!text || chatMutation.isPending) return;
-
-    const userMsg: ChatMessage = {
-      id: nextMessageId(),
-      role: "user",
-      content: text,
-    };
-
-    const history = [...messages, userMsg]
-      .filter((m) => !m.isError)
-      .map((m) => ({ role: m.role, content: m.content }));
-
-    setMessages((prev) => [...prev, userMsg]);
+  function sendMessage(text: string) {
+    if (!text.trim() || pending) return;
     setInput("");
-    chatMutation.mutate(history);
+    void send(text);
   }
 
   function handleSubmit(e: React.FormEvent) {
@@ -163,8 +58,7 @@ export function AiChatDialog({ open, onOpenChange }: AiChatDialogProps) {
   }
 
   function handleReset() {
-    if (chatMutation.isPending) return;
-    setMessages([]);
+    reset();
     setInput("");
     inputRef.current?.focus();
   }
@@ -186,7 +80,7 @@ export function AiChatDialog({ open, onOpenChange }: AiChatDialogProps) {
             <button
               type="button"
               onClick={handleReset}
-              disabled={chatMutation.isPending}
+              disabled={Boolean(pending)}
               className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40"
             >
               <RotateCcw className="size-3.5" />
@@ -202,9 +96,7 @@ export function AiChatDialog({ open, onOpenChange }: AiChatDialogProps) {
                 <Sparkles className="size-5" />
               </div>
               <div className="max-w-md space-y-1.5">
-                <p className="text-sm font-medium text-foreground">
-                  你的订阅与阅读助手
-                </p>
+                <p className="text-sm font-medium text-foreground">你的订阅与阅读助手</p>
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   可以聊近期订阅内容、查全网热点，也可以直接让我从 RSSHub 搜索并添加订阅。
                 </p>
@@ -282,9 +174,7 @@ export function AiChatDialog({ open, onOpenChange }: AiChatDialogProps) {
 
                     {msg.articles && msg.articles.length > 0 && (
                       <div className="w-full max-w-[92%] space-y-1.5 pt-0.5">
-                        <p className="text-[11px] font-medium text-muted-foreground">
-                          相关文章
-                        </p>
+                        <p className="text-[11px] font-medium text-muted-foreground">相关文章</p>
                         <div className="space-y-1.5">
                           {msg.articles.map((article) => (
                             <button
@@ -310,10 +200,19 @@ export function AiChatDialog({ open, onOpenChange }: AiChatDialogProps) {
                 ),
               )}
 
-              {chatMutation.isPending && (
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <Loader2 className="size-3.5 animate-spin" />
-                  <span>正在思考并调用工具…</span>
+              {pending && (
+                <div className="flex flex-col items-start gap-2">
+                  {pending.text && (
+                    <div className="max-w-[92%] rounded-2xl rounded-bl-sm border border-border/60 bg-muted/40 px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap text-foreground">
+                      {pending.text}
+                    </div>
+                  )}
+                  {(!pending.text || pending.toolRunning) && (
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <Loader2 className="size-3.5 animate-spin" />
+                      <span>{pending.toolRunning ? "正在调用工具…" : "正在思考…"}</span>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -322,10 +221,7 @@ export function AiChatDialog({ open, onOpenChange }: AiChatDialogProps) {
           )}
         </div>
 
-        <form
-          onSubmit={handleSubmit}
-          className="border-t border-border/60 bg-background px-4 py-3"
-        >
+        <form onSubmit={handleSubmit} className="border-t border-border/60 bg-background px-4 py-3">
           <div className="flex items-end gap-2 rounded-2xl border border-border bg-muted/40 px-3 py-2 focus-within:border-ring">
             <textarea
               ref={inputRef}
@@ -333,7 +229,7 @@ export function AiChatDialog({ open, onOpenChange }: AiChatDialogProps) {
               onChange={(e) => setInput(e.target.value)}
               placeholder="输入消息，例如：「帮我从 RSSHub 订阅阮一峰周刊」…"
               rows={1}
-              disabled={chatMutation.isPending}
+              disabled={Boolean(pending)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault();
@@ -342,18 +238,29 @@ export function AiChatDialog({ open, onOpenChange }: AiChatDialogProps) {
               }}
               className="max-h-32 min-h-[24px] flex-1 resize-none bg-transparent text-sm leading-6 outline-none placeholder:text-muted-foreground disabled:opacity-50"
             />
-            <button
-              type="submit"
-              aria-label="发送消息"
-              disabled={chatMutation.isPending || !input.trim()}
-              className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl bg-foreground text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
-            >
-              {chatMutation.isPending ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <ArrowUp className="size-4" />
-              )}
-            </button>
+            {pending?.turnId ? (
+              <button
+                type="button"
+                aria-label="停止生成"
+                onClick={() => void stop()}
+                className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl bg-foreground text-background transition-opacity hover:opacity-90"
+              >
+                <Square className="size-3 fill-current" />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                aria-label="发送消息"
+                disabled={Boolean(pending) || !input.trim()}
+                className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl bg-foreground text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
+              >
+                {pending ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <ArrowUp className="size-4" />
+                )}
+              </button>
+            )}
           </div>
           <p className="mt-1.5 px-1 text-[11px] text-muted-foreground">
             Enter 发送 · Shift+Enter 换行

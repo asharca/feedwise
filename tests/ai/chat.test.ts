@@ -30,15 +30,6 @@ function makeDeps(overrides: Partial<ChatToolDeps> = {}): ChatToolDeps {
     })),
     findFeedByUrl: vi.fn(async () => null),
     preflightFeed: vi.fn(async () => undefined),
-    getOrCreateFolder: vi.fn(async (_userId: string, name: string) => ({
-      id: "folder-uuid-1",
-      name,
-      userId: "user-1",
-      seq: 1,
-      parentId: null,
-      position: 0,
-      createdAt: new Date(),
-    })),
     subscribeFeed: vi.fn(async () => ({
       feedId: "feed-uuid-1",
       subscriptionId: "sub-uuid-1",
@@ -100,11 +91,10 @@ describe("AI chat RSSHub subscribe workflow", () => {
       "https://rsshub.example.com/github/trending/daily/any",
       expect.any(Number),
     );
-    expect(deps.getOrCreateFolder).toHaveBeenCalledWith("user-1", "开源");
     expect(deps.subscribeFeed).toHaveBeenCalledWith(
       "user-1",
       "https://rsshub.example.com/github/trending/daily/any",
-      "folder-uuid-1",
+      "开源",
     );
     expect(deps.enqueueFeedFetch).toHaveBeenCalledWith(
       "feed-uuid-1",
