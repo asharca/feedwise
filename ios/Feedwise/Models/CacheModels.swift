@@ -40,7 +40,7 @@ final class CachedFeed {
         self.feedId = dto.feedId
         self.subscriptionId = dto.id
         self.url = dto.url
-        self.title = dto.title
+        self.title = dto.displayTitle
         self.feedTitle = dto.feedTitle
         self.siteUrl = dto.siteUrl
         self.iconUrl = dto.iconUrl
@@ -59,7 +59,7 @@ final class CachedFeed {
     func update(from dto: MobileFeedDTO) {
         subscriptionId = dto.id
         url = dto.url
-        title = dto.title
+        title = dto.displayTitle
         feedTitle = dto.feedTitle
         siteUrl = dto.siteUrl
         iconUrl = dto.iconUrl

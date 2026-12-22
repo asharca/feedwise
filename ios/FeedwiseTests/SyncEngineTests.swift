@@ -9,6 +9,18 @@ final class SyncEngineTests: XCTestCase {
         AppPreferences.resetSyncState()
     }
 
+    func testBlankFeedNameFallsBackToTheFeedsOwnTitle() throws {
+        func title(feedTitle: String) throws -> String {
+            let json = """
+            {"id": "s", "feedId": "f", "url": "https://example.com/rss", "title": "", "feedTitle": \(feedTitle),
+             "view": "article", "unreadCount": 0, "consecutiveFailures": 0}
+            """
+            return CachedFeed(from: try JSONDecoder().decode(MobileFeedDTO.self, from: Data(json.utf8))).title
+        }
+        XCTAssertEqual(try title(feedTitle: "\"GitHub Trending\""), "GitHub Trending")
+        XCTAssertEqual(try title(feedTitle: "null"), "https://example.com/rss")
+    }
+
     func testDeltaSyncAndOfflineMutationQueue() async throws {
         AppPreferences.resetSyncState()
         let container = try TestServer.makeContainer()

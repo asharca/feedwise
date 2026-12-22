@@ -13,7 +13,13 @@ import { getFeedFetchQueue } from "@/lib/jobs/queue";
 import { CONTENT_VIEWS } from "@/lib/db/schema-types";
 
 const PatchSchema = z.object({
-  customTitle: z.string().max(500).optional(),
+  // Blank means "use the feed's own title", which every reader resolves from NULL.
+  customTitle: z
+    .string()
+    .trim()
+    .max(500)
+    .transform((title) => title || null)
+    .optional(),
   folderId: z.string().uuid().nullable().optional(),
   feedUrl: z.string().url().optional(),
   fetchIntervalMinutes: z.number().int().min(5).max(1440).optional(),

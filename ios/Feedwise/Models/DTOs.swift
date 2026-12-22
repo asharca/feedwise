@@ -109,6 +109,11 @@ struct MobileFeedDTO: Decodable, Identifiable {
     let lastFetchError: String?
     let errorCode: String?
     let consecutiveFailures: Int
+
+    /// Servers without the blank-title fix send "" for a subscription whose name was left empty.
+    var displayTitle: String {
+        [title, feedTitle ?? ""].first { !$0.isEmpty } ?? url
+    }
 }
 
 struct MobileTagDTO: Decodable, Identifiable {
