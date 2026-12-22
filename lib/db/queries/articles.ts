@@ -58,19 +58,22 @@ export interface ArticleFilter {
   view?: ContentView;
 }
 
+/** The part of a list filter that "mark all read" also honours. */
+export type ArticleScope = Pick<ArticleFilter, "feedId" | "folderId" | "since" | "search" | "view">;
+
+/** Requires articles, feeds and subscriptions in the query. */
+function inScope({ feedId, folderId, since, search, view: contentView }: ArticleScope) {
+  return and(
+    contentView ? eq(view, contentView) : undefined,
+    feedId ? eq(articles.feedId, feedId) : undefined,
+    folderId ? eq(subscriptions.folderId, folderId) : undefined,
+    since ? gte(articles.sortAt, since) : undefined,
+    search ? sql`${articles.searchTsv} @@ feedwise_search_query(${search})` : undefined,
+  );
+}
+
 export async function getArticles(userId: string, filter: ArticleFilter = {}) {
-  const {
-    feedId,
-    folderId,
-    tagId,
-    unreadOnly,
-    starredOnly,
-    since,
-    search,
-    limit = 50,
-    cursor,
-    view: filterView,
-  } = filter;
+  const { feedId, tagId, unreadOnly, starredOnly, limit = 50, cursor } = filter;
 
   // Build base query joining through subscriptions to scope to user's feeds
   const rows = await db
@@ -92,9 +95,7 @@ export async function getArticles(userId: string, filter: ArticleFilter = {}) {
       and(
         visibleState,
         beforeCursor(articles.sortAt, cursor),
-        filterView ? eq(view, filterView) : undefined,
-        feedId ? eq(articles.feedId, feedId) : undefined,
-        folderId ? eq(subscriptions.folderId, folderId) : undefined,
+        inScope(filter),
         tagId
           ? sql`exists (
               select 1 from ${articleTags} at
@@ -103,8 +104,6 @@ export async function getArticles(userId: string, filter: ArticleFilter = {}) {
           : undefined,
         unreadOnly ? or(isNull(userArticles.isRead), eq(userArticles.isRead, false)) : undefined,
         starredOnly ? eq(userArticles.isStarred, true) : undefined,
-        since ? gte(articles.sortAt, since) : undefined,
-        search ? sql`${articles.searchTsv} @@ feedwise_search_query(${search})` : undefined,
       ),
     )
     // The feed index uses DESC NULLS LAST; the global index is an ascending
@@ -454,7 +453,7 @@ export async function getEnrichableArticlesByIds(articleIds: string[]): Promise<
 }
 
 /** One statement: a backlog of thousands of rows does not fit into bind parameters. */
-export async function markAllRead(userId: string, feedId?: string, folderId?: string) {
+export async function markAllRead(userId: string, scope: ArticleScope = {}) {
   const now = sql`${new Date().toISOString()}::timestamp`;
   await db
     .insert(userArticles)
@@ -472,6 +471,7 @@ export async function markAllRead(userId: string, feedId?: string, folderId?: st
           updatedAt: now.as("updated_at"),
         })
         .from(articles)
+        .innerJoin(feeds, eq(articles.feedId, feeds.id))
         .innerJoin(
           subscriptions,
           and(eq(subscriptions.feedId, articles.feedId), eq(subscriptions.userId, userId)),
@@ -480,14 +480,7 @@ export async function markAllRead(userId: string, feedId?: string, folderId?: st
           userArticles,
           and(eq(userArticles.articleId, articles.id), eq(userArticles.userId, userId)),
         )
-        .where(
-          and(
-            feedId ? eq(articles.feedId, feedId) : undefined,
-            folderId ? eq(subscriptions.folderId, folderId) : undefined,
-            visibleState,
-            sql`${userArticles.isRead} is not true`,
-          ),
-        ),
+        .where(and(inScope(scope), visibleState, sql`${userArticles.isRead} is not true`)),
     )
     .onConflictDoUpdate({
       target: [userArticles.userId, userArticles.articleId],

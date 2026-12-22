@@ -76,6 +76,18 @@ describe("article query contract", () => {
     expect(queries[1]?.sql).toContain('"read_progress"');
   });
 
+  it("marks read only what the list's view, search and date filter match", async () => {
+    const since = new Date("2026-08-01T00:00:00.000Z");
+    await markAllRead("u", { feedId: cursor.id, view: "picture", search: "rust", since });
+    const [{ sql, params }] = queries;
+    expect(sql).toMatch(
+      /coalesce\("subscriptions"\."view", "feeds"\."default_view", 'article'\) = \$\d+/,
+    );
+    expect(sql).toContain('"search_tsv" @@ feedwise_search_query(');
+    expect(sql).toContain('"articles"."sort_at" >=');
+    expect(params).toEqual(expect.arrayContaining([cursor.id, "picture", "rust"]));
+  });
+
   it("aggregates tag counts in a single grouped subquery scoped to subscriptions", async () => {
     await getUserTagsWithCounts("u");
     const [{ sql }] = queries;

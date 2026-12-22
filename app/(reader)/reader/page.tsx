@@ -9,6 +9,7 @@ import type { ContentView } from "@/lib/db/schema-types";
 import { apiFetch } from "@/lib/query/api";
 import { queryKeys } from "@/lib/query/keys";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { CONTENT_VIEW_LABELS } from "@/components/layout/sidebar/content-view-meta";
 import type { Folder, Subscription } from "@/components/layout/sidebar/types";
 import { ArticleDrawer } from "@/components/article/article-drawer";
 import {
@@ -223,8 +224,8 @@ function ReaderContent() {
 
   const handleMarkAllRead = useCallback(() => {
     if (tagId || navView === "starred" || markAllReadMutation.isPending) return;
-    markAllReadMutation.mutate({ feedId, folderId });
-  }, [feedId, folderId, markAllReadMutation, navView, tagId]);
+    markAllReadMutation.mutate(listFilter);
+  }, [listFilter, markAllReadMutation, navView, tagId]);
 
   const hasActive = Boolean(articleId);
   const detailReady = activeArticle?.id === articleId;
@@ -334,6 +335,10 @@ function ReaderContent() {
             ? "收藏"
             : "全部文章";
 
+  const markAllScope =
+    `「${contentView ? `${viewTitle} · ${CONTENT_VIEW_LABELS[contentView]}` : viewTitle}」` +
+    (effectivePaneSearch ? `中匹配“${effectivePaneSearch}”` : "下");
+
   const listError = articlesQuery.error
     ? articlesQuery.error instanceof Error
       ? articlesQuery.error.message
@@ -401,7 +406,7 @@ function ReaderContent() {
         open={markAllConfirmOpen}
         onOpenChange={setMarkAllConfirmOpen}
         title="全部标为已读"
-        description={`确定将「${viewTitle}」下的未读文章全部标为已读吗？`}
+        description={`确定将${markAllScope}的未读文章全部标为已读吗？`}
         confirmLabel="全部标为已读"
         loading={markAllReadMutation.isPending}
         onConfirm={() => {

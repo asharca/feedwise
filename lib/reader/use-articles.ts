@@ -209,23 +209,24 @@ export function useArticleToggleMutation() {
   });
 }
 
-/** Mark-all-read mutation: invalidates articles + feeds + dashboard on success. */
+/** Marks everything the given list matches as read, including pages not loaded yet. */
 export function useMarkAllReadMutation() {
   const queryClient = useQueryClient();
 
-  return useMutation<void, Error, { feedId?: string; folderId?: string }>({
+  return useMutation<void, Error, ArticleListFilter>({
     mutationFn: (scope) => markAllArticlesRead(scope),
     onSuccess: (_data, scope) => {
-      const cached = queryClient.getQueriesData({ queryKey: queryKeys.articles.all });
-      for (const [key, data] of cached) {
-        if (!isCursorInfiniteData(data)) continue;
-        const updated = markAllInPagesRead(data);
-        if (updated !== data) queryClient.setQueryData(key, updated);
-      }
+      queryClient.setQueryData<InfiniteData<CursorPage<ArticleListItem>>>(
+        queryKeys.articles.list(scope as Record<string, unknown>),
+        markAllInPagesRead,
+      );
       void queryClient.invalidateQueries({ queryKey: queryKeys.articles.all });
       void queryClient.invalidateQueries({ queryKey: queryKeys.feeds.all });
       void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all });
-      dispatchMarkAllRead(scope.feedId, scope.folderId);
+      // Narrower scopes leave unread articles behind; the feeds refetch brings the real counts.
+      if (!scope.view && !scope.since && !scope.search) {
+        dispatchMarkAllRead(scope.feedId, scope.folderId);
+      }
       toast.success("已全部标记为已读");
     },
     onError: (err) => {
