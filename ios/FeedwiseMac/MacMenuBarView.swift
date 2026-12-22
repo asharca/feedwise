@@ -9,7 +9,7 @@ final class MacStatusBarController: NSObject, NSPopoverDelegate {
     static let showMenuBarExtraKey = "feedwise.showMenuBarExtra"
 
     var authManager: AuthManager?
-    var workspace: MacWorkspace?
+    var workspace: ReadingWorkspace?
     var modelContainer: ModelContainer?
     var openMainWindowAction: (() -> Void)?
 
@@ -18,7 +18,7 @@ final class MacStatusBarController: NSObject, NSPopoverDelegate {
     private var lastDisplayedUnread: Int = -1
     private var isStarted = false
 
-    func prepare(authManager: AuthManager, workspace: MacWorkspace, modelContainer: ModelContainer) {
+    func prepare(authManager: AuthManager, workspace: ReadingWorkspace, modelContainer: ModelContainer) {
         self.authManager = authManager
         self.workspace = workspace
         self.modelContainer = modelContainer
@@ -175,7 +175,7 @@ final class MacStatusBarController: NSObject, NSPopoverDelegate {
 
 struct MacMenuBarView: View {
     @Bindable var authManager: AuthManager
-    let workspace: MacWorkspace
+    let workspace: ReadingWorkspace
     @Bindable var syncEngine: SyncEngine
     let onOpenMainWindow: () -> Void
     let onOpenSettings: () -> Void

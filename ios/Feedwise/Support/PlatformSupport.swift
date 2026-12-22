@@ -16,27 +16,11 @@ extension Color {
         #endif
     }
 
-    static var fwTertiaryBackground: Color {
-        #if os(iOS)
-        Color(.tertiarySystemBackground)
-        #elseif os(macOS)
-        Color(nsColor: .windowBackgroundColor)
-        #endif
-    }
-
     static var fwTertiaryFill: Color {
         #if os(iOS)
         Color(.tertiarySystemFill)
         #elseif os(macOS)
         Color.primary.opacity(0.08)
-        #endif
-    }
-
-    static var fwSeparator: Color {
-        #if os(iOS)
-        Color(.separator)
-        #elseif os(macOS)
-        Color(nsColor: .separatorColor)
         #endif
     }
 }
@@ -49,14 +33,6 @@ extension ToolbarItemPlacement {
         .topBarTrailing
         #elseif os(macOS)
         .primaryAction
-        #endif
-    }
-
-    static var fwLeading: ToolbarItemPlacement {
-        #if os(iOS)
-        .topBarLeading
-        #elseif os(macOS)
-        .navigation
         #endif
     }
 }
@@ -126,6 +102,16 @@ extension View {
         #endif
     }
 
+    /// Text that reads as a link and performs an action.
+    @ViewBuilder
+    func fwLinkButton() -> some View {
+        #if os(iOS)
+        self.buttonStyle(.borderless)
+        #elseif os(macOS)
+        self.buttonStyle(.link)
+        #endif
+    }
+
     @ViewBuilder
     func fwURLInput() -> some View {
         #if os(iOS)
@@ -158,15 +144,6 @@ extension View {
             .autocorrectionDisabled()
         #else
         self.autocorrectionDisabled()
-        #endif
-    }
-
-    @ViewBuilder
-    func fwMediumSheet() -> some View {
-        #if os(iOS)
-        self.presentationDetents([.medium])
-        #elseif os(macOS)
-        self.frame(minWidth: 420, minHeight: 220)
         #endif
     }
 

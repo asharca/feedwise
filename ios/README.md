@@ -2,8 +2,10 @@
 
 本目录包含共享 SwiftData 数据层、增量同步引擎与阅读进度策略的原生 SwiftUI 多平台客户端工程：
 
-- **`Feedwise`**（iOS 17+，iPhone + iPad，含分享扩展 `FeedwiseShareExtension` 与小组件 `FeedwiseWidgets`）
-- **`FeedwiseMac`**（macOS 14+，独立的三栏阅读界面、菜单栏未读数、设置窗口与阅读快捷键；界面在 `FeedwiseMac/`，与 iOS 共用模型、同步和网络层）
+- **`Feedwise`**（iOS 17+，iPhone 为标签页布局，iPad 为三栏布局，含分享扩展 `FeedwiseShareExtension` 与小组件 `FeedwiseWidgets`）
+- **`FeedwiseMac`**（macOS 14+，三栏阅读界面、菜单栏未读数、设置窗口与阅读快捷键）
+
+两端共用模型、同步和网络层，以及 `Feedwise/Reading/` 中的文章列表、阅读器与导航状态（`ReadingWorkspace`）；iOS 专属界面在 `Feedwise/Views/` 的 `Main`、`Reader`、`Settings` 中，macOS 专属界面在 `FeedwiseMac/`。
 
 ## 使用 Xcode 构建
 
@@ -19,7 +21,9 @@ open Feedwise.xcodeproj
 - 构建 **macOS**：选择 Scheme **`FeedwiseMac`**，目标选 `My Mac`，运行 `⌘R`（测试用 `⌘U` 运行 `FeedwiseMacTests`）。
 - 构建 **iOS**：选择 Scheme **`Feedwise`**，选择模拟器或真机运行（测试用 `FeedwiseTests`）。
 
-## macOS 快捷键
+## 快捷键
+
+带 `⌘` 的快捷键在外接键盘的 iPad 上同样可用（设置除外），单键快捷键仅限 macOS。
 
 | 操作 | 快捷键 |
 | --- | --- |
@@ -35,7 +39,7 @@ open Feedwise.xcodeproj
 | 前往：未读 / 全部 / 星标 / 热榜 / AI 助手 / 每日精选 / 行情 | `⌘1` – `⌘7` |
 | 搜索当前列表 / 设置 | `⌘F` / `⌘,` |
 
-未读列表里读过的文章会留在原位，切换栏目或按 `⌘R` 后才移除。
+未读列表里读过的文章会留在原位，切换栏目、重新进入列表或刷新（`⌘R` / 下拉）后才移除。
 
 ## 推送说明（APNs / 本地提醒）
 

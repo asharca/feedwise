@@ -1,7 +1,10 @@
-#if os(macOS)
-import AppKit
 import Observation
 import WebKit
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
 
 /// Owns the one web view that every article is shown in, along with its loading and scroll state.
 @MainActor
@@ -19,6 +22,12 @@ final class ArticleReader: NSObject {
     private(set) var progress: Double = 0
     private(set) var resumedPercent: Int?
     private(set) var errorMessage: String?
+    /// A passing remark that clears itself.
+    private(set) var notice: String?
+    #if os(iOS)
+    /// A tapped link, for the view to show in the in-app browser.
+    var linkToOpen: IdentifiableURL?
+    #endif
 
     var style = AppPreferences.readerStyle {
         didSet {
@@ -28,7 +37,9 @@ final class ArticleReader: NSObject {
         }
     }
 
-    @ObservationIgnored let webView: WKWebView
+    /// Created on first use: the reader itself is made before the app has finished launching, and
+    /// on iOS a web view from that early crashes on the first touch.
+    @ObservationIgnored private(set) lazy var webView = makeWebView()
     private let apiClient: APIClient
     private let syncEngine: SyncEngine
     @ObservationIgnored private var baseURL: URL?
@@ -43,35 +54,55 @@ final class ArticleReader: NSObject {
     init(apiClient: APIClient, syncEngine: SyncEngine) {
         self.apiClient = apiClient
         self.syncEngine = syncEngine
+        super.init()
+    }
+
+    private func makeWebView() -> WKWebView {
         let configuration = WKWebViewConfiguration()
+        #if os(iOS)
+        configuration.allowsInlineMediaPlayback = true
+        #endif
         configuration.userContentController.addUserScript(
             WKUserScript(source: Self.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
         )
-        webView = WKWebView(frame: .zero, configuration: configuration)
-        super.init()
         configuration.userContentController.add(self, name: Self.handlerName)
+        let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = self
+        #if os(macOS)
         webView.allowsMagnification = true
         webView.setValue(false, forKey: "drawsBackground")
+        #else
+        webView.isOpaque = false
+        webView.backgroundColor = .clear
+        #endif
+        return webView
     }
 
     // MARK: - Opening
 
     func open(_ newArticle: CachedArticle) {
-        guard newArticle.id != article?.id else { return }
-        flushProgress()
-        reset()
-        article = newArticle
         if !newArticle.isRead {
             syncEngine.updateArticleState(newArticle, isRead: true)
         }
+        guard newArticle.id != article?.id else {
+            // Opened again after its body failed to load.
+            if !isLoading { loadContentIfNeeded(of: newArticle) }
+            return
+        }
+        flushProgress()
+        reset()
+        article = newArticle
         let resume = ReadProgressPolicy.resumeProgress(from: newArticle.readProgress)
         progress = resume
         render(restoring: resume, notify: true)
-        if needsContent(newArticle) {
-            isLoading = newArticle.contentHtml == nil
-            Task { await loadContent(of: newArticle) }
-        }
+        loadContentIfNeeded(of: newArticle)
+    }
+
+    private func loadContentIfNeeded(of target: CachedArticle) {
+        guard needsContent(target) else { return }
+        isLoading = target.contentHtml == nil
+        errorMessage = nil
+        Task { await loadContent(of: target) }
     }
 
     func close() {
@@ -101,10 +132,13 @@ final class ArticleReader: NSObject {
         isSummarizing = false
         progress = 0
         resumedPercent = nil
+        notice = nil
         errorMessage = nil
         pendingRestore = nil
         hasScrolled = false
+        #if os(macOS)
         webView.magnification = 1
+        #endif
     }
 
     private func needsContent(_ article: CachedArticle) -> Bool {
@@ -288,10 +322,21 @@ final class ArticleReader: NSObject {
     private func didRestore(to value: Double) {
         guard let percent = ReadProgressPolicy.inProgressPercent(from: value) else { return }
         resumedPercent = percent
+        clearBannersLater()
+    }
+
+    func announce(_ text: String) {
+        notice = text
+        clearBannersLater()
+    }
+
+    private func clearBannersLater() {
         bannerTask?.cancel()
         bannerTask = Task {
             try? await Task.sleep(for: .seconds(4))
-            if !Task.isCancelled { resumedPercent = nil }
+            guard !Task.isCancelled else { return }
+            resumedPercent = nil
+            notice = nil
         }
     }
 
@@ -390,11 +435,19 @@ extension ArticleReader: WKNavigationDelegate, WKScriptMessageHandler {
         switch action.navigationType {
         case .linkActivated:
             guard let url = action.request.url, !isInPageLink(url) else { return decisionHandler(.allow) }
+            #if os(macOS)
             if ["http", "https", "mailto"].contains(url.scheme?.lowercased()) {
                 let configuration = NSWorkspace.OpenConfiguration()
                 configuration.activates = !action.modifierFlags.contains(.command)
                 NSWorkspace.shared.open(url, configuration: configuration)
             }
+            #else
+            switch url.scheme?.lowercased() {
+            case "http", "https": linkToOpen = IdentifiableURL(url: url)
+            case "mailto": UIApplication.shared.open(url)
+            default: break
+            }
+            #endif
             decisionHandler(.cancel)
         case .reload, .backForward, .formSubmitted, .formResubmitted:
             // These would replace the article with the live site.
@@ -414,4 +467,3 @@ extension ArticleReader: WKNavigationDelegate, WKScriptMessageHandler {
         return withoutFragment(url) == withoutFragment(baseURL)
     }
 }
-#endif

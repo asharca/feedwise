@@ -1,11 +1,13 @@
-#if os(macOS)
 import SwiftUI
 import WebKit
 
 /// Hosts the shared web view. The container is disposable; the web view moves to the newest one.
-private struct ReaderWebHost: NSViewRepresentable {
+private struct ReaderWebHost {
     let webView: WKWebView
+}
 
+#if os(macOS)
+extension ReaderWebHost: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView {
         let container = NSView()
         webView.frame = container.bounds
@@ -16,36 +18,62 @@ private struct ReaderWebHost: NSViewRepresentable {
 
     func updateNSView(_ container: NSView, context: Context) {}
 }
+#else
+extension ReaderWebHost: UIViewRepresentable {
+    func makeUIView(context: Context) -> UIView {
+        let container = UIView()
+        webView.frame = container.bounds
+        webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        container.addSubview(webView)
+        return container
+    }
 
-struct MacReaderView: View {
+    func updateUIView(_ container: UIView, context: Context) {}
+}
+#endif
+
+struct ReaderView: View {
     @Bindable var reader: ArticleReader
+
+    #if os(macOS)
+    private static let background = Color(nsColor: .textBackgroundColor)
+    private static let emptyHint = "按空格键连续阅读未读文章，J / K 切换上下篇。"
+    #else
+    private static let background = Color(.systemBackground)
+    private static let emptyHint = "从左侧列表中打开。"
+    #endif
 
     var body: some View {
         ZStack {
             ReaderWebHost(webView: reader.webView)
                 .opacity(reader.article == nil ? 0 : 1)
+                #if os(iOS)
+                .ignoresSafeArea()
+                #endif
             if reader.article == nil {
                 ContentUnavailableView {
                     Label("选择一篇文章", systemImage: "doc.richtext")
                 } description: {
-                    Text("按空格键连续阅读未读文章，J / K 切换上下篇。")
+                    Text(Self.emptyHint)
                 }
             } else if reader.isLoading {
                 ProgressView().controlSize(.small)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(nsColor: .textBackgroundColor))
+        .background(Self.background)
         .overlay(alignment: .top) { progressBar }
         .overlay(alignment: .bottom) {
             VStack(spacing: 8) {
                 if let error = reader.errorMessage { errorBanner(error) }
+                if let notice = reader.notice { Banner { Text(notice).foregroundStyle(.secondary) } }
                 if let percent = reader.resumedPercent { resumeBanner(percent) }
                 SpeechControls(reader: reader)
             }
             .padding(.bottom, 16)
             .animation(.easeOut(duration: 0.2), value: reader.resumedPercent)
             .animation(.easeOut(duration: 0.2), value: reader.errorMessage)
+            .animation(.easeOut(duration: 0.2), value: reader.notice)
         }
     }
 
@@ -64,7 +92,7 @@ struct MacReaderView: View {
     private func resumeBanner(_ percent: Int) -> some View {
         Banner {
             Text("已回到上次读到的 \(percent)%").foregroundStyle(.secondary).monospacedDigit()
-            Button("从头阅读") { reader.restartFromTop() }.buttonStyle(.link)
+            Button("从头阅读") { reader.restartFromTop() }.fwLinkButton()
         }
     }
 
@@ -113,9 +141,17 @@ private struct SpeechControls: View {
     }
 }
 
-/// Typography controls, shared by the toolbar popover and the settings window.
+/// Typography controls, shown from the reader and in settings.
 struct ReaderStyleControls: View {
     @Bindable var reader: ArticleReader
+
+    private static var hasRoomForMargins: Bool {
+        #if os(macOS)
+        true
+        #else
+        UIDevice.current.userInterfaceIdiom == .pad
+        #endif
+    }
 
     var body: some View {
         Picker("字体", selection: $reader.style.usesSerif) {
@@ -130,9 +166,10 @@ struct ReaderStyleControls: View {
         LabeledContent("行距") {
             Slider(value: $reader.style.lineHeight, in: 1.4...2.1)
         }
-        LabeledContent("版面宽度") {
-            Slider(value: $reader.style.contentWidth, in: 520...1000)
+        if Self.hasRoomForMargins {
+            LabeledContent("版面宽度") {
+                Slider(value: $reader.style.contentWidth, in: 520...1000)
+            }
         }
     }
 }
-#endif

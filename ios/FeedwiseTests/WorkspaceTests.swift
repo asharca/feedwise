@@ -1,19 +1,18 @@
-#if os(macOS)
 import SwiftData
 import XCTest
 @testable import Feedwise
 
 @MainActor
-final class MacWorkspaceTests: XCTestCase {
+final class WorkspaceTests: XCTestCase {
     private var container: ModelContainer!
     private var server: TestServer!
-    private var workspace: MacWorkspace!
+    private var workspace: ReadingWorkspace!
 
     override func setUp() async throws {
         container = try TestServer.makeContainer()
         server = TestServer(feeds: ["news": "article", "photos": "picture"])
         let client = TestServer.makeClient()
-        workspace = MacWorkspace(
+        workspace = ReadingWorkspace(
             apiClient: client,
             syncEngine: SyncEngine(apiClient: client, modelContext: container.mainContext),
             modelContext: container.mainContext
@@ -22,6 +21,8 @@ final class MacWorkspaceTests: XCTestCase {
     }
 
     override func tearDown() async throws {
+        // Or they would reach the next test's server.
+        await workspace.syncEngine.flushMutations()
         MockURLProtocol.handler = nil
         AppPreferences.resetSyncState()
     }
@@ -96,6 +97,58 @@ final class MacWorkspaceTests: XCTestCase {
         XCTAssertEqual(workspace.selectedArticleId, "a197")
     }
 
+    func testOtherPagesLeaveTheListAndArticleInPlace() async throws {
+        server.addArticles(3, feed: "news")
+        await workspace.syncEngine.sync()
+        workspace.selectArticle(id: "a2")
+        workspace.select(.hot)
+        XCTAssertNil(workspace.markAllReadScope)
+        workspace.select(.reader(.unread))
+        XCTAssertEqual(workspace.selectedArticleId, "a2")
+        XCTAssertEqual(listed, [3, 2, 1])
+    }
+
+    func testEnteringTheSameListAgainClearsOutReadArticles() async throws {
+        server.addArticles(3, feed: "news")
+        await workspace.syncEngine.sync()
+        workspace.enter(.reader(.unread))
+        workspace.selectArticle(id: "a2")
+        workspace.closeArticle()
+        XCTAssertEqual(listed, [3, 2, 1])
+        workspace.enter(.reader(.unread))
+        XCTAssertEqual(listed, [3, 1])
+    }
+
+    func testClosingACitedArticleReturnsToWhereItWasCited() async throws {
+        server.addArticles(3, feed: "news")
+        await workspace.syncEngine.sync()
+        workspace.select(.ai)
+        workspace.openArticle(id: "a1")
+        for _ in 0..<100 where workspace.selectedArticleId == nil { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(workspace.selection, .reader(.unread))
+        XCTAssertEqual(workspace.selectedArticleId, "a1")
+        workspace.closeArticle()
+        XCTAssertEqual(workspace.selection, .ai)
+
+        // From then on the list behaves as usual.
+        workspace.select(.reader(.unread))
+        workspace.selectArticle(id: "a3")
+        workspace.closeArticle()
+        XCTAssertEqual(workspace.selection, .reader(.unread))
+    }
+
+    func testReopeningAnArticleMarksItReadAgain() async throws {
+        server.addArticles(1, feed: "news")
+        await workspace.syncEngine.sync()
+        workspace.selectArticle(id: "a1")
+        workspace.closeArticle()
+        let article = workspace.timeline.articles[0]
+        workspace.toggleRead(article)
+        XCTAssertFalse(article.isRead)
+        workspace.selectArticle(id: "a1")
+        XCTAssertTrue(article.isRead)
+    }
+
     func testClearingTheCacheReleasesEveryArticle() async throws {
         server.addArticles(3, feed: "news")
         await workspace.syncEngine.sync()
@@ -108,4 +161,3 @@ final class MacWorkspaceTests: XCTestCase {
         XCTAssertEqual(listed.count, 3)
     }
 }
-#endif

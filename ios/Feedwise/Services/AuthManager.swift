@@ -40,21 +40,28 @@ final class AuthManager: NSObject {
             state = .unauthenticated
             return
         }
-        state = .checking
+        state = AppPreferences.currentUser.map(State.authenticated) ?? .checking
         do {
             let me = try await apiClient.fetchMe()
             SharedStore.saveSharedCredentials(serverURL: serverURL, token: token)
-            state = .authenticated(me.user)
+            didAuthenticate(me.user)
         } catch APIError.unauthorized {
             KeychainStore.clearToken()
             SharedStore.clearSharedCredentials()
+            AppPreferences.currentUser = nil
             state = .unauthenticated
         } catch {
             // Stay logged in offline if we have a saved token and server is temporarily unreachable.
+            guard currentUser == nil else { return }
             state = .authenticated(
                 MobileUserDTO(id: "offline", name: "离线模式", email: serverURL, image: nil)
             )
         }
+    }
+
+    private func didAuthenticate(_ user: MobileUserDTO) {
+        AppPreferences.currentUser = user
+        state = .authenticated(user)
     }
 
     func signInWithEmail(serverURL rawURL: String, email: String, password: String) async {
@@ -79,7 +86,7 @@ final class AuthManager: NSObject {
             KeychainStore.saveToken(token)
             SharedStore.saveSharedCredentials(serverURL: normalized, token: token)
             let me = try await apiClient.fetchMe()
-            state = .authenticated(me.user)
+            didAuthenticate(me.user)
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -126,7 +133,7 @@ final class AuthManager: NSObject {
                 SharedStore.saveSharedCredentials(serverURL: normalized, token: token)
                 do {
                     let me = try await self.apiClient.fetchMe()
-                    self.state = .authenticated(me.user)
+                    self.didAuthenticate(me.user)
                 } catch {
                     KeychainStore.clearToken()
                     SharedStore.clearSharedCredentials()
@@ -144,6 +151,7 @@ final class AuthManager: NSObject {
         KeychainStore.clearToken()
         SharedStore.clearSharedCredentials()
         AppPreferences.resetSyncState()
+        AppPreferences.currentUser = nil
         state = .unauthenticated
         errorMessage = nil
     }

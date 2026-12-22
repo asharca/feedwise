@@ -13,7 +13,7 @@ final class SyncEngine {
     private(set) var totalUnreadCount: Int = 0
     var lastError: String?
 
-    /// Lets the Mac timeline follow the cache without re-querying it on every save.
+    /// Lets the timeline follow the cache without re-querying it on every save.
     enum CacheEvent {
         case updated
         /// Cached models are about to be deleted; drop every reference to them.
@@ -332,7 +332,7 @@ final class SyncEngine {
         }
         try? modelContext.save()
         if unreadDelta != 0 {
-            updateWidgetSnapshot()
+            refreshUnreadCount()
         }
 
         Task {

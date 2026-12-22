@@ -8,7 +8,7 @@ struct ReaderStyle: Equatable {
     var lineHeight = 1.68
     var contentWidth: Double = 720
 
-    /// Values live in custom properties so the Mac reader can restyle an open article without reloading it.
+    /// Values live in custom properties so the reader can restyle an open article without reloading it.
     var cssVariables: [(name: String, value: String)] {
         let size = Int(min(Self.fontSizes.upperBound, max(Self.fontSizes.lowerBound, fontSize)))
         let family = usesSerif
@@ -59,6 +59,7 @@ enum ReaderHTMLBuilder {
           <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0" />
           <style>
             :root { color-scheme: light dark; \(variables) }
+            html { -webkit-text-size-adjust: 100%; }
             body {
               font-family: var(--fw-font-family);
               font-size: var(--fw-font-size);

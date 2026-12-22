@@ -94,7 +94,6 @@ targets:
           # iPhone and iPad screens; the Mac has its own in FeedwiseMac.
           - Views/Main
           - Views/Reader
-          - Views/Search
           - Views/Settings
       - path: Shared
       - path: FeedwiseMac

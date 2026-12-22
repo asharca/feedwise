@@ -3,7 +3,7 @@ import SwiftData
 import SwiftUI
 
 struct MacSidebarView: View {
-    @Bindable var workspace: MacWorkspace
+    @Bindable var workspace: ReadingWorkspace
     @Bindable var syncEngine: SyncEngine
 
     @Query(sort: \CachedFolder.position) private var folders: [CachedFolder]
@@ -30,12 +30,12 @@ struct MacSidebarView: View {
             Section {
                 Label("未读", systemImage: "tray.full")
                     .badge(syncEngine.totalUnreadCount)
-                    .tag(MacSidebarItem.reader(.unread))
-                Label("每日精选", systemImage: "sun.max").tag(MacSidebarItem.picks)
-                Label("全部文章", systemImage: "list.bullet").tag(MacSidebarItem.reader(.all))
-                Label("星标收藏", systemImage: "star").tag(MacSidebarItem.reader(.starred))
+                    .tag(WorkspacePage.reader(.unread))
+                Label("每日精选", systemImage: "sun.max").tag(WorkspacePage.picks)
+                Label("全部文章", systemImage: "list.bullet").tag(WorkspacePage.reader(.all))
+                Label("星标收藏", systemImage: "star").tag(WorkspacePage.reader(.starred))
                 ForEach(Self.mediaViews.filter { subscribedViews.contains($0.id) }, id: \.id) { view in
-                    let item = MacSidebarItem.reader(.view(view.id))
+                    let item = WorkspacePage.reader(.view(view.id))
                     Label(item.title, systemImage: view.icon).tag(item)
                 }
             }
@@ -53,9 +53,9 @@ struct MacSidebarView: View {
             }
 
             Section("发现") {
-                Label("热榜", systemImage: "flame").tag(MacSidebarItem.hot)
-                Label("行情", systemImage: "chart.line.uptrend.xyaxis").tag(MacSidebarItem.market)
-                Label("AI 助手", systemImage: "sparkles").tag(MacSidebarItem.ai)
+                Label("热榜", systemImage: "flame").tag(WorkspacePage.hot)
+                Label("行情", systemImage: "chart.line.uptrend.xyaxis").tag(WorkspacePage.market)
+                Label("AI 助手", systemImage: "sparkles").tag(WorkspacePage.ai)
             }
         }
         .listStyle(.sidebar)
@@ -78,7 +78,7 @@ struct MacSidebarView: View {
     private func folderRow(_ folder: CachedFolder, unread: Int) -> some View {
         Label(folder.name, systemImage: "folder")
             .badge(unread)
-            .tag(MacSidebarItem.reader(.folder(folder.id, folder.name)))
+            .tag(WorkspacePage.reader(.folder(folder.id, folder.name)))
             .contextMenu {
                 Button("全部标为已读") { workspace.markAllRead(in: .folder(folder.id, folder.name)) }
                     .disabled(unread == 0)
@@ -101,32 +101,16 @@ struct MacSidebarView: View {
             FeedIcon(feed: feed)
         }
         .badge(max(0, feed.unreadCount))
-        .tag(MacSidebarItem.reader(.feed(feed.feedId, feed.title)))
-        .contextMenu { feedMenu(feed) }
-    }
-
-    @ViewBuilder
-    private func feedMenu(_ feed: CachedFeed) -> some View {
-        Button("全部标为已读") { workspace.markAllRead(in: .feed(feed.feedId, feed.title)) }
-            .disabled(feed.unreadCount <= 0)
-        Button("立即抓取") { workspace.refreshFeed(feed) }
-        Divider()
-        if let url = feed.siteUrl.flatMap(URL.init(string:)) {
-            Button("打开网站") { NSWorkspace.shared.open(url) }
+        .tag(WorkspacePage.reader(.feed(feed.feedId, feed.title)))
+        .contextMenu {
+            FeedMenu(
+                workspace: workspace,
+                feed: feed,
+                folders: folders,
+                onRename: { renaming = feed },
+                onUnsubscribe: { unsubscribing = feed }
+            )
         }
-        Button("拷贝订阅地址") { PlatformClipboard.copy(feed.url) }
-        Divider()
-        Button("重命名…") { renaming = feed }
-        Menu("移动到") {
-            ForEach(folders) { folder in
-                Button(folder.name) { workspace.move(feed, toFolder: folder.id) }
-                    .disabled(folder.id == feed.folderId)
-            }
-            Divider()
-            Button("不分组") { workspace.move(feed, toFolder: nil) }
-                .disabled(feed.folderId == nil)
-        }
-        Button("取消订阅…", role: .destructive) { unsubscribing = feed }
     }
 
     private var footer: some View {

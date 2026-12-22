@@ -157,6 +157,7 @@ enum AppPreferences {
     private static let syncCursorKey = "feedwise.lastSyncCursor"
     private static let lastSeqKey = "feedwise.lastArticleSeq"
     private static let articleHorizonKey = "feedwise.articleHorizon"
+    private static let userKey = "feedwise.currentUser"
     private static let fontSizeKey = "feedwise.readerFontSize"
     private static let localHotPushEnabledKey = "feedwise.localHotPushEnabled"
     private static let localHotKeywordsKey = "feedwise.localHotKeywords"
@@ -182,6 +183,12 @@ enum AppPreferences {
         set {
             UserDefaults.standard.set(normalizeServerURL(newValue), forKey: serverURLKey)
         }
+    }
+
+    /// Who the saved token belongs to, so the app can open without asking the server first.
+    static var currentUser: MobileUserDTO? {
+        get { UserDefaults.standard.data(forKey: userKey).flatMap { try? JSONDecoder().decode(MobileUserDTO.self, from: $0) } }
+        set { UserDefaults.standard.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: userKey) }
     }
 
     static var lastSyncCursor: String? {
@@ -210,7 +217,7 @@ enum AppPreferences {
         set { UserDefaults.standard.set(newValue, forKey: articleHorizonKey) }
     }
 
-    static var readerFontSize: Double {
+    private static var readerFontSize: Double {
         get {
             let val = UserDefaults.standard.double(forKey: fontSizeKey)
             return val >= 13 && val <= 28 ? val : 17
@@ -221,7 +228,6 @@ enum AppPreferences {
         }
     }
 
-    #if os(macOS)
     static var readerStyle: ReaderStyle {
         get {
             let defaults = UserDefaults.standard
@@ -239,7 +245,6 @@ enum AppPreferences {
             defaults.set(newValue.contentWidth, forKey: "feedwise.readerContentWidth")
         }
     }
-    #endif
 
     static var localHotPushEnabled: Bool {
         get { UserDefaults.standard.bool(forKey: localHotPushEnabledKey) }

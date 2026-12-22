@@ -4,7 +4,7 @@ import SwiftUI
 
 struct MacSettingsView: View {
     @Bindable var authManager: AuthManager
-    let workspace: MacWorkspace
+    let workspace: ReadingWorkspace
 
     var body: some View {
         TabView {
@@ -28,7 +28,7 @@ struct MacSettingsView: View {
 
 private struct MacAccountSyncSettingsTab: View {
     @Bindable var authManager: AuthManager
-    let workspace: MacWorkspace
+    let workspace: ReadingWorkspace
     @Bindable var syncEngine: SyncEngine
 
     @Query(sort: \CachedFeed.consecutiveFailures, order: .reverse) private var feeds: [CachedFeed]
@@ -110,7 +110,7 @@ private struct MacAccountSyncSettingsTab: View {
 
 private struct MacReadingSettingsTab: View {
     @Bindable var reader: ArticleReader
-    @AppStorage(MacArticleListView.compactKey) private var isCompact = false
+    @AppStorage(ArticleRow.compactKey) private var isCompact = false
     @AppStorage(MacStatusBarController.showMenuBarExtraKey) private var showMenuBarExtra = true
 
     var body: some View {

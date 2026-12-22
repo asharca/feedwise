@@ -1,9 +1,8 @@
-#if os(macOS)
 import SwiftUI
 
-struct MacCommands: Commands {
-    let workspace: MacWorkspace
-    @AppStorage(MacArticleListView.compactKey) private var isCompact = false
+struct ReadingCommands: Commands {
+    let workspace: ReadingWorkspace
+    @AppStorage(ArticleRow.compactKey) private var isCompact = false
 
     private var article: CachedArticle? { workspace.isReading ? workspace.reader.article : nil }
 
@@ -68,8 +67,7 @@ struct MacCommands: Commands {
         }
     }
 
-    private static let destinations: [MacSidebarItem] = [
+    private static let destinations: [WorkspacePage] = [
         .reader(.unread), .reader(.all), .reader(.starred), .hot, .ai, .picks, .market,
     ]
 }
-#endif

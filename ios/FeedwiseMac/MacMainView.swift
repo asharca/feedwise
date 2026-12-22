@@ -2,7 +2,7 @@
 import SwiftUI
 
 struct MacMainView: View {
-    @Bindable var workspace: MacWorkspace
+    @Bindable var workspace: ReadingWorkspace
     @State private var shortcuts = MacKeyShortcutMonitor()
 
     var body: some View {
@@ -47,18 +47,17 @@ struct MacMainView: View {
 
 /// Article list beside the reader. One split view hosts every page, so the sidebar never resets.
 private struct MacReadingView: View {
-    @Bindable var workspace: MacWorkspace
+    @Bindable var workspace: ReadingWorkspace
     @Bindable var timeline: ArticleTimeline
     @Bindable var reader: ArticleReader
     @AppStorage("feedwise.mac.listWidth") private var listWidth = 340.0
-    @State private var isShowingStyle = false
 
     var body: some View {
         HStack(spacing: 0) {
             MacArticleListView(workspace: workspace, timeline: timeline)
                 .frame(width: listWidth)
             ColumnDivider(width: $listWidth, range: 260...520)
-            MacReaderView(reader: reader)
+            ReaderView(reader: reader)
         }
         .navigationTitle(workspace.selection.title)
         .toolbar { toolbar }
@@ -66,7 +65,7 @@ private struct MacReadingView: View {
             text: $workspace.searchText,
             isPresented: $workspace.isSearchPresented,
             placement: .toolbar,
-            prompt: workspace.selection == .picks ? "搜索全部文章" : "搜索「\(workspace.selection.title)」"
+            prompt: workspace.searchPrompt
         )
         .confirmationDialog(
             "将「\(workspace.selection.title)」全部标为已读？",
@@ -82,10 +81,10 @@ private struct MacReadingView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup {
-            Toggle(isOn: Binding(get: { hidesRead }, set: { workspace.setUnreadOnly($0) })) {
+            Toggle(isOn: Binding(get: { workspace.hidesRead }, set: { workspace.setUnreadOnly($0) })) {
                 Label("只看未读", systemImage: "line.3.horizontal.decrease")
             }
-            .disabled(workspace.selection == .reader(.unread) || workspace.selection == .picks)
+            .disabled(!workspace.canToggleUnreadOnly)
             .help("只看未读")
 
             Button { workspace.isConfirmingMarkAllRead = true } label: {
@@ -98,68 +97,10 @@ private struct MacReadingView: View {
         if #available(macOS 26, *) { ToolbarSpacer(.fixed) }
 
         ToolbarItemGroup {
-            articleActions.disabled(reader.article == nil)
+            ArticleActions(workspace: workspace, reader: reader)
+            ReaderStyleButton(reader: reader)
+            ArticleMenu(workspace: workspace, reader: reader)
         }
-    }
-
-    @ViewBuilder
-    private var articleActions: some View {
-        let article = reader.article
-        Button { if let article { workspace.toggleRead(article) } } label: {
-            Label("已读状态", systemImage: article?.isRead == false ? "circle.fill" : "circle")
-        }
-        .help(article?.isRead == false ? "标为已读（M）" : "标为未读（M）")
-
-        Button { if let article { workspace.toggleStar(article) } } label: {
-            Label("星标", systemImage: article?.isStarred == true ? "star.fill" : "star")
-        }
-        .help(article?.isStarred == true ? "取消星标（S）" : "加星标（S）")
-
-        Button { Task { await reader.toggleFullText() } } label: {
-            if reader.isLoadingFullText {
-                ProgressView().controlSize(.small)
-            } else {
-                Label("全文", systemImage: reader.showsFullText ? "doc.text.fill" : "doc.text")
-            }
-        }
-        .help(reader.showsFullText ? "显示订阅源提供的正文（F）" : "抓取并显示全文（F）")
-
-        Button { Task { await reader.summarize() } } label: {
-            if reader.isSummarizing {
-                ProgressView().controlSize(.small)
-            } else {
-                Label("AI 摘要", systemImage: "sparkles")
-            }
-        }
-        .disabled(article?.aiSummary != nil)
-        .help("生成 AI 摘要")
-
-        Button { isShowingStyle.toggle() } label: { Label("排版", systemImage: "textformat.size") }
-            .help("字体与排版")
-            .popover(isPresented: $isShowingStyle, arrowEdge: .bottom) {
-                Form { ReaderStyleControls(reader: reader) }
-                    .padding(16)
-                    .frame(width: 300)
-            }
-
-        Menu {
-            if let article {
-                Button("在浏览器中打开") { workspace.openInBrowser(article) }.disabled(article.url == nil)
-                if let raw = article.url, let url = URL(string: raw) {
-                    Button("拷贝链接") { PlatformClipboard.copy(raw) }
-                    ShareLink("共享…", item: url)
-                }
-                Divider()
-                Button("朗读 / 停止朗读") { reader.toggleSpeech() }
-            }
-        } label: {
-            Label("更多", systemImage: "ellipsis.circle")
-        }
-        .help("更多操作")
-    }
-
-    private var hidesRead: Bool {
-        workspace.selection == .reader(.unread) || (workspace.unreadOnly && workspace.selection != .picks)
     }
 }
 
@@ -194,7 +135,7 @@ private struct ColumnDivider: View {
 }
 
 private struct SubscribeSheet: View {
-    let workspace: MacWorkspace
+    let workspace: ReadingWorkspace
     @State var url: String
     @State private var isSubmitting = false
     @State private var errorMessage: String?

@@ -153,7 +153,7 @@ struct HotBoardsView: View {
                                         VStack(alignment: .leading, spacing: 4) {
                                             Text(item.title)
                                                 .font(.body)
-                                                .foregroundStyle(.primary)
+                                                .foregroundStyle(Color.primary)
                                                 .multilineTextAlignment(.leading)
                                             HStack(spacing: 6) {
                                                 if item.isNew {

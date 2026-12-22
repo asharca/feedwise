@@ -11,14 +11,12 @@ struct AIChatMessageItem: Identifiable {
 struct AIChatView: View {
     let apiClient: APIClient
     @Bindable var syncEngine: SyncEngine
-    /// Opens a cited article in place; without it the citation is shown in a sheet.
-    var onOpenArticle: ((String) -> Void)? = nil
+    let onOpenArticle: (String) -> Void
 
     @State private var messages: [AIChatMessageItem] = []
     @State private var draft: String = ""
     @State private var isSending = false
     @State private var errorMessage: String?
-    @State private var selectedArticleId: IdentifiableString?
 
     private let starterPrompts = [
         "总结我今天最值得看的未读文章",
@@ -113,22 +111,6 @@ struct AIChatView: View {
                     }
                 }
             }
-            #if os(iOS)
-            .sheet(item: $selectedArticleId) { item in
-                NavigationStack {
-                    RemoteArticleDetailView(
-                        articleId: item.value,
-                        apiClient: apiClient,
-                        syncEngine: syncEngine
-                    )
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("关闭") { selectedArticleId = nil }
-                        }
-                    }
-                }
-            }
-            #endif
         }
     }
 
@@ -205,11 +187,7 @@ struct AIChatView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(msg.articles) { cited in
                         Button {
-                            if let onOpenArticle {
-                                onOpenArticle(cited.id)
-                            } else {
-                                selectedArticleId = IdentifiableString(value: cited.id)
-                            }
+                            onOpenArticle(cited.id)
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(cited.title)
@@ -222,11 +200,7 @@ struct AIChatView: View {
                             }
                             .padding(10)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color.fwTertiaryBackground, in: RoundedRectangle(cornerRadius: 10))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 10)
-                                    .stroke(Color.fwSeparator.opacity(0.3), lineWidth: 0.5)
-                            )
+                            .background(Color.fwTertiaryFill, in: RoundedRectangle(cornerRadius: 10))
                         }
                         .buttonStyle(.plain)
                     }
@@ -264,9 +238,4 @@ struct AIChatView: View {
             errorMessage = error.localizedDescription
         }
     }
-}
-
-struct IdentifiableString: Identifiable {
-    var id: String { value }
-    let value: String
 }

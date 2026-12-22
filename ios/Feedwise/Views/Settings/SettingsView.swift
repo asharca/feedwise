@@ -3,12 +3,14 @@ import SwiftUI
 
 struct SettingsView: View {
     @Bindable var authManager: AuthManager
-    @Bindable var syncEngine: SyncEngine
+    let workspace: ReadingWorkspace
+    let syncEngine: SyncEngine
+    var isSheet = false
 
     @Query(sort: \CachedFeed.consecutiveFailures, order: .reverse) private var feeds: [CachedFeed]
     @Query private var pendingMutations: [PendingMutation]
 
-    @State private var fontSize: Double = AppPreferences.readerFontSize
+    @AppStorage(ArticleRow.compactKey) private var isCompact = false
     @State private var showSignOutConfirm = false
 
     private var failingFeeds: [CachedFeed] {
@@ -44,9 +46,11 @@ struct SettingsView: View {
                     .disabled(syncEngine.isSyncing)
                     Button(role: .destructive) {
                         syncEngine.clearLocalCache()
+                        Task { await syncEngine.sync() }
                     } label: {
                         Label("清空本地缓存", systemImage: "trash")
                     }
+                    .disabled(syncEngine.isSyncing)
                 }
 
                 Section("热点推送与通知渠道") {
@@ -62,13 +66,12 @@ struct SettingsView: View {
                     }
                 }
 
-                Section("阅读排版") {
-                    Stepper(value: $fontSize, in: 13...28, step: 1) {
-                        LabeledContent("正文字号", value: "\(Int(fontSize)) px")
-                    }
-                    .onChange(of: fontSize) { _, newValue in
-                        AppPreferences.readerFontSize = newValue
-                    }
+                Section("正文排版") {
+                    ReaderStyleControls(reader: workspace.reader)
+                }
+
+                Section("文章列表") {
+                    Toggle("紧凑列表（不显示摘要和图片）", isOn: $isCompact)
                 }
 
                 Section("订阅源健康") {
@@ -95,13 +98,16 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("设置")
+            .toolbar {
+                if isSheet {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("完成") { workspace.isShowingSettings = false }
+                    }
+                }
+            }
             .confirmationDialog("确定退出登录？", isPresented: $showSignOutConfirm, titleVisibility: .visible) {
                 Button("退出登录", role: .destructive) {
-                    Task {
-                        await PushNotificationManager.shared.unregisterCurrentDevice(apiClient: authManager.apiClient)
-                        syncEngine.clearLocalCache()
-                        authManager.signOut()
-                    }
+                    Task { await workspace.signOut(authManager) }
                 }
                 Button("取消", role: .cancel) {}
             }

@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 import Observation
 import SwiftData
@@ -242,4 +241,3 @@ final class ArticleTimeline {
 
     private static let chinese = Locale(identifier: "zh_CN")
 }
-#endif

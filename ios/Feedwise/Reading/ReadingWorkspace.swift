@@ -1,9 +1,13 @@
-#if os(macOS)
-import AppKit
+import Foundation
 import Observation
 import SwiftData
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
 
-enum MacSidebarItem: Hashable {
+enum WorkspacePage: Hashable {
     case reader(FeedDestination)
     case picks
     case hot
@@ -35,11 +39,11 @@ struct SubscribeDraft: Identifiable {
     var url = ""
 }
 
-/// Navigation and commands of the main window. Menus, shortcuts, the toolbar, the menu bar item
-/// and deep links all act through here, and it keeps syncing while the window is closed.
+/// Navigation and commands of the app, whatever screens a platform draws around them. Menus,
+/// shortcuts, toolbars and deep links all act through here. On the Mac it outlives the window.
 @MainActor
 @Observable
-final class MacWorkspace {
+final class ReadingWorkspace {
     private static let unreadOnlyKey = "feedwise.mac.unreadOnly"
     private static let syncInterval: Duration = .seconds(5 * 60)
 
@@ -48,7 +52,9 @@ final class MacWorkspace {
     let timeline: ArticleTimeline
     let reader: ArticleReader
 
-    private(set) var selection: MacSidebarItem = .reader(.unread)
+    private(set) var selection: WorkspacePage = .reader(.unread)
+    /// The latest page with an article list. It stays as it was while another page is showing.
+    private(set) var readingPage: WorkspacePage = .reader(.unread)
     private(set) var selectedArticleId: String?
     private(set) var unreadOnly = UserDefaults.standard.bool(forKey: unreadOnlyKey)
 
@@ -56,8 +62,12 @@ final class MacWorkspace {
     var isSearchPresented = false
     var subscribeDraft: SubscribeDraft?
     var isConfirmingMarkAllRead = false
+    /// iPhone and iPad only; the Mac has a settings window.
+    var isShowingSettings = false
     var errorMessage: String?
 
+    /// Where the open article was linked from, to go back there when it closes.
+    @ObservationIgnored private var articleOrigin: WorkspacePage?
     @ObservationIgnored private var searchTask: Task<Void, Never>?
     @ObservationIgnored private var syncTask: Task<Void, Never>?
 
@@ -89,11 +99,13 @@ final class MacWorkspace {
 
     // MARK: - Lifecycle
 
-    /// Runs until sign-out, independent of the window: the menu bar count must stay current.
+    /// Runs until sign-out, independent of any window: the Mac menu bar count must stay current.
     func start() {
         guard syncTask == nil else { return }
         PushNotificationManager.shared.bindAPIClient(apiClient)
+        #if os(macOS)
         BackgroundHotMonitor.startMacPolling(apiClient: apiClient)
+        #endif
         syncTask = Task { [weak self] in
             await self?.syncEngine.sync()
             if let client = self?.apiClient {
@@ -107,15 +119,22 @@ final class MacWorkspace {
         }
     }
 
-    func signOut(_ authManager: AuthManager) async {
+    func stop() {
         syncTask?.cancel()
         syncTask = nil
+        #if os(macOS)
         BackgroundHotMonitor.stopMacPolling()
+        #endif
+    }
+
+    func signOut(_ authManager: AuthManager) async {
+        stop()
         reader.flushProgress()
         await syncEngine.flushMutations()
         await PushNotificationManager.shared.unregisterCurrentDevice(apiClient: apiClient)
         syncEngine.clearLocalCache()
         select(.reader(.unread))
+        isShowingSettings = false
         authManager.signOut()
     }
 
@@ -128,18 +147,54 @@ final class MacWorkspace {
         }
     }
 
+    #if os(iOS)
+    /// The app may be suspended any moment now, so send what was read and refresh the widgets first.
+    func didEnterBackground() {
+        reader.flushProgress()
+        syncEngine.updateWidgetSnapshot()
+        BackgroundHotMonitor.scheduleNextRefresh()
+
+        let app = UIApplication.shared
+        var assertion = UIBackgroundTaskIdentifier.invalid
+        func end() {
+            app.endBackgroundTask(assertion)
+            assertion = .invalid
+        }
+        assertion = app.beginBackgroundTask { end() }
+        Task {
+            await syncEngine.flushMutations()
+            end()
+        }
+    }
+    #endif
+
     // MARK: - Navigation
 
     var isReading: Bool { selection.timelineSource != nil }
 
-    func select(_ item: MacSidebarItem) {
+    func select(_ item: WorkspacePage) {
         guard item != selection else { return }
         selection = item
+        if isReading, item != readingPage { showReadingPage(item) }
+    }
+
+    /// Select a page anew, clearing out what has been read since if it is the one already open.
+    func enter(_ page: WorkspacePage) {
+        guard page == readingPage else { return select(page) }
+        select(page)
+        searchText = ""
+        isSearchPresented = false
+        applyQuery()
+        dropReadArticles()
+    }
+
+    private func showReadingPage(_ page: WorkspacePage) {
+        readingPage = page
         searchTask?.cancel()
         searchText = ""
         isSearchPresented = false
-        guard isReading else { return }
         selectedArticleId = nil
+        articleOrigin = nil
         reader.close()
         applyQuery()
     }
@@ -148,6 +203,14 @@ final class MacWorkspace {
         unreadOnly = value
         UserDefaults.standard.set(value, forKey: Self.unreadOnlyKey)
         applyQuery()
+    }
+
+    /// Whether read articles are left out of the list, by choice or because it is the unread list.
+    var hidesRead: Bool { readingPage == .reader(.unread) || (unreadOnly && canToggleUnreadOnly) }
+    var canToggleUnreadOnly: Bool { readingPage != .reader(.unread) && readingPage != .picks }
+
+    var searchPrompt: String {
+        readingPage == .picks ? "搜索全部文章" : "搜索「\(readingPage.title)」"
     }
 
     func focusSearch() {
@@ -165,7 +228,7 @@ final class MacWorkspace {
     }
 
     private func applyQuery() {
-        guard let source = selection.timelineSource else { return }
+        guard let source = readingPage.timelineSource else { return }
         let search = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         if source == .picks {
             timeline.show(.init(source: .picks))
@@ -176,6 +239,7 @@ final class MacWorkspace {
 
     func open(_ link: FeedwiseDeepLink) {
         let router = DeepLinkRouter.shared
+        isShowingSettings = false
         switch link {
         case .article(let id):
             openArticle(id: id)
@@ -199,8 +263,11 @@ final class MacWorkspace {
         Task {
             do {
                 let article = try await syncEngine.article(id: id)
-                if !isReading { select(.reader(.all)) }
+                isShowingSettings = false
+                let origin = isReading ? nil : selection
+                select(readingPage)
                 show(article)
+                articleOrigin = origin
             } catch {
                 errorMessage = "无法打开文章：\(error.localizedDescription)"
             }
@@ -214,7 +281,17 @@ final class MacWorkspace {
         show(article)
     }
 
+    /// Leave the article for the list, or for the page that linked to it. The reader keeps its
+    /// contents: it is still on screen while the page slides away, and reopening is instant.
+    func closeArticle() {
+        reader.flushProgress()
+        selectedArticleId = nil
+        if let articleOrigin { select(articleOrigin) }
+        articleOrigin = nil
+    }
+
     private func show(_ article: CachedArticle) {
+        articleOrigin = nil
         selectedArticleId = article.id
         reader.open(article)
         if let index = currentIndex, index + 1 < timeline.articles.count {
@@ -252,7 +329,11 @@ final class MacWorkspace {
         if let first = timeline.articles.first(where: { !$0.isRead && $0.id != selectedArticleId }) {
             show(first)
         } else {
+            #if os(macOS)
             NSSound.beep()
+            #else
+            reader.announce("没有更多未读文章")
+            #endif
         }
     }
 
@@ -271,7 +352,7 @@ final class MacWorkspace {
     }
 
     func openInBrowser(_ article: CachedArticle) {
-        if let url = article.url.flatMap(URL.init(string:)) { NSWorkspace.shared.open(url) }
+        if let url = article.url.flatMap(URL.init(string:)) { PlatformURLOpener.open(url) }
     }
 
     func refresh() async {
@@ -287,7 +368,7 @@ final class MacWorkspace {
 
     /// The scope a bulk "mark read" would sweep. Search results and picks have none.
     var markAllReadScope: FeedDestination? {
-        guard case .reader(let destination) = selection, destination.allowsMarkAllRead, searchText.isEmpty else { return nil }
+        guard isReading, case .reader(let destination) = readingPage, destination.allowsMarkAllRead, searchText.isEmpty else { return nil }
         return destination
     }
 
@@ -308,12 +389,15 @@ final class MacWorkspace {
 
     func rename(_ feed: CachedFeed, to title: String) {
         let id = feed.subscriptionId
-        let item = MacSidebarItem.reader(.feed(feed.feedId, feed.title))
-        let renamed = MacSidebarItem.reader(.feed(feed.feedId, title))
+        let item = WorkspacePage.reader(.feed(feed.feedId, feed.title))
+        let renamed = WorkspacePage.reader(.feed(feed.feedId, title))
         perform("重命名失败") {
             try await self.apiClient.renameFeed(subscriptionId: id, title: title)
             await self.syncEngine.sync()
-            if self.selection == item { self.select(renamed) }
+            if self.readingPage == item {
+                if self.selection == item { self.selection = renamed }
+                self.showReadingPage(renamed)
+            }
         }
     }
 
@@ -327,10 +411,13 @@ final class MacWorkspace {
 
     func unsubscribe(_ feed: CachedFeed) {
         let id = feed.subscriptionId
-        let item = MacSidebarItem.reader(.feed(feed.feedId, feed.title))
+        let item = WorkspacePage.reader(.feed(feed.feedId, feed.title))
         perform("取消订阅失败") {
             try await self.apiClient.unsubscribeFeed(subscriptionId: id)
-            if self.selection == item { self.select(.reader(.unread)) }
+            if self.readingPage == item {
+                if self.selection == item { self.selection = .reader(.unread) }
+                self.showReadingPage(.reader(.unread))
+            }
             await self.syncEngine.sync()
         }
     }
@@ -341,4 +428,3 @@ final class MacWorkspace {
         }
     }
 }
-#endif

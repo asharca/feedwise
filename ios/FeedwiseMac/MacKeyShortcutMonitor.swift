@@ -6,7 +6,7 @@ import AppKit
 final class MacKeyShortcutMonitor {
     private var monitor: Any?
 
-    func start(workspace: MacWorkspace) {
+    func start(workspace: ReadingWorkspace) {
         stop()
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak workspace] event in
             guard let workspace, Self.handle(event, workspace) else { return event }
@@ -19,7 +19,7 @@ final class MacKeyShortcutMonitor {
         monitor = nil
     }
 
-    private static func handle(_ event: NSEvent, _ workspace: MacWorkspace) -> Bool {
+    private static func handle(_ event: NSEvent, _ workspace: ReadingWorkspace) -> Bool {
         guard workspace.isReading,
               event.modifierFlags.isDisjoint(with: [.command, .control, .option]),
               let window = event.window, window.identifier?.rawValue == "main", window.attachedSheet == nil,
