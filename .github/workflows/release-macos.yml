@@ -8,7 +8,8 @@ on:
 
 jobs:
   release:
-    runs-on: macos-26
+    # Arm runners are often out of capacity for longer than a job may queue. The build is universal either way.
+    runs-on: macos-26-intel
     timeout-minutes: 30
     permissions:
       contents: write
