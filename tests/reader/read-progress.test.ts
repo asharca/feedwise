@@ -60,7 +60,7 @@ describe("read-progress helpers", () => {
 });
 
 describe("syncReadProgressInCache", () => {
-  it("updates detail, infinite list, and grouped dashboard caches", () => {
+  it("updates detail, infinite list, and daily picks caches", () => {
     const queryClient = createTestQueryClient();
     const detail: ReaderArticleDetail = {
       id: "a1",
@@ -103,9 +103,7 @@ describe("syncReadProgressInCache", () => {
 
     queryClient.setQueryData(queryKeys.article.detail("a1"), detail);
     queryClient.setQueryData(queryKeys.articles.list({}), listData);
-    queryClient.setQueryData(queryKeys.articles.grouped(), [
-      { folderId: "folder1", folderName: "Tech", articles: [listItem] },
-    ]);
+    queryClient.setQueryData(queryKeys.articles.picks(), { day: "2026-07-12", items: [listItem] });
 
     syncReadProgressInCache(queryClient, "a1", 0.65);
 
@@ -118,9 +116,8 @@ describe("syncReadProgressInCache", () => {
       )?.pages[0]?.items[0]?.readProgress,
     ).toBe(0.65);
     expect(
-      queryClient.getQueryData<Array<{ articles: ArticleListItem[] }>>(
-        queryKeys.articles.grouped(),
-      )?.[0]?.articles[0]?.readProgress,
+      queryClient.getQueryData<{ items: ArticleListItem[] }>(queryKeys.articles.picks())?.items[0]
+        ?.readProgress,
     ).toBe(0.65);
   });
 });

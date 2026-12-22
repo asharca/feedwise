@@ -2,7 +2,7 @@
  * TanStack Query keys for every client data domain. Invalidate by the root
  * key (e.g. `queryKeys.articles.all`) to refresh a whole domain.
  *
- * - `articles` = lists/history/grouped views (refreshed on new-article events)
+ * - `articles` = lists/history/daily picks (refreshed on new-article events)
  * - `article`  = single-article detail and its sub-resources
  */
 export const queryKeys = {
@@ -10,7 +10,7 @@ export const queryKeys = {
     all: ["articles"] as const,
     list: (filter: Record<string, unknown>) => ["articles", "list", filter] as const,
     history: (filter: Record<string, unknown>) => ["articles", "history", filter] as const,
-    grouped: () => ["articles", "grouped"] as const,
+    picks: () => ["articles", "picks"] as const,
   },
   article: {
     all: ["article"] as const,
@@ -37,7 +37,8 @@ export const queryKeys = {
   },
   market: {
     all: ["market"] as const,
-    overview: (category: string, region: string) => ["market", "overview", category, region] as const,
+    overview: (category: string, region: string) =>
+      ["market", "overview", category, region] as const,
     history: (slug: string, range: string) => ["market", "history", slug, range] as const,
     alerts: () => ["market", "alerts"] as const,
   },
@@ -56,6 +57,7 @@ export const queryKeys = {
   settings: {
     all: ["settings"] as const,
     general: () => ["settings", "general"] as const,
+    reading: () => ["settings", "reading"] as const,
     account: () => ["settings", "account"] as const,
     email: () => ["settings", "email"] as const,
     emailHistory: () => ["settings", "email", "history"] as const,

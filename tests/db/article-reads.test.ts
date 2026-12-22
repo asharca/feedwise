@@ -17,7 +17,6 @@ import {
   getArticles,
   getReadingHistory,
   getArticleById,
-  getArticlesGroupedByFolder,
   getTodayArticles,
   getUntaggedArticlesForUser,
   getUnsummarizedArticlesForUser,
@@ -89,7 +88,6 @@ describe("article query contract", () => {
   it("excludes hidden article rows in all article counts, lists and enrichment candidates", async () => {
     await Promise.all([
       getArticles("u"),
-      getArticlesGroupedByFolder("u"),
       getTodayArticles("u"),
       markAllRead("u"),
       getUntaggedArticlesForUser("u", 3, 2),

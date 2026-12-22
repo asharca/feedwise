@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { AppearanceSection } from "@/components/settings/appearance-section";
+import { ReadingSection } from "@/components/settings/reading-section";
 import { FeedsSection } from "@/components/settings/feeds-section";
 import { AutoRulesSection } from "@/components/settings/auto-rules-section";
 import { RulesSection } from "@/components/settings/rules-section";
@@ -18,6 +19,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 
 export const SETTINGS_SECTIONS = [
   { key: "appearance", label: "外观" },
+  { key: "reading", label: "阅读" },
   { key: "feeds", label: "订阅源" },
   { key: "rules", label: "规则" },
   { key: "notifications", label: "通知渠道" },
@@ -76,6 +78,8 @@ export function SettingsContent({
     switch (active) {
       case "appearance":
         return <AppearanceSection />;
+      case "reading":
+        return <ReadingSection />;
       case "feeds":
         return <FeedsSection />;
       case "rules":

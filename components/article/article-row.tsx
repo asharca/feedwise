@@ -59,6 +59,7 @@ export function ArticleRow({
   onStar,
   searchQuery,
   displayedAt,
+  note,
 }: {
   article: ArticleCardItem;
   active?: boolean;
@@ -66,6 +67,8 @@ export function ArticleRow({
   onStar?: (id: string, starred: boolean) => void;
   searchQuery?: string;
   displayedAt?: Date | string | null;
+  /** Why this article is in the list. */
+  note?: string;
 }) {
   const timestamp = displayedAt ?? article.publishedAt ?? article.createdAt;
   const date = timestamp ? new Date(timestamp) : null;
@@ -134,6 +137,7 @@ export function ArticleRow({
             <Highlight text={excerpt} query={searchQuery} />
           </p>
         )}
+        {note && <p className="mt-1.5 text-xs text-primary">{note}</p>}
       </div>
       <ArticleThumbnail
         url={articleImageUrl(article)}

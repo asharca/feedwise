@@ -22,6 +22,7 @@ import { Button } from "@/components/motion/button";
 import { SidebarToggle } from "@/components/layout/sidebar-toggle";
 import { useArticleDetail } from "@/lib/hooks/use-article-detail";
 import { useAutoSummarize } from "@/lib/hooks/use-auto-summarize";
+import { useDailyPicks } from "@/lib/hooks/use-daily-picks";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import { flattenArticlePages, parseContentView } from "@/lib/reader/article-cache";
 import { shallowPushUrl, shallowReplaceUrl } from "@/lib/reader/shallow-nav";
@@ -85,10 +86,11 @@ function ReaderContent() {
 
   const listEnabled = !showDashboard && (!inSearchMode || Boolean(search?.trim()));
   const articlesQuery = useArticlesInfinite(listFilter, listEnabled);
-  const articleList = useMemo<Article[]>(
-    () => (listEnabled ? flattenArticlePages(articlesQuery.data) : []),
-    [articlesQuery.data, listEnabled],
-  );
+  const picksQuery = useDailyPicks(showDashboard);
+  const articleList = useMemo<Article[]>(() => {
+    if (showDashboard) return picksQuery.data?.items ?? [];
+    return listEnabled ? flattenArticlePages(articlesQuery.data) : [];
+  }, [articlesQuery.data, listEnabled, picksQuery.data, showDashboard]);
 
   const tagsQuery = useTagsQuery(Boolean(tagId));
   const tagNameById = useMemo(() => {

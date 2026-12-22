@@ -183,6 +183,13 @@
       "when": 1797914354310,
       "tag": "0025_auto_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797916489606,
+      "tag": "0026_daily_picks",
+      "breakpoints": true
     }
   ]
 }

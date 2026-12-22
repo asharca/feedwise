@@ -77,25 +77,17 @@ export function updateArticleInPages<T extends { id: string }>(
   return changed ? { ...data, pages } : data;
 }
 
-/** Immutably patch one article across grouped dashboard lists. */
-export function updateArticleInGroups<G extends { articles: Array<{ id: string }> }>(
-  groups: G[] | undefined,
+/** Immutably patch one article in the daily picks. */
+export function updateArticleInPicks<T extends { id: string }>(
+  data: { items: T[] },
   id: string,
-  patch: Partial<G["articles"][number]>,
-): G[] | undefined {
-  if (!Array.isArray(groups)) return groups;
-  let changed = false;
-  const next = groups.map((group) => {
-    let groupChanged = false;
-    const articles = group.articles.map((item) => {
-      if (item.id !== id) return item;
-      groupChanged = true;
-      changed = true;
-      return { ...item, ...patch };
-    });
-    return groupChanged ? { ...group, articles } : group;
-  });
-  return changed ? next : groups;
+  patch: Partial<T>,
+): { items: T[] } {
+  if (!data.items.some((item) => item.id === id)) return data;
+  return {
+    ...data,
+    items: data.items.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+  };
 }
 
 /** Immutably mark every article read across all cached pages of an infinite query. */

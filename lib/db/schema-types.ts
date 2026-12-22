@@ -111,6 +111,16 @@ export interface AutoRuleInterest {
   thresholdPct?: number;
 }
 
+// ─── Daily picks ──────────────────────────────────────────────
+
+/** Why an article was picked, strongest first. */
+export type PickReason =
+  | { kind: "interest"; label: string }
+  | { kind: "feed" }
+  | { kind: "hot"; sources: number }
+  | { kind: "important" }
+  | { kind: "explore" };
+
 // ─── Market (Crypto / GPU / RAM price tracking) ───────────────
 
 export type MarketCategory = "crypto" | "gpu" | "ram" | "storage" | "equity" | "macro";

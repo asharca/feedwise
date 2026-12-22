@@ -21,7 +21,7 @@ import {
   markAllArticlesRead,
   patchArticle,
 } from "./article-api";
-import { markAllInPagesRead, updateArticleInGroups, updateArticleInPages } from "./article-cache";
+import { markAllInPagesRead, updateArticleInPicks, updateArticleInPages } from "./article-cache";
 import type {
   ArticleListFilter,
   ArticleListItem,
@@ -41,18 +41,29 @@ function isCursorInfiniteData(value: unknown): value is InfiniteData<CursorPage<
   );
 }
 
-function isGroupedArticlesData(value: unknown): value is Array<{
-  articles: Array<{ id: string; isRead?: boolean; isStarred?: boolean; readProgress?: number }>;
-}> {
-  if (!Array.isArray(value)) return false;
-  if (value.length === 0) return true;
-  const first: unknown = value[0];
+function isPicksData(value: unknown): value is { items: ArticleListItem[] } {
   return Boolean(
-    first && typeof first === "object" && "articles" in first && Array.isArray(first.articles),
+    value && typeof value === "object" && "items" in value && Array.isArray(value.items),
   );
 }
 
-/** Sync an article's `readProgress` across detail, infinite list, history, and grouped caches. */
+/** Patch an article in every cached list it appears in: pages, history, daily picks. */
+export function patchArticleInLists(
+  queryClient: QueryClient,
+  articleId: string,
+  patch: Partial<Pick<ArticleListItem, "isRead" | "isStarred" | "readProgress">>,
+): void {
+  for (const [key, data] of queryClient.getQueriesData({ queryKey: queryKeys.articles.all })) {
+    const updated = isCursorInfiniteData(data)
+      ? updateArticleInPages<ArticleListItem>(data, articleId, patch)
+      : isPicksData(data)
+        ? updateArticleInPicks<ArticleListItem>(data, articleId, patch)
+        : data;
+    if (updated !== data) queryClient.setQueryData(key, updated);
+  }
+}
+
+/** Sync an article's `readProgress` across its detail and every cached list. */
 export function syncReadProgressInCache(
   queryClient: QueryClient,
   articleId: string,
@@ -61,16 +72,7 @@ export function syncReadProgressInCache(
   queryClient.setQueryData<ReaderArticleDetail>(queryKeys.article.detail(articleId), (prev) =>
     prev ? { ...prev, readProgress } : prev,
   );
-  const cachedLists = queryClient.getQueriesData({ queryKey: queryKeys.articles.all });
-  for (const [key, data] of cachedLists) {
-    if (isCursorInfiniteData(data)) {
-      const updated = updateArticleInPages(data, articleId, { readProgress });
-      if (updated !== data) queryClient.setQueryData(key, updated);
-    } else if (isGroupedArticlesData(data)) {
-      const updated = updateArticleInGroups(data, articleId, { readProgress });
-      if (updated !== data) queryClient.setQueryData(key, updated);
-    }
-  }
+  patchArticleInLists(queryClient, articleId, { readProgress });
 }
 
 /** Cursor-paginated articles list query. */
@@ -149,8 +151,8 @@ export function useArticleToggleMutation() {
       let prevRead = previousDetail?.isRead;
       if (resolvedFeedId === undefined || prevRead === undefined) {
         for (const [, data] of previousLists) {
-          if (!isCursorInfiniteData(data)) continue;
-          for (const page of data.pages) {
+          const pages = isCursorInfiniteData(data) ? data.pages : isPicksData(data) ? [data] : [];
+          for (const page of pages) {
             const match = page.items.find((item) => item.id === id);
             if (match) {
               resolvedFeedId ??= match.feedId;
@@ -162,19 +164,7 @@ export function useArticleToggleMutation() {
         }
       }
 
-      for (const [key, data] of previousLists) {
-        if (isCursorInfiniteData(data)) {
-          const updated = updateArticleInPages(data, id, patch);
-          if (updated !== data) {
-            queryClient.setQueryData(key, updated);
-          }
-        } else if (isGroupedArticlesData(data)) {
-          const updated = updateArticleInGroups(data, id, patch);
-          if (updated !== data) {
-            queryClient.setQueryData(key, updated);
-          }
-        }
-      }
+      patchArticleInLists(queryClient, id, patch);
 
       if (previousDetail) {
         queryClient.setQueryData<ReaderArticleDetail>(queryKeys.article.detail(id), {
