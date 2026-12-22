@@ -1,20 +1,25 @@
 "use client";
 
 import { useState } from "react";
-import { proxyImg } from "@/lib/utils";
+import { cn, proxyImg } from "@/lib/utils";
 
 export function FeedIcon({
   url,
   siteUrl,
   feedUrl,
   name,
+  small = false,
 }: {
   url: string | null;
   siteUrl?: string | null;
-  feedUrl: string;
+  /** Omit to try only `url`, without guessing the site's favicon. */
+  feedUrl?: string;
   name: string;
+  small?: boolean;
 }) {
   const [failedUrls, setFailedUrls] = useState<string[]>([]);
+  const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
+  const box = small ? "size-4 rounded" : "size-5 rounded-md";
   let origin: string | undefined;
   for (const candidate of [siteUrl, feedUrl]) {
     if (!candidate) continue;
@@ -46,7 +51,11 @@ export function FeedIcon({
     return (
       <span
         aria-hidden="true"
-        className="flex size-5 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-medium text-muted-foreground"
+        className={cn(
+          "flex shrink-0 items-center justify-center bg-muted font-medium text-muted-foreground",
+          box,
+          small ? "text-[10px]" : "text-xs",
+        )}
       >
         {Array.from(name.trim())[0]?.toUpperCase() || "?"}
       </span>
@@ -54,7 +63,14 @@ export function FeedIcon({
   }
 
   return (
-    <span className="flex size-5 shrink-0 items-center justify-center overflow-hidden rounded-md bg-white p-0.5 dark:bg-zinc-200">
+    <span
+      className={cn(
+        "flex shrink-0 items-center justify-center overflow-hidden p-0.5",
+        box,
+        // Only once there is a logo to show; a white tile alone reads as broken.
+        loadedUrl === iconUrl ? "bg-white dark:bg-zinc-200" : "bg-muted",
+      )}
+    >
       {/* Keep original brand colors; a light backing makes dark transparent logos legible. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
@@ -62,20 +78,23 @@ export function FeedIcon({
         src={proxyImg(iconUrl, 96)}
         alt=""
         loading="lazy"
-        decoding="async"
+        // Tiny, and has to appear together with its backing.
+        decoding="sync"
         onError={() => markFailed(iconUrl)}
         onLoad={(event) => {
           // The image proxy returns a successful 1×1 transparent GIF on upstream failure.
           if (event.currentTarget.naturalWidth <= 1 || event.currentTarget.naturalHeight <= 1) {
             markFailed(iconUrl);
-          }
+          } else setLoadedUrl(iconUrl);
         }}
         // A server-rendered <img> can finish (or fail) before hydration attaches
         // onLoad/onError, so re-check its settled state once on mount.
         ref={(img) => {
-          if (img?.complete && img.naturalWidth <= 1) markFailed(iconUrl);
+          if (!img?.complete) return;
+          if (img.naturalWidth <= 1) markFailed(iconUrl);
+          else setLoadedUrl(iconUrl);
         }}
-        className="size-4 object-contain"
+        className="size-full object-contain"
       />
     </span>
   );

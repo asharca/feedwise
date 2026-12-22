@@ -19,6 +19,7 @@ import {
   useAnimatedSidebar,
 } from "@/components/motion/animated-sidebar";
 import { AnimatedDropdown, type AnimatedDropdownItem } from "@/components/motion/animated-dropdown";
+import { formatUnread } from "@/components/layout/nav-items";
 import { CONTENT_VIEW_LABELS, getEffectiveView } from "./content-view-meta";
 import { FeedIcon } from "./feed-icon";
 import type { Folder, Subscription } from "./types";
@@ -144,7 +145,7 @@ export function FeedItem({ sub, folders, isActive, actions }: FeedItemProps) {
         </span>
       )}
       {sub.unreadCount != null && sub.unreadCount > 0 && (
-        <span className="tabular-nums">{sub.unreadCount}</span>
+        <span className="tabular-nums">{formatUnread(sub.unreadCount)}</span>
       )}
     </span>
   );

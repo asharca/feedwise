@@ -5,7 +5,6 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { CircleAlert, Inbox, RefreshCw, Search as SearchIcon, X } from "lucide-react";
 import type { ArticleMedia, ContentView } from "@/lib/db/schema-types";
 import { computeGridColumns } from "@/lib/reader/media";
-import { SidebarToggle } from "@/components/layout/sidebar-toggle";
 import { Button } from "@/components/motion/button";
 import { cn } from "@/lib/utils";
 import { CardEnter } from "@/components/motion/card-enter";
@@ -13,6 +12,8 @@ import { ArticleItemRenderer } from "./article-item-renderer";
 import {
   ArticleViewToggle,
   ContentViewSwitcher,
+  isWideList,
+  ListToolButton,
   useArticleSelection,
   useArticleView,
   useContainerWidth,
@@ -169,12 +170,14 @@ export function DatedArticleListPane({
   const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null);
   const containerWidth = useContainerWidth(scrollRoot);
   const [view, setView] = useArticleView();
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searching = searchOpen || search !== "";
 
   // Video and picture views always use a responsive grid in both list and card modes
   // (unless constrained to a narrow side pane when an article is open).
   const isMediaGridView = contentView === "video" || contentView === "picture";
   const effectiveLayout =
-    layout === "compact" ? "compact" : isMediaGridView || view === "cards" ? "grid" : "compact";
+    layout !== "compact" && isWideList(view, contentView) ? "grid" : "compact";
 
   const minCardWidth = contentView === "video" ? 280 : contentView === "picture" ? 220 : 240;
   const gridColumns =
@@ -250,44 +253,58 @@ export function DatedArticleListPane({
 
   return (
     <div className={cn("flex h-full flex-col bg-background", className)}>
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-3">
-        <SidebarToggle className="md:hidden" />
-        {Icon && <Icon className="size-4" />}
-        <h2 className="truncate text-sm font-semibold tracking-tight">{title}</h2>
-        {headerActions && <div className="ml-auto flex items-center gap-1">{headerActions}</div>}
+      <div className="flex min-h-12 shrink-0 items-center gap-1 border-b border-border pl-4 pr-2">
+        {Icon && <Icon className="mr-1 size-4 shrink-0" />}
+        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight">{title}</h2>
+        {onContentViewChange && (
+          <ContentViewSwitcher value={contentView} onChange={onContentViewChange} />
+        )}
+        {layout !== "compact" && !isMediaGridView && (
+          <ArticleViewToggle view={view} onChange={setView} />
+        )}
+        <ListToolButton
+          label={searchPlaceholder}
+          aria-expanded={searching}
+          onClick={() => {
+            if (searching) onSearchChange("");
+            setSearchOpen(!searching);
+          }}
+          className={cn(searching && "bg-muted/60 text-foreground")}
+        >
+          <SearchIcon className="size-4" aria-hidden="true" />
+        </ListToolButton>
+        {headerActions}
       </div>
 
       {notice}
 
-      <div className="shrink-0 space-y-2 px-3 pb-2 pt-3">
-        <Input
-          type="text"
-          value={search}
-          onChange={(value) => onSearchChange(value)}
-          placeholder={searchPlaceholder}
-          aria-label="筛选文章"
-          classNames={{ field: "h-10", input: "text-sm" }}
-          leftIcon={<SearchIcon aria-hidden="true" />}
-          rightIcon={
-            search ? (
-              <button type="button" aria-label="清除筛选" onClick={() => onSearchChange("")}>
-                <X />
-              </button>
-            ) : undefined
-          }
-        />
-
-        {(onContentViewChange || layout !== "compact") && (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            {onContentViewChange ? (
-              <ContentViewSwitcher value={contentView} onChange={onContentViewChange} />
-            ) : (
-              <span className="text-xs text-muted-foreground">j / k 切换 · 回车阅读</span>
-            )}
-            {layout !== "compact" && <ArticleViewToggle view={view} onChange={setView} />}
-          </div>
-        )}
-      </div>
+      {searching && (
+        <div className="shrink-0 px-3 pt-3">
+          <Input
+            type="text"
+            autoFocus
+            value={search}
+            onChange={(value) => onSearchChange(value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Escape") return;
+              event.preventDefault();
+              onSearchChange("");
+              setSearchOpen(false);
+            }}
+            placeholder={searchPlaceholder}
+            aria-label="筛选文章"
+            classNames={{ field: "h-9", input: "text-sm" }}
+            leftIcon={<SearchIcon aria-hidden="true" />}
+            rightIcon={
+              search ? (
+                <button type="button" aria-label="清除筛选" onClick={() => onSearchChange("")}>
+                  <X />
+                </button>
+              ) : undefined
+            }
+          />
+        </div>
+      )}
 
       <div ref={setScrollRoot} className="flex-1 overflow-y-auto scrollbar-thin">
         {loading ? (
@@ -337,8 +354,8 @@ export function DatedArticleListPane({
                     {row.kind === "header" ? (
                       <h3
                         className={cn(
-                          "pb-1.5 pt-3 text-xs font-medium uppercase tracking-wider text-muted-foreground",
-                          effectiveLayout === "grid" ? "px-1" : "px-2",
+                          "pb-1.5 pt-3 text-xs font-medium text-muted-foreground",
+                          effectiveLayout === "grid" ? "px-1" : "px-3",
                         )}
                       >
                         {row.label}
@@ -365,7 +382,7 @@ export function DatedArticleListPane({
                         ))}
                       </div>
                     ) : (
-                      <div className="pb-1">
+                      <div className="pb-0.5">
                         <ArticleItemRenderer
                           article={row.article}
                           mode="row"

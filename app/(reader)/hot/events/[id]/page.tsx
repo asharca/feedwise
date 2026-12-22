@@ -9,7 +9,6 @@ import { EventHeatChart } from "@/components/hot/event-heat-chart";
 import { EventPushSettings } from "@/components/hot/event-push-settings";
 import { FollowButton } from "@/components/hot/follow-button";
 import { LoadError } from "@/components/hot/load-error";
-import { SidebarToggle } from "@/components/layout/sidebar-toggle";
 import { useRecordVisit } from "@/lib/hooks/use-record-visit";
 import { useHotEvent, type HotEventDetail } from "@/lib/hooks/use-hot";
 import { REGION_LABELS } from "@/lib/hot/regions";
@@ -21,7 +20,6 @@ export default function HotEventPage() {
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border/60 px-4">
-        <SidebarToggle className="size-11 md:hidden" />
         <Link
           href="/hot"
           className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-sm text-muted-foreground hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

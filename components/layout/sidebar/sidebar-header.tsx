@@ -14,7 +14,7 @@ export interface SidebarHeaderSectionProps {
   onOpenAiChat: () => void;
   onOpenAddFeed: () => void;
   onOpenCreateFolder: () => void;
-  onOpenCommandPalette?: () => void;
+  onOpenCommandPalette: () => void;
 }
 
 const ICON_BUTTON =
@@ -64,17 +64,15 @@ export function SidebarHeaderSection({
           >
             <Sparkles className="size-4" />
           </button>
-          {onOpenCommandPalette && (
-            <button
-              type="button"
-              onClick={onOpenCommandPalette}
-              aria-label="命令面板 (⌘K)"
-              title="命令面板 (⌘K)"
-              className={ICON_BUTTON}
-            >
-              <Search className="size-4" />
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={onOpenCommandPalette}
+            aria-label="搜索或跳转 (⌘K)"
+            title="搜索或跳转 (⌘K)"
+            className={ICON_BUTTON}
+          >
+            <Search className="size-4" />
+          </button>
           <button
             type="button"
             onClick={onOpenAddFeed}
@@ -89,24 +87,22 @@ export function SidebarHeaderSection({
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={onOpenAiChat}
+            onClick={onOpenCommandPalette}
             className="press flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full border border-border bg-background px-3 text-xs text-muted-foreground outline-none transition-colors hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <Sparkles className="size-3.5 shrink-0" />
-            <span className="truncate">AI 对话</span>
+            <Search className="size-3.5 shrink-0" />
+            <span className="flex-1 truncate text-left">搜索或跳转</span>
+            <kbd className="font-sans text-[10px] opacity-80">⌘K</kbd>
           </button>
-          {onOpenCommandPalette && (
-            <button
-              type="button"
-              onClick={onOpenCommandPalette}
-              aria-label="命令面板 (⌘K)"
-              title="命令面板 (⌘K)"
-              className="press inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-border bg-background px-2.5 text-[11px] text-muted-foreground outline-none transition-colors hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Search className="size-3.5 shrink-0" />
-              <kbd className="font-sans text-[10px] opacity-80">⌘K</kbd>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={onOpenAiChat}
+            aria-label="AI 对话"
+            title="AI 对话"
+            className="press inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-background text-muted-foreground outline-none transition-colors hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Sparkles className="size-4" />
+          </button>
           <AnimatedDropdown
             ariaLabel="添加订阅或文件夹"
             align="end"

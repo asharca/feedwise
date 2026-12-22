@@ -140,7 +140,9 @@ describe("ArticleList mixed content views", () => {
     expect(container.querySelector('[data-content-view="social"]')).toBeNull();
     expect(screen.queryByText("暂无预览图")).toBeNull();
     expect(screen.getByText("Text post in picture feed")).toBeTruthy();
-    expect(container.querySelector('[data-content-view="picture"]')).toBeTruthy();
+    // Rows stay rows: no poster-sized image in the middle of a list.
+    expect(container.querySelector('[data-content-view="picture"]')).toBeNull();
+    expect(screen.getByText("Sunset shot").closest("article")?.querySelector("img")).toBeTruthy();
     const videoEl = container.querySelector('[data-content-view="video"]');
     expect(videoEl).toBeTruthy();
     expect(videoEl?.getAttribute("data-layout")).toBe("row");
@@ -249,15 +251,18 @@ describe("DatedArticleListPane video & picture grids", () => {
 });
 
 describe("ContentViewSwitcher", () => {
-  it("emits undefined for 全部 and ContentView values for specific tabs", () => {
+  it("emits undefined for 全部 and ContentView values for specific types", async () => {
     const onChange = vi.fn();
     render(createElement(ContentViewSwitcher, { value: undefined, onChange }));
+    fireEvent.click(screen.getByRole("button", { name: "内容类型：全部" }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "视频" }));
+    expect(onChange).toHaveBeenLastCalledWith("video");
 
-    fireEvent.click(screen.getByRole("button", { name: "视频" }));
-    expect(onChange).toHaveBeenCalledWith("video");
-
-    fireEvent.click(screen.getByRole("button", { name: "全部" }));
-    expect(onChange).toHaveBeenCalledWith(undefined);
+    cleanup();
+    render(createElement(ContentViewSwitcher, { value: "video", onChange }));
+    fireEvent.click(screen.getByRole("button", { name: "内容类型：视频" }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "全部" }));
+    expect(onChange).toHaveBeenLastCalledWith(undefined);
   });
 });
 

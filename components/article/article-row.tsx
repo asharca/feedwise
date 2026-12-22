@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { formatDistanceToNow } from "date-fns";
-import { zhCN } from "date-fns/locale";
-import { Rss, Star } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { Star } from "lucide-react";
+import { FeedIcon } from "@/components/layout/sidebar/feed-icon";
+import { formatArticleTime } from "@/lib/reader/article-time";
+import { getArticleImages } from "@/lib/reader/media";
 import { getInProgressPercent } from "@/lib/reader/read-progress";
 import { cn, htmlToText, proxyImg } from "@/lib/utils";
 import { Highlight, type ArticleCardItem } from "./article-card";
@@ -11,7 +12,9 @@ import { Highlight, type ArticleCardItem } from "./article-card";
 /** Only article imagery belongs in a row; site icons and tracking pixels do not. */
 export function articleImageUrl(article: ArticleCardItem): string | null {
   const url =
-    article.imageUrl || article.summary?.match(/<img[^>]+src=["'](https:\/\/[^"'>\s]+)["']/i)?.[1];
+    article.imageUrl ||
+    (article.view === "picture" && getArticleImages(article)[0]?.url) ||
+    article.summary?.match(/<img[^>]+src=["'](https:\/\/[^"'>\s]+)["']/i)?.[1];
   if (!url || url === article.feedIconUrl) return null;
   try {
     const image = new URL(url);
@@ -60,6 +63,8 @@ export function ArticleRow({
   searchQuery,
   displayedAt,
   note,
+  titleNode,
+  excerptNode,
 }: {
   article: ArticleCardItem;
   active?: boolean;
@@ -69,17 +74,20 @@ export function ArticleRow({
   displayedAt?: Date | string | null;
   /** Why this article is in the list. */
   note?: string;
+  /** Replace the title or excerpt, e.g. with a search result's marked passages. */
+  titleNode?: ReactNode;
+  excerptNode?: ReactNode;
 }) {
   const timestamp = displayedAt ?? article.publishedAt ?? article.createdAt;
-  const date = timestamp ? new Date(timestamp) : null;
+  const time = formatArticleTime(timestamp);
   const excerpt = article.summary ? htmlToText(article.summary) : undefined;
   const progressPct = getInProgressPercent(article.readProgress);
   return (
     <article
       data-article-id={article.id}
       className={cn(
-        "group relative flex scroll-mt-8 items-center gap-3 rounded-lg py-3 pl-3 pr-2 text-left transition-colors focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring",
-        active ? "bg-primary/10" : "hover:bg-muted/60",
+        "group relative flex scroll-mt-8 items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring",
+        active ? "bg-muted" : "hover:bg-muted/60",
       )}
     >
       <button
@@ -88,21 +96,11 @@ export function ArticleRow({
         aria-label={`阅读：${article.title ?? "无标题"}`}
         aria-current={active ? "true" : undefined}
         onClick={() => onSelect(article.id)}
-        className="absolute inset-0 z-10 rounded-lg outline-none"
+        className="absolute inset-0 z-10 rounded-xl outline-none"
       />
-      <div className="min-w-0 flex-1">
-        <div className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-          {article.feedIconUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={proxyImg(article.feedIconUrl, 96)}
-              alt=""
-              decoding="async"
-              className="size-3.5 shrink-0 rounded-md"
-            />
-          ) : (
-            <Rss className="size-3.5 shrink-0" aria-hidden="true" />
-          )}
+      <div className="@container min-w-0 flex-1">
+        <div className="mb-1 flex h-5 items-center gap-1.5 text-xs text-muted-foreground">
+          <FeedIcon small url={article.feedIconUrl} name={article.feedTitle ?? "?"} />
           <span className="truncate">{article.feedTitle ?? "未知来源"}</span>
           {progressPct !== null && (
             <span
@@ -112,16 +110,50 @@ export function ArticleRow({
               已读 {progressPct}%
             </span>
           )}
-          {date && !Number.isNaN(date.getTime()) && (
-            <time dateTime={date.toISOString()} className="ml-auto shrink-0">
-              {formatDistanceToNow(date, { addSuffix: true, locale: zhCN })}
-            </time>
-          )}
+          <span className="relative ml-auto flex shrink-0 items-center gap-1 pl-2">
+            {time && (
+              <time
+                dateTime={new Date(timestamp!).toISOString()}
+                className={cn(
+                  "tabular-nums",
+                  onStar &&
+                    !article.isStarred &&
+                    "transition-opacity group-focus-within:opacity-0 group-hover:opacity-0 pointer-coarse:opacity-100!",
+                )}
+              >
+                {time}
+              </time>
+            )}
+            {onStar ? (
+              <button
+                type="button"
+                onClick={() => onStar(article.id, !article.isStarred)}
+                aria-label={article.isStarred ? "取消收藏" : "收藏文章"}
+                aria-pressed={Boolean(article.isStarred)}
+                className={cn(
+                  "z-20 inline-flex items-center justify-center rounded-md hover:text-amber-400",
+                  article.isStarred
+                    ? "relative size-4 after:absolute after:-inset-2"
+                    : // Takes the time's place on hover; touch users star from the open article.
+                      "absolute -right-1 size-6 opacity-0 hover:bg-muted group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:hidden",
+                )}
+              >
+                <Star
+                  className={cn("size-3.5", article.isStarred && "fill-amber-400 text-amber-400")}
+                />
+              </button>
+            ) : article.isStarred ? (
+              <Star
+                aria-label="已收藏"
+                className="size-3.5 shrink-0 fill-amber-400 text-amber-400"
+              />
+            ) : null}
+          </span>
         </div>
         <h3
           className={cn(
-            "line-clamp-2 text-[15px] font-semibold leading-relaxed",
-            article.isRead && !active && "text-muted-foreground",
+            "line-clamp-2 text-[15px] leading-[1.45]",
+            article.isRead ? !active && "text-muted-foreground" : "font-semibold",
           )}
         >
           {!article.isRead && (
@@ -130,32 +162,23 @@ export function ArticleRow({
               className="mb-0.5 mr-1.5 inline-block size-1.5 rounded-full bg-primary"
             />
           )}
-          <Highlight text={article.title ?? "无标题"} query={searchQuery} />
+          {titleNode ?? <Highlight text={article.title ?? "无标题"} query={searchQuery} />}
         </h3>
-        {excerpt && (
-          <p className="mt-1 line-clamp-1 text-xs leading-relaxed text-muted-foreground">
-            <Highlight text={excerpt} query={searchQuery} />
+        {excerptNode ? (
+          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+            {excerptNode}
           </p>
-        )}
-        {note && <p className="mt-1.5 text-xs text-primary">{note}</p>}
+        ) : excerpt ? (
+          // A narrow list is for scanning titles.
+          <div className="mt-1 hidden @lg:block">
+            <p className="line-clamp-1 text-xs leading-relaxed text-muted-foreground">
+              <Highlight text={excerpt} query={searchQuery} />
+            </p>
+          </div>
+        ) : null}
+        {note && <p className="mt-1 text-xs text-muted-foreground">{note}</p>}
       </div>
-      <ArticleThumbnail
-        url={articleImageUrl(article)}
-        className="size-[72px] self-center sm:size-20"
-      />
-      {onStar ? (
-        <button
-          type="button"
-          onClick={() => onStar(article.id, !article.isStarred)}
-          aria-label={article.isStarred ? "取消收藏" : "收藏文章"}
-          aria-pressed={Boolean(article.isStarred)}
-          className="relative z-20 inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted/60 hover:text-amber-400"
-        >
-          <Star className={cn("size-3.5", article.isStarred && "fill-amber-400 text-amber-400")} />
-        </button>
-      ) : article.isStarred ? (
-        <Star aria-label="已收藏" className="size-3.5 shrink-0 fill-amber-400 text-amber-400" />
-      ) : null}
+      <ArticleThumbnail url={articleImageUrl(article)} className="size-16 self-center" />
       {progressPct !== null && (
         <div
           aria-hidden="true"

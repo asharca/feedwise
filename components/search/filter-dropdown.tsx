@@ -37,8 +37,8 @@ export function FilterDropdown({
     ? [
         {
           id: "loading",
-          label: "Loading...",
-          textValue: "Loading",
+          label: "加载中…",
+          textValue: "加载中",
           disabled: true,
           onSelect: () => {},
         },
@@ -47,8 +47,8 @@ export function FilterDropdown({
       ? [
           {
             id: "empty",
-            label: "No options.",
-            textValue: "No options",
+            label: "暂无选项",
+            textValue: "暂无选项",
             disabled: true,
             onSelect: () => {},
           },
@@ -64,7 +64,7 @@ export function FilterDropdown({
   return (
     <div
       className={cn(
-        "inline-flex h-10 items-stretch overflow-hidden rounded-full border text-xs transition-colors",
+        "inline-flex h-11 items-stretch md:h-8 overflow-hidden rounded-full border text-xs transition-colors",
         activeId
           ? "border-primary/30 bg-primary/10 text-primary"
           : "border-border bg-background text-muted-foreground hover:border-border-strong hover:text-foreground",
@@ -79,16 +79,16 @@ export function FilterDropdown({
         onOpenChange={onOpenChange}
         initialFocus="selected"
         indicatorPosition="end"
-        triggerClassName="press h-full min-w-0 gap-1.5 rounded-none border-0 bg-transparent px-3.5 text-xs font-normal text-inherit focus-visible:bg-muted/60 focus-visible:ring-0"
+        triggerClassName="press h-full min-w-0 gap-1 rounded-none border-0 bg-transparent px-2.5 text-xs font-normal text-inherit focus-visible:bg-muted/60 focus-visible:ring-0"
         trigger={<span className="max-w-[120px] truncate">{chipLabel}</span>}
         items={items}
       />
       {activeId && (
         <button
           type="button"
-          aria-label={`Clear ${label}`}
+          aria-label={`清除${label}`}
           onClick={() => onSelect(undefined)}
-          className="inline-flex size-10 shrink-0 items-center justify-center border-l border-primary/20 outline-none hover:bg-primary/10 focus-visible:bg-muted/60"
+          className="inline-flex w-8 shrink-0 items-center justify-center border-l border-primary/20 outline-none hover:bg-primary/10 focus-visible:bg-muted/60"
         >
           <X className="size-3.5" />
         </button>

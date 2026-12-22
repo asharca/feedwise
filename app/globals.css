@@ -125,14 +125,14 @@
   --secondary-foreground: var(--fg);
   /* Muted sits one step off every surface (page, card, popover) so hover
      and selection fills stay visible on all of them. */
-  --muted: #ebebeb;
+  --muted: #e7e7e7;
   --muted-foreground: var(--fg-muted);
-  --accent: #ebebeb;
+  --accent: #e7e7e7;
   --accent-foreground: var(--fg);
   --destructive: #ee343b;
   --destructive-foreground: #ffffff;
-  --border: #0b0b0b0f;
-  --border-strong: #0b0b0b1f;
+  --border: #0b0b0b17;
+  --border-strong: #0b0b0b2b;
   --input: #0b0b0b1f;
   --ring: var(--primary);
   --success: #00bd6c;
@@ -144,7 +144,7 @@
   --chart-4: #f5a500;
   --chart-5: #636363;
   --radius: 0.5rem;
-  --sidebar: #efefef;
+  --sidebar: #f4f4f4;
   --sidebar-foreground: var(--fg);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: #ffffff;
@@ -175,12 +175,12 @@
   --bg: #151515;
   --bg-elev: #1c1c1c;
   --fg: #f2f2f2;
-  --fg-muted: #868686;
+  --fg-muted: #9c9c9c;
   --muted: #2a2a2a;
   --accent: #2a2a2a;
   --destructive: #f87171;
-  --border: #ffffff0d;
-  --border-strong: #ffffff1a;
+  --border: #ffffff14;
+  --border-strong: #ffffff26;
   --input: #ffffff1a;
   --success-foreground: #6ad895;
   --chart-2: #00dadb;
@@ -278,7 +278,7 @@
   }
   .scrollbar-thin {
     scrollbar-width: thin;
-    scrollbar-color: var(--muted-foreground) transparent;
+    scrollbar-color: var(--border-strong) transparent;
     scrollbar-gutter: stable;
   }
   .scrollbar-thin::-webkit-scrollbar {

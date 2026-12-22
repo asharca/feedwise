@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, CheckCheck, CircleAlert, RefreshCw } from "lucide-react";
+import { CheckCheck, CircleAlert, RefreshCw } from "lucide-react";
 import { toast } from "@/lib/toast";
 import type { ContentView } from "@/lib/db/schema-types";
 import { apiFetch } from "@/lib/query/api";
@@ -11,15 +11,19 @@ import { queryKeys } from "@/lib/query/keys";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { Folder, Subscription } from "@/components/layout/sidebar/types";
 import { ArticleDrawer } from "@/components/article/article-drawer";
-import { useReaderShortcuts } from "@/components/article/article-list-controls";
+import {
+  isWideList,
+  ListToolButton,
+  useArticleView,
+  useReaderShortcuts,
+} from "@/components/article/article-list-controls";
 import { ArticleReader } from "@/components/article/article-reader";
 import { DatedArticleListPane } from "@/components/article/dated-article-list-pane";
 import { FeedFetchErrorBanner } from "@/components/article/feed-fetch-error-banner";
-import { ListReaderShell } from "@/components/article/list-reader-shell";
+import { ListReaderShell, ReaderPlaceholder } from "@/components/article/list-reader-shell";
 import { ReaderSkeleton } from "@/components/article/reader-skeleton";
 import { NewsDashboard } from "@/components/dashboard/news-dashboard";
 import { Button } from "@/components/motion/button";
-import { SidebarToggle } from "@/components/layout/sidebar-toggle";
 import { useArticleDetail } from "@/lib/hooks/use-article-detail";
 import { useAutoSummarize } from "@/lib/hooks/use-auto-summarize";
 import { useDailyPicks } from "@/lib/hooks/use-daily-picks";
@@ -54,6 +58,7 @@ function ReaderContent() {
   // that history entry while still collapsing cleanly on deep links / refreshes.
   const openedInAppRef = useRef(false);
   const autoSummarize = useAutoSummarize();
+  const [articleView] = useArticleView();
 
   // Per-view local search scoped to the current feed/folder/tag/view.
   const [paneSearch, setPaneSearch] = useState("");
@@ -292,20 +297,11 @@ function ReaderContent() {
         </div>
         <div
           className={cn(
-            "min-w-0 flex-1 overflow-hidden border-l border-border",
-            !hasActive && "hidden lg:block",
+            "flex min-w-0 flex-1 flex-col overflow-hidden",
+            !hasActive && "hidden lg:flex",
           )}
         >
-          {hasActive ? (
-            renderActiveReader(`"${search}"`)
-          ) : (
-            <div className="flex h-full flex-col items-center justify-center gap-3 text-muted-foreground">
-              <div className="flex size-14 items-center justify-center rounded-xl bg-muted">
-                <BookOpen className="size-6 text-muted-foreground/40" />
-              </div>
-              <p className="text-sm">选择一篇文章开始阅读</p>
-            </div>
-          )}
+          {hasActive ? renderActiveReader(`"${search}"`) : <ReaderPlaceholder />}
         </div>
       </div>
     );
@@ -315,9 +311,6 @@ function ReaderContent() {
     return (
       <>
         <div className="flex h-full flex-col">
-          <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border/50 px-4 md:hidden">
-            <SidebarToggle />
-          </div>
           <div className="min-h-0 flex-1">
             <NewsDashboard onSelectArticle={openArticle} onStar={handleStar} />
           </div>
@@ -353,20 +346,17 @@ function ReaderContent() {
         <div className="size-3 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-muted-foreground" />
       )}
       {!tagId && navView !== "starred" && articleList.some((a) => !a.isRead) && (
-        <button
-          type="button"
+        <ListToolButton
+          label="全部标为已读"
           onClick={() => setMarkAllConfirmOpen(true)}
           disabled={markAllReadMutation.isPending}
-          title="全部标为已读"
-          aria-label="全部标为已读"
-          className="inline-flex size-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground disabled:pointer-events-none disabled:opacity-50 md:size-7"
         >
           {markAllReadMutation.isPending ? (
-            <span className="size-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+            <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
           ) : (
-            <CheckCheck className="size-3.5" />
+            <CheckCheck className="size-4" />
           )}
-        </button>
+        </ListToolButton>
       )}
     </>
   );
@@ -375,6 +365,7 @@ function ReaderContent() {
     <>
       <ListReaderShell
         hasActive={hasActive}
+        wide={isWideList(articleView, contentView)}
         list={
           <DatedArticleListPane
             title={viewTitle}

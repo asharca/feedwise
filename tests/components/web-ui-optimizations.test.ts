@@ -106,7 +106,7 @@ afterEach(() => {
 });
 
 describe("SidebarNav Chinese localization", () => {
-  it("renders all primary navigation items in Chinese", () => {
+  it("keeps the main views visible and unfolds the rest on demand", async () => {
     render(
       createElement(
         AnimatedSidebarProvider,
@@ -119,19 +119,12 @@ describe("SidebarNav Chinese localization", () => {
       ),
     );
 
-    for (const label of [
-      "首页",
-      "热点",
-      "未读",
-      "收藏",
-      "搜索",
-      "标签",
-      "阅读历史",
-      "发现",
-      "行情",
-    ]) {
-      expect(screen.getByText(label)).toBeTruthy();
-    }
+    for (const label of ["首页", "未读", "收藏", "热点", "行情"])
+      expect(screen.getByRole("button", { name: new RegExp(label) })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "阅读历史" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "更多" }));
+    fireEvent.click(await screen.findByRole("button", { name: "阅读历史" }));
+    expect(routerPush).toHaveBeenCalledWith("/reader/history");
   });
 });
 
@@ -366,5 +359,10 @@ describe("GlobalCommandPalette", () => {
     fireEvent.click(screen.getByRole("option", { name: /Tech Weekly/ }));
     expect(routerPush).toHaveBeenCalledWith("/reader?feedId=feed-1&view=all");
     expect(onOpenChange).toHaveBeenCalledWith(false);
+
+    // Anything typed can also be searched for in the articles.
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "芯片 出口" } });
+    fireEvent.click(screen.getByRole("option", { name: "搜索文章「芯片 出口」" }));
+    expect(routerPush).toHaveBeenCalledWith(`/reader?search=${encodeURIComponent("芯片 出口")}`);
   });
 });

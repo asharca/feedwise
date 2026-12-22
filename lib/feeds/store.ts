@@ -65,8 +65,17 @@ const fields = [
   "publishedAt",
   "simhash",
 ] as const;
-const excluded = (key: (typeof fields)[number]) =>
-  sql`excluded.${sql.identifier(articles[key].name)}`;
+/**
+ * Nothing is published after we first saw it. Feeds that state the wrong time
+ * zone or a release date would otherwise stay on top of every list, and move
+ * back there once that time has passed.
+ */
+const excluded = (key: (typeof fields)[number]) => {
+  const value = sql`excluded.${sql.identifier(articles[key].name)}`;
+  return key === "publishedAt"
+    ? sql`case when ${value} > ${articles.createdAt} then ${articles.createdAt} else ${value} end`
+    : value;
+};
 const changed = sql`(${sql.join(
   fields.map((k) => articles[k]),
   sql`, `,
@@ -77,6 +86,7 @@ async function upsertItems(tx: Transaction, feedId: string, items: ParsedArticle
   // A single INSERT must not contain the same conflict key twice.
   const unique = [...new Map(items.map((item) => [item.guid, item])).values()];
   const inserted: string[] = [];
+  const now = new Date();
   for (let i = 0; i < unique.length; i += 500) {
     const rows = await tx
       .insert(articles)
@@ -84,6 +94,8 @@ async function upsertItems(tx: Transaction, feedId: string, items: ParsedArticle
         unique.slice(i, i + 500).map((item) => ({
           ...item,
           feedId,
+          publishedAt: item.publishedAt && item.publishedAt > now ? now : item.publishedAt,
+          createdAt: now,
           author: item.author?.slice(0, 255),
           simhash: simhash(item.title, item.contentText ?? item.summary),
         })),

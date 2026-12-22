@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { useAnimatedSidebar } from "@/components/motion/animated-sidebar";
 import { CommandPalette, type CommandItem } from "@/components/motion/command-palette";
+import { formatUnread } from "./nav-items";
 import type { FolderGroupData } from "./sidebar/use-sidebar-data";
 import type { Subscription } from "./sidebar/types";
 
@@ -44,7 +45,7 @@ function UnreadBadge({ count }: { count: number }) {
   if (count <= 0) return null;
   return (
     <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-muted-foreground">
-      {count}
+      {formatUnread(count)}
     </span>
   );
 }
@@ -265,7 +266,17 @@ export function GlobalCommandPalette({
       onOpenChange={onOpenChange}
       items={items}
       shortcut="k"
-      placeholder="输入命令，或搜索订阅源、文件夹、页面…"
+      fallback={(query) => ({
+        id: "search-articles",
+        label: `搜索文章「${query}」`,
+        group: "搜索",
+        icon: Search,
+        onSelect: () => {
+          setOpenMobile(false);
+          router.push(`/reader?search=${encodeURIComponent(query)}`);
+        },
+      })}
+      placeholder="搜索文章，或跳转到订阅源、页面…"
       emptyMessage="没有找到匹配的命令或订阅源"
     />
   );

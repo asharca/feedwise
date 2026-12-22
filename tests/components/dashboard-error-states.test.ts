@@ -142,12 +142,12 @@ describe("ChartsPanel request failures", () => {
 
     renderWithQuery(createElement(ChartsPanel));
 
-    expect(await screen.findByText("Activity unavailable")).toBeTruthy();
-    expect(screen.queryByLabelText("Loading activity")).toBeNull();
+    expect(await screen.findByText("阅读动态暂不可用")).toBeTruthy();
+    expect(screen.queryByLabelText("正在加载阅读动态")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Retry activity" }));
+    fireEvent.click(screen.getByRole("button", { name: "重试加载阅读动态" }));
 
-    expect(await screen.findByText("No activity in this range")).toBeTruthy();
+    expect(await screen.findByText("这段时间没有动态")).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

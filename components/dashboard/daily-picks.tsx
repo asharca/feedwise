@@ -1,13 +1,12 @@
 "use client";
 
-import { formatDistanceToNow } from "date-fns";
-import { zhCN } from "date-fns/locale";
 import { Check, Newspaper, Star } from "lucide-react";
 import { ArticleRow, ArticleThumbnail, articleImageUrl } from "@/components/article/article-row";
 import { ResourceError } from "@/components/dashboard/resource-error";
 import { CardEnter } from "@/components/motion/card-enter";
 import type { PickReason } from "@/lib/db/schema-types";
 import { type DailyPick, useDailyPicks } from "@/lib/hooks/use-daily-picks";
+import { formatArticleTime } from "@/lib/reader/article-time";
 import { getInProgressPercent } from "@/lib/reader/read-progress";
 import { cn, htmlToText } from "@/lib/utils";
 
@@ -32,7 +31,7 @@ function pickNote({ reasons }: DailyPick): string | undefined {
 
 function LeadPick({ pick, onSelect }: { pick: DailyPick; onSelect: (id: string) => void }) {
   const excerpt = pick.summary ? htmlToText(pick.summary) : undefined;
-  const date = pick.publishedAt ?? pick.createdAt;
+  const time = formatArticleTime(pick.publishedAt ?? pick.createdAt);
   const progressPct = getInProgressPercent(pick.readProgress);
   const note = pickNote(pick);
   return (
@@ -45,10 +44,7 @@ function LeadPick({ pick, onSelect }: { pick: DailyPick; onSelect: (id: string) 
       <div className="min-w-0 flex-1">
         <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           <span>{pick.feedTitle ?? "未知来源"}</span>
-          {date && (
-            <span>· {formatDistanceToNow(new Date(date), { addSuffix: true, locale: zhCN })}</span>
-          )}
-          {note && <span className="text-primary">· {note}</span>}
+          {time && <span>· {time}</span>}
           {progressPct !== null && (
             <span
               aria-label={`阅读进度 ${progressPct}%`}
@@ -72,6 +68,7 @@ function LeadPick({ pick, onSelect }: { pick: DailyPick; onSelect: (id: string) 
         {excerpt && (
           <p className="line-clamp-3 text-sm leading-relaxed text-muted-foreground">{excerpt}</p>
         )}
+        {note && <p className="mt-2 text-xs text-muted-foreground">{note}</p>}
       </div>
       <ArticleThumbnail url={articleImageUrl(pick)} className="size-20 sm:h-32 sm:w-40" />
     </button>

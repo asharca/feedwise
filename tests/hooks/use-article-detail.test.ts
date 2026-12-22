@@ -426,7 +426,8 @@ describe("ArticleReader", () => {
       wrapper: createQueryWrapper(),
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "AI 推荐标签" }));
+    fireEvent.click(screen.getByRole("button", { name: "更多操作" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "AI 推荐标签" }));
     rerender(readerElement(readerArticle("a2", { tags: [{ id: "b-tag", name: "B tag" }] })));
 
     await act(async () => {

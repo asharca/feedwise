@@ -11,6 +11,7 @@ import {
   useAnimatedSidebar,
 } from "@/components/motion/animated-sidebar";
 import { AnimatedDropdown } from "@/components/motion/animated-dropdown";
+import { formatUnread } from "@/components/layout/nav-items";
 import { FeedItem } from "./feed-item";
 import type { FeedItemActions } from "./feed-item";
 import type { Folder, Subscription } from "./types";
@@ -76,7 +77,7 @@ export function SortableFolderGroup(props: FolderGroupProps) {
               badge={
                 unreadCount > 0 ? (
                   <span className="tabular-nums transition-opacity md:group-hover/folder:opacity-0">
-                    {unreadCount}
+                    {formatUnread(unreadCount)}
                   </span>
                 ) : undefined
               }
@@ -86,7 +87,7 @@ export function SortableFolderGroup(props: FolderGroupProps) {
               {folder.name}
             </AnimatedSidebarMenuButton>
             {!compact && (
-              <div className="absolute top-1/2 right-7 z-20 -translate-y-1/2 opacity-0 transition-opacity group-hover/folder:opacity-100 group-focus-within/folder:opacity-100 has-[[aria-expanded=true]]:opacity-100 max-md:opacity-100">
+              <div className="absolute top-1/2 right-7 z-20 max-md:right-1.5 -translate-y-1/2 opacity-0 transition-opacity group-hover/folder:opacity-100 group-focus-within/folder:opacity-100 has-[[aria-expanded=true]]:opacity-100 max-md:opacity-100">
                 <AnimatedDropdown
                   ariaLabel={`${folder.name} 操作`}
                   align="end"

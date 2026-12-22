@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { OptionSelect } from "@/components/ui/option-select";
 import { Segmented } from "@/components/ui/segmented";
 import { HotEventCard } from "@/components/hot/hot-event-card";
 import {
@@ -22,10 +23,14 @@ const scopes: Array<{ value: EventScope; label: string }> = [
 ];
 
 const sorts: Array<{ value: EventSort; label: string }> = [
-  { value: "score", label: "热度" },
-  { value: "delta", label: "上升" },
-  { value: "newest", label: "最新" },
+  { value: "score", label: "按热度" },
+  { value: "delta", label: "按上升" },
+  { value: "newest", label: "按时间" },
 ];
+
+const categories = CATEGORY_OPTIONS.map((option) =>
+  option.value === "all" ? { ...option, label: "全部分类" } : option,
+);
 
 export function HotEventsView() {
   const [scope, setScope] = useState<EventScope>("all");
@@ -42,13 +47,15 @@ export function HotEventsView() {
       <section aria-label="热点事件" className="min-w-0 space-y-4">
         <div className="flex flex-wrap items-center gap-3">
           <Segmented value={scope} options={scopes} onChange={setScope} aria-label="事件范围" />
-          <Segmented
-            value={category}
-            options={CATEGORY_OPTIONS}
-            onChange={setCategory}
-            aria-label="事件分类"
-          />
-          <Segmented value={sort} options={sorts} onChange={setSort} aria-label="事件排序" />
+          <div className="flex items-center gap-2 sm:ml-auto">
+            <OptionSelect
+              label="事件分类"
+              value={category}
+              options={categories}
+              onChange={setCategory}
+            />
+            <OptionSelect label="事件排序" value={sort} options={sorts} onChange={setSort} />
+          </div>
         </div>
         {error && (
           <LoadError

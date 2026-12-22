@@ -14,10 +14,10 @@ import {
   Star,
   Tag,
 } from "lucide-react";
-import { SidebarToggle } from "@/components/layout/sidebar-toggle";
 import { AnimatedDropdown, type AnimatedDropdownItem } from "@/components/motion/animated-dropdown";
 import { Button, ButtonLink } from "@/components/motion/button";
 import { Segmented } from "@/components/ui/segmented";
+import { useMediaQuery } from "@/lib/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import { ArticleTocPopover, type TocHeadingItem } from "./article-toc";
 import { ReaderTypographyPopover } from "./reader-typography-popover";
@@ -112,6 +112,8 @@ export function ArticleReaderHeader({
   onCopyUrl,
   onOpenOriginal,
 }: ArticleReaderHeaderProps) {
+  // The menu holds what the toolbar has no room for, never a second copy of it.
+  const compact = useMediaQuery("(max-width: 767px)");
   const moreItems: AnimatedDropdownItem[] = [
     ...(url
       ? ([
@@ -134,24 +136,32 @@ export function ArticleReaderHeader({
             icon: <Copy className="size-4" />,
             onSelect: onCopyUrl,
           },
-          {
-            id: "open",
-            label: "打开原文",
-            textValue: "打开原文",
-            icon: <ExternalLink className="size-4" />,
-            onSelect: onOpenOriginal,
-          },
+          ...(compact
+            ? [
+                {
+                  id: "open",
+                  label: "打开原文",
+                  textValue: "打开原文",
+                  icon: <ExternalLink className="size-4" />,
+                  onSelect: onOpenOriginal,
+                },
+              ]
+            : []),
           { id: "sep", kind: "separator" },
         ] satisfies AnimatedDropdownItem[])
       : []),
-    {
-      id: "summary",
-      label: summarizing ? "正在生成摘要…" : hasAiSummary ? "重新生成摘要" : "AI 摘要",
-      textValue: "AI 摘要",
-      icon: <Sparkles className="size-4" />,
-      disabled: summarizing,
-      onSelect: onSummarize,
-    },
+    ...(compact
+      ? [
+          {
+            id: "summary",
+            label: summarizing ? "正在生成摘要…" : hasAiSummary ? "重新生成摘要" : "AI 摘要",
+            textValue: "AI 摘要",
+            icon: <Sparkles className="size-4" />,
+            disabled: summarizing,
+            onSelect: onSummarize,
+          },
+        ]
+      : []),
     {
       id: "tags",
       label: suggestingTags ? "正在推荐标签…" : "AI 推荐标签",
@@ -169,9 +179,8 @@ export function ArticleReaderHeader({
     <>
       <div className="scroll-progress" style={{ width: `${scrollProgress * 100}%` }} />
 
-      <div className="flex min-h-11 shrink-0 items-center gap-0.5 border-b border-border px-2 py-1.5 md:px-3">
+      <div className="flex min-h-12 shrink-0 items-center gap-0.5 border-b border-border px-2 md:px-3">
         <div className="flex min-w-0 items-center gap-0.5">
-          <SidebarToggle className="md:hidden" />
           {onBack && (
             <ActionButton title="返回文章列表" onClick={onBack}>
               <ArrowLeft className="size-4 text-muted-foreground" />
@@ -265,24 +274,18 @@ export function ArticleReaderHeader({
 
           <div className="hidden items-center gap-0.5 md:flex">
             {url && (
-              <>
-                <ActionButton title="复制链接" onClick={onCopyUrl}>
-                  <Copy className="size-4 text-muted-foreground" />
-                </ActionButton>
-                <ButtonLink
-                  variant="ghost"
-                  size="icon"
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title="打开原文"
-                  aria-label="打开原文"
-                >
-                  <ExternalLink className="size-4" />
-                </ButtonLink>
-              </>
+              <ButtonLink
+                variant="ghost"
+                size="icon"
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="打开原文"
+                aria-label="打开原文"
+              >
+                <ExternalLink className="size-4" />
+              </ButtonLink>
             )}
-            <div className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
             <ActionButton
               title={hasAiSummary ? "重新生成摘要" : "AI 摘要"}
               onClick={onSummarize}
@@ -296,14 +299,6 @@ export function ArticleReaderHeader({
                     : hasAiSummary
                       ? "text-primary"
                       : "text-muted-foreground",
-                )}
-              />
-            </ActionButton>
-            <ActionButton title="AI 推荐标签" onClick={onSuggestTags} disabled={suggestingTags}>
-              <Tag
-                className={cn(
-                  "size-4",
-                  suggestingTags ? "animate-pulse text-primary" : "text-muted-foreground",
                 )}
               />
             </ActionButton>

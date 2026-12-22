@@ -33,9 +33,9 @@ interface TagOption {
 }
 
 const SINCE_OPTIONS: DropdownOption[] = [
-  { id: "today", label: "Today" },
-  { id: "7d", label: "Past 7 days" },
-  { id: "30d", label: "Past 30 days" },
+  { id: "today", label: "今天" },
+  { id: "7d", label: "近 7 天" },
+  { id: "30d", label: "近 30 天" },
 ];
 
 export function SearchFilterBar({ filters, onSetFilter, onToggleFilter, onClearAll }: Props) {
@@ -64,7 +64,7 @@ export function SearchFilterBar({ filters, onSetFilter, onToggleFilter, onClearA
   const feedOptions = useMemo<DropdownOption[]>(
     () =>
       (feedsQuery.data ?? [])
-        .map((s) => ({ id: s.feedId, label: s.title || s.feedTitle || "(untitled)" }))
+        .map((s) => ({ id: s.feedId, label: s.title || s.feedTitle || "未命名" }))
         .sort((a, b) => a.label.localeCompare(b.label)),
     [feedsQuery.data],
   );
@@ -99,9 +99,9 @@ export function SearchFilterBar({ filters, onSetFilter, onToggleFilter, onClearA
     filters.starred;
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2.5">
+    <div className="flex flex-wrap items-center gap-1 border-b border-border px-3 py-2">
       <FilterDropdown
-        label="Feed"
+        label="订阅源"
         activeId={filters.feedId}
         options={feedOptions}
         loading={feedsQuery.isLoading}
@@ -111,7 +111,7 @@ export function SearchFilterBar({ filters, onSetFilter, onToggleFilter, onClearA
         onSelect={(v) => onSetFilter("feedId", v)}
       />
       <FilterDropdown
-        label="Folder"
+        label="文件夹"
         activeId={filters.folderId}
         options={folderOptions}
         loading={foldersQuery.isLoading}
@@ -121,7 +121,7 @@ export function SearchFilterBar({ filters, onSetFilter, onToggleFilter, onClearA
         onSelect={(v) => onSetFilter("folderId", v)}
       />
       <FilterDropdown
-        label="Tag"
+        label="标签"
         activeId={filters.tagId}
         options={tagOptions}
         loading={tagsQuery.isLoading}
@@ -131,7 +131,7 @@ export function SearchFilterBar({ filters, onSetFilter, onToggleFilter, onClearA
         onSelect={(v) => onSetFilter("tagId", v)}
       />
       <FilterDropdown
-        label="Date"
+        label="时间"
         align="end"
         activeId={filters.since}
         options={SINCE_OPTIONS}
@@ -141,33 +141,33 @@ export function SearchFilterBar({ filters, onSetFilter, onToggleFilter, onClearA
         type="button"
         onClick={() => onToggleFilter("unread")}
         className={cn(
-          "inline-flex h-11 items-center rounded-full border px-3 text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-10",
+          "inline-flex h-11 items-center rounded-full border px-2.5 text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8",
           filters.unread
             ? "border-primary/30 bg-primary/10 text-primary"
-            : "border-transparent bg-muted text-muted-foreground hover:border-border",
+            : "border-border bg-background text-muted-foreground hover:border-border-strong hover:text-foreground",
         )}
       >
-        Unread
+        未读
       </button>
       <button
         type="button"
         onClick={() => onToggleFilter("starred")}
         className={cn(
-          "inline-flex h-11 items-center rounded-full border px-3 text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-10",
+          "inline-flex h-11 items-center rounded-full border px-2.5 text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8",
           filters.starred
             ? "border-primary/30 bg-primary/10 text-primary"
-            : "border-transparent bg-muted text-muted-foreground hover:border-border",
+            : "border-border bg-background text-muted-foreground hover:border-border-strong hover:text-foreground",
         )}
       >
-        Starred
+        收藏
       </button>
       {anyActive && (
         <button
           type="button"
           onClick={onClearAll}
-          className="ml-auto inline-flex h-11 items-center px-2 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:h-10"
+          className="ml-auto inline-flex h-11 items-center px-2 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:h-8"
         >
-          Clear
+          清除
         </button>
       )}
     </div>

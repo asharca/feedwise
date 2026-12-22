@@ -3,7 +3,11 @@
 import { Suspense, useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { CircleAlert, Clock, RefreshCw } from "lucide-react";
-import { useReaderShortcuts } from "@/components/article/article-list-controls";
+import {
+  isWideList,
+  useArticleView,
+  useReaderShortcuts,
+} from "@/components/article/article-list-controls";
 import { ArticleReader } from "@/components/article/article-reader";
 import { DatedArticleListPane } from "@/components/article/dated-article-list-pane";
 import { ListReaderShell } from "@/components/article/list-reader-shell";
@@ -23,6 +27,7 @@ function HistoryPageInner() {
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search.trim(), 250);
   const autoSummarize = useAutoSummarize();
+  const [articleView] = useArticleView();
 
   const historyQuery = useHistoryInfinite(debouncedSearch || undefined);
   const items = useMemo(() => flattenArticlePages(historyQuery.data), [historyQuery.data]);
@@ -116,6 +121,7 @@ function HistoryPageInner() {
   return (
     <ListReaderShell
       hasActive={Boolean(articleId)}
+      wide={isWideList(articleView, undefined)}
       list={
         <DatedArticleListPane
           title="阅读历史"

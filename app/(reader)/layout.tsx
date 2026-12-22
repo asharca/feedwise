@@ -1,7 +1,9 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth/session";
 import { getSubscriptions, getFolders } from "@/lib/db/queries/feeds";
 import { AppSidebar } from "@/components/layout/app-sidebar";
+import { MobileNav } from "@/components/layout/mobile-nav";
 import { RealtimeBridge } from "@/components/realtime/realtime-bridge";
 import { WorkspaceSidebarShell } from "@/components/workspace/workspace-sidebar-shell";
 import { GlobalSettingsDialog } from "@/components/settings/global-settings-dialog";
@@ -44,7 +46,10 @@ export default async function ReaderLayout({ children }: { children: React.React
       }
     >
       <RealtimeBridge />
-      {children}
+      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+      <Suspense>
+        <MobileNav />
+      </Suspense>
       <GlobalSettingsDialog />
     </WorkspaceSidebarShell>
   );
