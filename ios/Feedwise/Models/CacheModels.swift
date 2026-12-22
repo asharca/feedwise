@@ -144,11 +144,31 @@ final class CachedArticle {
         createdAt = dto.createdAt
         sortDate = dto.publishedAt ?? dto.createdAt
         fullContentStatus = dto.fullContentStatus
+        // The server only ever lists visible articles, e.g. after subscribing to a feed again.
+        isHidden = false
         if !hasPendingMutation {
             isRead = dto.isRead
             isStarred = dto.isStarred
             readProgress = dto.readProgress
         }
+    }
+
+    /// List pages carry fewer fields than sync, so leave the richer ones alone.
+    func updateState(from item: SearchArticleDTO, hasPendingMutation: Bool) {
+        isHidden = false
+        guard !hasPendingMutation else { return }
+        isRead = item.isRead
+        isStarred = item.isStarred
+        readProgress = item.readProgress ?? readProgress
+    }
+
+    func apply(_ detail: ArticleDetailDTO) {
+        contentHtml = detail.contentHtml
+        if let full = detail.fullContentHtml { fullContentHtml = full }
+        if let ai = detail.aiSummary { aiSummary = ai }
+        if let level = detail.importance { importance = level }
+        fullContentStatus = detail.fullContentStatus
+        contentCachedAt = Date()
     }
 }
 

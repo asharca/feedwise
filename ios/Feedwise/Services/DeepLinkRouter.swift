@@ -21,8 +21,19 @@ final class DeepLinkRouter {
     var pendingSubscribeURL: String?
     var showHotPushRules: Bool = false
 
+    /// Set on macOS, where the workspace navigates directly instead of observing pending values.
+    @ObservationIgnored var linkHandler: ((FeedwiseDeepLink) -> Void)?
+
     func handle(_ url: URL) {
         guard let link = FeedwiseDeepLink.parse(url) else { return }
+        open(link)
+    }
+
+    private func open(_ link: FeedwiseDeepLink) {
+        if let linkHandler {
+            linkHandler(link)
+            return
+        }
         switch link {
         case .article(let id):
             selectedTab = .reader
@@ -51,8 +62,7 @@ final class DeepLinkRouter {
                 return
             }
             if let urlStr = feedwise["url"] as? String, let url = URL(string: urlStr) {
-                selectedTab = .hot
-                pendingHotURL = url
+                open(.hot(sourceKey: nil, url: url))
                 return
             }
         }

@@ -6,7 +6,6 @@ struct ArticleListView: View {
     let apiClient: APIClient
     @Bindable var syncEngine: SyncEngine
     var selectedArticleId: Binding<String?>? = nil
-    var commands: ReaderCommandsState? = nil
 
     @Query(
         filter: #Predicate<CachedArticle> { !$0.isHidden },
@@ -19,38 +18,20 @@ struct ArticleListView: View {
 
     @State private var unreadOnly: Bool = false
     @State private var showMarkAllConfirm = false
+    @State private var markAllError: String?
 
     init(
         destination: FeedDestination,
         apiClient: APIClient,
         syncEngine: SyncEngine,
-        selectedArticleId: Binding<String?>? = nil,
-        commands: ReaderCommandsState? = nil
+        selectedArticleId: Binding<String?>? = nil
     ) {
         self.destination = destination
         self.apiClient = apiClient
         self.syncEngine = syncEngine
         self.selectedArticleId = selectedArticleId
-        self.commands = commands
         if case .unread = destination {
             self._unreadOnly = State(initialValue: true)
-        }
-    }
-
-    private var title: String {
-        switch destination {
-        case .all: return "全部文章"
-        case .unread: return "未读"
-        case .starred: return "星标收藏"
-        case .view(let v):
-            switch v {
-            case "picture": return "图片"
-            case "video": return "视频"
-            case "audio": return "音频"
-            default: return "文章"
-            }
-        case .folder(_, let name): return name
-        case .feed(_, let name): return name
         }
     }
 
@@ -75,60 +56,41 @@ struct ArticleListView: View {
         }
     }
 
-    private var markAllFeedId: String? {
-        if case .feed(let feedId, _) = destination { return feedId }
-        return nil
-    }
-
-    private var markAllFolderId: String? {
-        if case .folder(let folderId, _) = destination { return folderId }
-        return nil
-    }
-
     var body: some View {
-        ScrollViewReader { proxy in
-            listContent
-                .listStyle(.plain)
-                .navigationTitle(title)
-                .fwInlineNavigationTitle()
-                .refreshable {
-                    await syncEngine.sync()
-                }
-                .toolbar {
-                    ToolbarItem(placement: .fwTrailing) {
-                        Menu {
-                            Toggle("仅看未读", isOn: $unreadOnly)
-                            if case .starred = destination {} else {
-                                Button(role: .destructive) {
-                                    showMarkAllConfirm = true
-                                } label: {
-                                    Label("全部标为已读", systemImage: "checkmark.circle")
-                                }
+        listContent
+            .listStyle(.plain)
+            .navigationTitle(destination.title)
+            .fwInlineNavigationTitle()
+            .refreshable {
+                await syncEngine.sync()
+            }
+            .toolbar {
+                ToolbarItem(placement: .fwTrailing) {
+                    Menu {
+                        Toggle("仅看未读", isOn: $unreadOnly)
+                        if destination.allowsMarkAllRead {
+                            Button(role: .destructive) {
+                                showMarkAllConfirm = true
+                            } label: {
+                                Label("全部标为已读", systemImage: "checkmark.circle")
                             }
-                        } label: {
-                            Image(systemName: "ellipsis.circle")
                         }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
                     }
                 }
-                .confirmationDialog("确定将当前范围全部标为已读？", isPresented: $showMarkAllConfirm, titleVisibility: .visible) {
-                    Button("全部标为已读", role: .destructive) {
-                        Task { await markAllInScope() }
-                    }
-                    Button("取消", role: .cancel) {}
+            }
+            .confirmationDialog("确定将当前范围全部标为已读？", isPresented: $showMarkAllConfirm, titleVisibility: .visible) {
+                Button("全部标为已读", role: .destructive) {
+                    Task { await markAllInScope() }
                 }
-                .onAppear {
-                    wireCommands(proxy: proxy)
-                }
-                .onChange(of: destination) { _, _ in
-                    wireCommands(proxy: proxy)
-                }
-                .onChange(of: filtered.map(\.id)) { _, _ in
-                    wireCommands(proxy: proxy)
-                }
-                .onDisappear {
-                    commands?.clearListCallbacks()
-                }
-        }
+                Button("取消", role: .cancel) {}
+            }
+            .alert("未能全部标为已读", isPresented: Binding(get: { markAllError != nil }, set: { if !$0 { markAllError = nil } })) {
+                Button("好") {}
+            } message: {
+                Text(markAllError ?? "")
+            }
     }
 
     @ViewBuilder
@@ -221,42 +183,11 @@ struct ArticleListView: View {
             }
     }
 
-    private func wireCommands(proxy: ScrollViewProxy) {
-        guard let commands, let selectedArticleId else { return }
-        commands.onSelectNext = {
-            selectRelative(offset: 1, binding: selectedArticleId, proxy: proxy)
-        }
-        commands.onSelectPrevious = {
-            selectRelative(offset: -1, binding: selectedArticleId, proxy: proxy)
-        }
-        commands.onMarkAllRead = {
-            if case .starred = destination { return }
-            showMarkAllConfirm = true
-        }
-    }
-
-    private func selectRelative(offset: Int, binding: Binding<String?>, proxy: ScrollViewProxy) {
-        let items = filtered
-        guard !items.isEmpty else { return }
-        let nextIndex: Int
-        if let currentId = binding.wrappedValue,
-           let idx = items.firstIndex(where: { $0.id == currentId }) {
-            nextIndex = max(0, min(items.count - 1, idx + offset))
-        } else {
-            nextIndex = offset > 0 ? 0 : items.count - 1
-        }
-        let targetId = items[nextIndex].id
-        binding.wrappedValue = targetId
-        withAnimation(.easeOut(duration: 0.15)) {
-            proxy.scrollTo(targetId, anchor: .center)
-        }
-    }
-
     private func markAllInScope() async {
-        try? await apiClient.markAllRead(feedId: markAllFeedId, folderId: markAllFolderId)
-        for item in filtered where !item.isRead {
-            item.isRead = true
+        do {
+            try await syncEngine.markAllRead(in: destination)
+        } catch {
+            markAllError = error.localizedDescription
         }
-        await syncEngine.sync()
     }
 }

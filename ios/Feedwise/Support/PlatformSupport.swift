@@ -116,6 +116,16 @@ extension View {
         #endif
     }
 
+    /// A button that is the whole list row. macOS would otherwise draw a push button around it.
+    @ViewBuilder
+    func fwRowButton() -> some View {
+        #if os(iOS)
+        self
+        #elseif os(macOS)
+        self.buttonStyle(.plain)
+        #endif
+    }
+
     @ViewBuilder
     func fwURLInput() -> some View {
         #if os(iOS)

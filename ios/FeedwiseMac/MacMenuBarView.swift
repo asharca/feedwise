@@ -9,7 +9,7 @@ final class MacStatusBarController: NSObject, NSPopoverDelegate {
     static let showMenuBarExtraKey = "feedwise.showMenuBarExtra"
 
     var authManager: AuthManager?
-    var syncEngine: SyncEngine?
+    var workspace: MacWorkspace?
     var modelContainer: ModelContainer?
     var openMainWindowAction: (() -> Void)?
 
@@ -18,9 +18,9 @@ final class MacStatusBarController: NSObject, NSPopoverDelegate {
     private var lastDisplayedUnread: Int = -1
     private var isStarted = false
 
-    func prepare(authManager: AuthManager, syncEngine: SyncEngine, modelContainer: ModelContainer) {
+    func prepare(authManager: AuthManager, workspace: MacWorkspace, modelContainer: ModelContainer) {
         self.authManager = authManager
-        self.syncEngine = syncEngine
+        self.workspace = workspace
         self.modelContainer = modelContainer
     }
 
@@ -36,8 +36,8 @@ final class MacStatusBarController: NSObject, NSPopoverDelegate {
 
         let visible = UserDefaults.standard.object(forKey: Self.showMenuBarExtraKey) as? Bool ?? true
         setVisible(visible)
-        if let syncEngine {
-            updateUnreadCount(syncEngine.totalUnreadCount)
+        if let workspace {
+            updateUnreadCount(workspace.syncEngine.totalUnreadCount)
         }
     }
 
@@ -60,7 +60,7 @@ final class MacStatusBarController: NSObject, NSPopoverDelegate {
                 }
                 statusItem = item
             }
-            let currentCount = lastDisplayedUnread >= 0 ? lastDisplayedUnread : (syncEngine?.totalUnreadCount ?? 0)
+            let currentCount = lastDisplayedUnread >= 0 ? lastDisplayedUnread : (workspace?.syncEngine.totalUnreadCount ?? 0)
             applyUnreadBadge(max(0, currentCount))
         } else {
             popover.performClose(nil)
@@ -98,13 +98,14 @@ final class MacStatusBarController: NSObject, NSPopoverDelegate {
         }
         guard let button = statusItem?.button,
               let authManager,
-              let syncEngine,
+              let workspace,
               let modelContainer
         else { return }
 
         let rootView = MacMenuBarView(
             authManager: authManager,
-            syncEngine: syncEngine,
+            workspace: workspace,
+            syncEngine: workspace.syncEngine,
             onOpenMainWindow: { [weak self] in
                 self?.openMainWindow()
             },
@@ -174,18 +175,21 @@ final class MacStatusBarController: NSObject, NSPopoverDelegate {
 
 struct MacMenuBarView: View {
     @Bindable var authManager: AuthManager
+    let workspace: MacWorkspace
     @Bindable var syncEngine: SyncEngine
     let onOpenMainWindow: () -> Void
     let onOpenSettings: () -> Void
 
-    @Query(
-        filter: #Predicate<CachedArticle> { !$0.isHidden && !$0.isRead },
-        sort: \CachedArticle.sortDate,
-        order: .reverse
-    )
-    private var unreadArticles: [CachedArticle]
+    @Query(Self.latestUnread) private var unreadArticles: [CachedArticle]
 
-    private var router: DeepLinkRouter { .shared }
+    private static var latestUnread: FetchDescriptor<CachedArticle> {
+        var descriptor = FetchDescriptor<CachedArticle>(
+            predicate: #Predicate { !$0.isHidden && !$0.isRead },
+            sortBy: [SortDescriptor(\.sortDate, order: .reverse)]
+        )
+        descriptor.fetchLimit = 6
+        return descriptor
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -237,10 +241,9 @@ struct MacMenuBarView: View {
                     .padding(18)
             } else {
                 VStack(alignment: .leading, spacing: 2) {
-                    ForEach(unreadArticles.prefix(6)) { article in
+                    ForEach(unreadArticles) { article in
                         Button {
-                            router.selectedTab = .reader
-                            router.pendingArticleId = article.id
+                            workspace.openArticle(id: article.id)
                             onOpenMainWindow()
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
@@ -277,11 +280,11 @@ struct MacMenuBarView: View {
                     onOpenMainWindow()
                 }
                 quickAction(title: "热榜", systemImage: "flame") {
-                    router.selectedTab = .hot
+                    workspace.select(.hot)
                     onOpenMainWindow()
                 }
                 quickAction(title: "AI 助手", systemImage: "sparkles") {
-                    router.selectedTab = .ai
+                    workspace.select(.ai)
                     onOpenMainWindow()
                 }
                 Button(action: onOpenSettings) {

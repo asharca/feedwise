@@ -200,6 +200,7 @@ private struct iPadSplitContent: View {
                     syncEngine: syncEngine,
                     selectedArticleId: $selectedArticleId
                 )
+                .id(dest)
             case .hot:
                 HotBoardsView(apiClient: authManager.apiClient)
             case .hotPush:

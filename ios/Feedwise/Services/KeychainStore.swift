@@ -156,6 +156,7 @@ enum AppPreferences {
     private static let serverURLKey = "feedwise.serverURL"
     private static let syncCursorKey = "feedwise.lastSyncCursor"
     private static let lastSeqKey = "feedwise.lastArticleSeq"
+    private static let articleHorizonKey = "feedwise.articleHorizon"
     private static let fontSizeKey = "feedwise.readerFontSize"
     private static let localHotPushEnabledKey = "feedwise.localHotPushEnabled"
     private static let localHotKeywordsKey = "feedwise.localHotKeywords"
@@ -202,6 +203,13 @@ enum AppPreferences {
         }
     }
 
+    /// Every visible article newer than this is cached. Older ones are only cached piecemeal, so a
+    /// list that shows them must first page through the server. Nil until the first complete sync.
+    static var articleHorizon: Date? {
+        get { UserDefaults.standard.object(forKey: articleHorizonKey) as? Date }
+        set { UserDefaults.standard.set(newValue, forKey: articleHorizonKey) }
+    }
+
     static var readerFontSize: Double {
         get {
             let val = UserDefaults.standard.double(forKey: fontSizeKey)
@@ -212,6 +220,26 @@ enum AppPreferences {
             UserDefaults.standard.set(clamped, forKey: fontSizeKey)
         }
     }
+
+    #if os(macOS)
+    static var readerStyle: ReaderStyle {
+        get {
+            let defaults = UserDefaults.standard
+            var style = ReaderStyle(fontSize: readerFontSize)
+            style.usesSerif = defaults.bool(forKey: "feedwise.readerUsesSerif")
+            style.lineHeight = defaults.object(forKey: "feedwise.readerLineHeight") as? Double ?? style.lineHeight
+            style.contentWidth = defaults.object(forKey: "feedwise.readerContentWidth") as? Double ?? style.contentWidth
+            return style
+        }
+        set {
+            readerFontSize = newValue.fontSize
+            let defaults = UserDefaults.standard
+            defaults.set(newValue.usesSerif, forKey: "feedwise.readerUsesSerif")
+            defaults.set(newValue.lineHeight, forKey: "feedwise.readerLineHeight")
+            defaults.set(newValue.contentWidth, forKey: "feedwise.readerContentWidth")
+        }
+    }
+    #endif
 
     static var localHotPushEnabled: Bool {
         get { UserDefaults.standard.bool(forKey: localHotPushEnabledKey) }
@@ -244,5 +272,6 @@ enum AppPreferences {
     static func resetSyncState() {
         lastSyncCursor = nil
         lastArticleSeq = nil
+        articleHorizon = nil
     }
 }

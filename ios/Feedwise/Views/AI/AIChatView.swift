@@ -11,6 +11,8 @@ struct AIChatMessageItem: Identifiable {
 struct AIChatView: View {
     let apiClient: APIClient
     @Bindable var syncEngine: SyncEngine
+    /// Opens a cited article in place; without it the citation is shown in a sheet.
+    var onOpenArticle: ((String) -> Void)? = nil
 
     @State private var messages: [AIChatMessageItem] = []
     @State private var draft: String = ""
@@ -62,6 +64,8 @@ struct AIChatView: View {
                             }
                         }
                         .padding(16)
+                        .frame(maxWidth: 760)
+                        .frame(maxWidth: .infinity)
                     }
                     .onChange(of: messages.count) { _, _ in
                         if let last = messages.last {
@@ -88,10 +92,14 @@ struct AIChatView: View {
                         Image(systemName: "arrow.up.circle.fill")
                             .font(.system(size: 30))
                     }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Color.accentColor)
                     .disabled(isSending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
+                .frame(maxWidth: 760)
+                .frame(maxWidth: .infinity)
                 .background(.bar)
             }
             .navigationTitle("AI 助手")
@@ -105,6 +113,7 @@ struct AIChatView: View {
                     }
                 }
             }
+            #if os(iOS)
             .sheet(item: $selectedArticleId) { item in
                 NavigationStack {
                     RemoteArticleDetailView(
@@ -118,10 +127,8 @@ struct AIChatView: View {
                         }
                     }
                 }
-                #if os(macOS)
-                .frame(minWidth: 680, minHeight: 540)
-                #endif
             }
+            #endif
         }
     }
 
@@ -198,7 +205,11 @@ struct AIChatView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(msg.articles) { cited in
                         Button {
-                            selectedArticleId = IdentifiableString(value: cited.id)
+                            if let onOpenArticle {
+                                onOpenArticle(cited.id)
+                            } else {
+                                selectedArticleId = IdentifiableString(value: cited.id)
+                            }
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(cited.title)

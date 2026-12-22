@@ -1,4 +1,3 @@
-import SwiftData
 import SwiftUI
 
 struct ArticleDetailView: View {
@@ -12,7 +11,6 @@ struct ArticleDetailView: View {
     let article: CachedArticle
     let apiClient: APIClient
     @Bindable var syncEngine: SyncEngine
-    var commands: ReaderCommandsState? = nil
 
     @Environment(\.scenePhase) private var scenePhase
 
@@ -64,7 +62,7 @@ struct ArticleDetailView: View {
             title: article.title,
             meta: metaLine,
             bodyHTML: rawBody,
-            fontSize: fontSize
+            style: ReaderStyle(fontSize: fontSize)
         )
     }
 
@@ -305,13 +303,11 @@ struct ArticleDetailView: View {
             restoreTarget = resume
             scrollProgress = resume
             restoreRevision = 1
-            wireCommands()
         }
         .onDisappear {
             resumeBannerTask?.cancel()
             resumeBannerTask = nil
             flushDirtyProgress()
-            commands?.clearDetailCallbacks()
         }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase != .active {
@@ -323,40 +319,6 @@ struct ArticleDetailView: View {
                 syncEngine.updateArticleState(article, isRead: true)
             }
             await loadDetail()
-        }
-    }
-
-    private func wireCommands() {
-        guard let commands else { return }
-        commands.hasSelectedArticle = true
-        commands.onToggleRead = {
-            syncEngine.updateArticleState(article, isRead: !article.isRead)
-        }
-        commands.onToggleStar = {
-            syncEngine.updateArticleState(article, isStarred: !article.isStarred)
-        }
-        commands.onOpenOriginal = {
-            if let raw = article.url, let url = URL(string: raw) {
-                browserURL = IdentifiableURL(url: url)
-            }
-        }
-        commands.onToggleFullText = {
-            if mode == .fullText {
-                mode = .original
-            } else {
-                mode = .fullText
-                if article.fullContentHtml == nil {
-                    Task { await loadFullText() }
-                }
-            }
-        }
-        commands.onIncreaseFontSize = {
-            fontSize = min(28, fontSize + 2)
-            AppPreferences.readerFontSize = fontSize
-        }
-        commands.onDecreaseFontSize = {
-            fontSize = max(13, fontSize - 2)
-            AppPreferences.readerFontSize = fontSize
         }
     }
 
@@ -428,20 +390,7 @@ struct ArticleDetailView: View {
         defer { isLoadingDetail = false }
         do {
             let detail = try await apiClient.fetchArticleDetail(id: article.id)
-            if article.contentHtml != detail.contentHtml {
-                article.contentHtml = detail.contentHtml
-            }
-            if let full = detail.fullContentHtml {
-                article.fullContentHtml = full
-            }
-            if let ai = detail.aiSummary {
-                article.aiSummary = ai
-            }
-            if let imp = detail.importance {
-                article.importance = imp
-            }
-            article.fullContentStatus = detail.fullContentStatus
-            article.contentCachedAt = Date()
+            article.apply(detail)
             if !syncEngine.hasPendingMutation(for: article.id), !hasUserScrolled {
                 article.readProgress = detail.readProgress
                 let remoteResume = ReadProgressPolicy.resumeProgress(from: detail.readProgress)
@@ -517,7 +466,6 @@ struct RemoteArticleDetailView: View {
     let apiClient: APIClient
     @Bindable var syncEngine: SyncEngine
 
-    @Environment(\.modelContext) private var modelContext
     @State private var resolvedArticle: CachedArticle?
     @State private var isLoading = true
     @State private var errorMessage: String?
@@ -547,43 +495,8 @@ struct RemoteArticleDetailView: View {
         errorMessage = nil
         defer { isLoading = false }
 
-        let targetId = articleId
-        let descriptor = FetchDescriptor<CachedArticle>(predicate: #Predicate { $0.id == targetId })
-        if let local = try? modelContext.fetch(descriptor).first {
-            resolvedArticle = local
-            return
-        }
-
         do {
-            let detail = try await apiClient.fetchArticleDetail(id: articleId)
-            let dto = MobileArticleDTO(
-                seq: 0,
-                id: detail.id,
-                feedId: detail.feedId,
-                feedTitle: detail.feedTitle,
-                url: detail.url,
-                title: detail.title,
-                author: detail.author,
-                summary: detail.summary,
-                aiSummary: detail.aiSummary,
-                importance: detail.importance,
-                imageUrl: detail.imageUrl,
-                signedImageUrl: detail.signedImageUrl,
-                view: detail.view,
-                publishedAt: detail.publishedAt,
-                createdAt: detail.createdAt,
-                fullContentStatus: detail.fullContentStatus,
-                isRead: detail.isRead,
-                isStarred: detail.isStarred,
-                readProgress: detail.readProgress
-            )
-            let model = CachedArticle(from: dto)
-            model.contentHtml = detail.contentHtml
-            model.fullContentHtml = detail.fullContentHtml
-            model.contentCachedAt = Date()
-            modelContext.insert(model)
-            try? modelContext.save()
-            resolvedArticle = model
+            resolvedArticle = try await syncEngine.article(id: articleId)
         } catch {
             errorMessage = error.localizedDescription
         }

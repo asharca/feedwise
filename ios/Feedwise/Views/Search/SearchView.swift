@@ -1,11 +1,9 @@
-import SwiftData
 import SwiftUI
 
 struct SearchView: View {
     let apiClient: APIClient
     @Bindable var syncEngine: SyncEngine
     var onSelectArticle: ((CachedArticle) -> Void)? = nil
-    @Environment(\.modelContext) private var modelContext
 
     @State private var query = ""
     @State private var unreadOnly = false
@@ -42,15 +40,15 @@ struct SearchView: View {
                     ForEach(results) { item in
                         if let onSelectArticle {
                             Button {
-                                onSelectArticle(cachedOrTemp(item))
+                                onSelectArticle(syncEngine.cacheListItems([item])[0])
                             } label: {
                                 searchRowLabel(item)
                             }
                             .buttonStyle(.plain)
                         } else {
                             NavigationLink {
-                                ArticleDetailView(
-                                    article: cachedOrTemp(item),
+                                RemoteArticleDetailView(
+                                    articleId: item.id,
                                     apiClient: apiClient,
                                     syncEngine: syncEngine
                                 )
@@ -107,38 +105,6 @@ struct SearchView: View {
         .padding(.vertical, 2)
     }
 
-    private func cachedOrTemp(_ item: SearchArticleDTO) -> CachedArticle {
-        let id = item.id
-        let descriptor = FetchDescriptor<CachedArticle>(predicate: #Predicate { $0.id == id })
-        if let existing = try? modelContext.fetch(descriptor).first {
-            return existing
-        }
-        let dto = MobileArticleDTO(
-            seq: 0,
-            id: item.id,
-            feedId: item.feedId,
-            feedTitle: item.feedTitle,
-            url: item.url,
-            title: item.title,
-            author: item.author,
-            summary: item.summary,
-            aiSummary: nil,
-            importance: nil,
-            imageUrl: item.imageUrl,
-            signedImageUrl: nil,
-            view: item.view,
-            publishedAt: item.publishedAt,
-            createdAt: item.createdAt,
-            fullContentStatus: nil,
-            isRead: item.isRead,
-            isStarred: item.isStarred,
-            readProgress: item.readProgress ?? 0
-        )
-        let model = CachedArticle(from: dto)
-        modelContext.insert(model)
-        return model
-    }
-
     private func runSearch() async {
         let trimmed = query.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else {
@@ -149,10 +115,10 @@ struct SearchView: View {
         errorMessage = nil
         defer { isSearching = false }
         do {
-            results = try await apiClient.searchArticles(
-                query: trimmed,
-                unreadOnly: unreadOnly,
-                starredOnly: starredOnly
+            results = try await apiClient.fetchArticles(
+                in: starredOnly ? .starred : .all,
+                search: trimmed,
+                unreadOnly: unreadOnly
             ).items
         } catch {
             errorMessage = error.localizedDescription

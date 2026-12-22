@@ -13,8 +13,24 @@ final class SyncEngine {
     private(set) var totalUnreadCount: Int = 0
     var lastError: String?
 
+    /// Lets the Mac timeline follow the cache without re-querying it on every save.
+    enum CacheEvent {
+        case updated
+        /// Cached models are about to be deleted; drop every reference to them.
+        case willClear
+    }
+
+    @ObservationIgnored var onCacheEvent: ((CacheEvent) -> Void)?
+
+    private static let latestPageSize = 150
+    private static let pageSize = 200
+    private static let maxPagesPerSync = 5
+
     private let apiClient: APIClient
     private let modelContext: ModelContext
+    @ObservationIgnored private var flushTask: Task<Void, Never>?
+    /// The server drops mutations older than its own row, so they must be stamped in server time.
+    @ObservationIgnored private var serverClockOffset: TimeInterval = 0
 
     init(apiClient: APIClient, modelContext: ModelContext) {
         self.apiClient = apiClient
@@ -34,6 +50,8 @@ final class SyncEngine {
         #endif
     }
 
+    // MARK: - Pull
+
     func sync(fullReset: Bool = false) async {
         guard !isSyncing else { return }
         isSyncing = true
@@ -48,22 +66,114 @@ final class SyncEngine {
         await flushMutations()
 
         do {
-            let cursor = AppPreferences.lastSyncCursor
-            let afterSeq = AppPreferences.lastArticleSeq
-            let response = try await apiClient.sync(
-                cursor: cursor,
-                afterSeq: afterSeq,
-                limit: fullReset || afterSeq == nil ? 150 : 100
-            )
-            applySyncResponse(response, replaceFeeds: true)
-            AppPreferences.lastSyncCursor = FeedwiseDateDecoder.format(response.serverTime)
-            if response.nextSeq > (AppPreferences.lastArticleSeq ?? 0) {
-                AppPreferences.lastArticleSeq = response.nextSeq
+            if AppPreferences.lastArticleSeq == nil || AppPreferences.articleHorizon == nil {
+                try await pullLatest()
+            } else {
+                try await pullNew()
             }
-            lastSyncedAt = response.serverTime
         } catch {
             lastError = error.localizedDescription
         }
+        onCacheEvent?(.updated)
+    }
+
+    /// Cache the newest articles and remember how far back that reaches.
+    private func pullLatest() async throws {
+        let response = try await pull(afterSeq: nil, limit: Self.latestPageSize)
+        let oldest = response.articles.last.map { $0.publishedAt ?? $0.createdAt }
+        AppPreferences.articleHorizon = response.hasMore ? oldest : .distantPast
+    }
+
+    private func pullNew() async throws {
+        let knownFeedIds = Set(((try? modelContext.fetch(FetchDescriptor<CachedFeed>())) ?? []).map(\.feedId))
+        var newFeedIds: Set<String> = []
+        for page in 1... {
+            let response = try await pull(afterSeq: AppPreferences.lastArticleSeq, limit: Self.pageSize)
+            newFeedIds.formUnion(Set(response.feeds.map(\.feedId)).subtracting(knownFeedIds))
+            guard response.hasMore else { break }
+            if page == Self.maxPagesPerSync {
+                // Away for too long to replay everything: start over from today.
+                try await pullLatest()
+                break
+            }
+        }
+        for feedId in newFeedIds {
+            try await backfill(feedId: feedId)
+        }
+    }
+
+    private func pull(afterSeq: Int?, limit: Int) async throws -> MobileSyncResponse {
+        let requestedAt = Date()
+        let response = try await apiClient.sync(
+            cursor: AppPreferences.lastSyncCursor,
+            afterSeq: afterSeq,
+            limit: limit
+        )
+        serverClockOffset = response.serverTime.timeIntervalSince(requestedAt)
+        applySyncResponse(response, replaceFeeds: true)
+        AppPreferences.lastSyncCursor = FeedwiseDateDecoder.format(response.serverTime)
+        if response.nextSeq > (AppPreferences.lastArticleSeq ?? 0) {
+            AppPreferences.lastArticleSeq = response.nextSeq
+        }
+        lastSyncedAt = Date()
+        return response
+    }
+
+    /// A feed the server already knew has articles from before our sequence cursor, which sync never sends.
+    private func backfill(feedId: String) async throws {
+        let horizon = AppPreferences.articleHorizon ?? .distantPast
+        var cursor: String?
+        var reached = Date.distantFuture
+        for _ in 0..<Self.maxPagesPerSync {
+            let page = try await apiClient.fetchArticles(in: .feed(feedId, ""), cursor: cursor, limit: 100)
+            cacheListItems(page.items)
+            guard let next = page.nextCursor, let oldest = page.items.last?.sortDate else { return }
+            if oldest < horizon { return }
+            cursor = next
+            reached = oldest
+        }
+        // Gave up early, so nothing older than this is complete any more.
+        AppPreferences.articleHorizon = reached
+    }
+
+    /// Upsert a server list page, returning the cached models in page order.
+    @discardableResult
+    func cacheListItems(_ items: [SearchArticleDTO]) -> [CachedArticle] {
+        let existing = cachedArticles(ids: items.map(\.id))
+        let pendingIds = pendingArticleIds()
+        let models = items.map { item in
+            if let article = existing[item.id] {
+                article.updateState(from: item, hasPendingMutation: pendingIds.contains(item.id))
+                return article
+            }
+            let article = CachedArticle(from: MobileArticleDTO(listItem: item))
+            modelContext.insert(article)
+            return article
+        }
+        try? modelContext.save()
+        return models
+    }
+
+    /// The cached article, fetched from the server first when it is not cached yet.
+    func article(id: String) async throws -> CachedArticle {
+        if let cached = cachedArticles(ids: [id])[id] { return cached }
+        let detail = try await apiClient.fetchArticleDetail(id: id)
+        if let cached = cachedArticles(ids: [id])[id] { return cached }
+        let article = CachedArticle(from: MobileArticleDTO(detail: detail))
+        article.apply(detail)
+        modelContext.insert(article)
+        try? modelContext.save()
+        return article
+    }
+
+    private func cachedArticles(ids: [String]) -> [String: CachedArticle] {
+        let descriptor = FetchDescriptor<CachedArticle>(predicate: #Predicate { ids.contains($0.id) })
+        let articles = (try? modelContext.fetch(descriptor)) ?? []
+        return Dictionary(uniqueKeysWithValues: articles.map { ($0.id, $0) })
+    }
+
+    private func pendingArticleIds() -> Set<String> {
+        Set(((try? modelContext.fetch(FetchDescriptor<PendingMutation>())) ?? []).map(\.articleId))
     }
 
     func applySyncResponse(_ response: MobileSyncResponse, replaceFeeds: Bool = false) {
@@ -107,18 +217,21 @@ final class SyncEngine {
             }
         }
         if replaceFeeds {
-            for feed in existingFeeds where !incomingFeedIds.contains(feed.feedId) {
-                modelContext.delete(feed)
+            let removed = existingFeeds.filter { !incomingFeedIds.contains($0.feedId) }
+            if !removed.isEmpty {
+                // Hide rather than delete: a reader may still be showing one of these articles.
+                let removedIds = removed.map(\.feedId)
+                let orphans = FetchDescriptor<CachedArticle>(predicate: #Predicate { removedIds.contains($0.feedId) })
+                for article in (try? modelContext.fetch(orphans)) ?? [] { article.isHidden = true }
+                for feed in removed { modelContext.delete(feed) }
             }
         }
 
         // 3. Pending mutation IDs so local un-flushed edits are not overwritten.
-        let pending = (try? modelContext.fetch(FetchDescriptor<PendingMutation>())) ?? []
-        let pendingIds = Set(pending.map(\.articleId))
+        let pendingIds = pendingArticleIds()
 
         // 4. Articles
-        let existingArticles = (try? modelContext.fetch(FetchDescriptor<CachedArticle>())) ?? []
-        var articlesById = Dictionary(uniqueKeysWithValues: existingArticles.map { ($0.id, $0) })
+        var articlesById = cachedArticles(ids: response.articles.map(\.id) + response.stateChanges.map(\.articleId))
         for dto in response.articles {
             if let existing = articlesById[dto.id] {
                 existing.updateMetadata(from: dto, hasPendingMutation: pendingIds.contains(dto.id))
@@ -144,10 +257,8 @@ final class SyncEngine {
     }
 
     func updateWidgetSnapshot() {
-        let feeds = (try? modelContext.fetch(FetchDescriptor<CachedFeed>())) ?? []
-        let unreadCount = feeds.reduce(0) { $0 + max(0, $1.unreadCount) }
-        totalUnreadCount = unreadCount
-        PushNotificationManager.shared.updateAppBadge(unreadCount: unreadCount)
+        refreshUnreadCount()
+        #if os(iOS)
         var descriptor = FetchDescriptor<CachedArticle>(
             predicate: #Predicate<CachedArticle> { !$0.isHidden },
             sortBy: [SortDescriptor(\.sortDate, order: .reverse)]
@@ -163,8 +274,7 @@ final class SyncEngine {
                 isRead: $0.isRead
             )
         }
-        SharedStore.updateArticles(unreadCount: unreadCount, articles: widgetArticles)
-        #if os(iOS)
+        SharedStore.updateArticles(unreadCount: totalUnreadCount, articles: widgetArticles)
         WidgetCenter.shared.reloadAllTimelines()
         #endif
     }
@@ -230,32 +340,94 @@ final class SyncEngine {
         }
     }
 
-    func flushMutations() async {
-        let pending = (try? modelContext.fetch(FetchDescriptor<PendingMutation>())) ?? []
-        guard !pending.isEmpty else { return }
-
-        let inputs = pending.map {
-            MobileMutationInput(
-                articleId: $0.articleId,
-                isRead: $0.isRead,
-                isStarred: $0.isStarred,
-                readProgress: $0.readProgress,
-                clientUpdatedAt: FeedwiseDateDecoder.format($0.clientUpdatedAt)
-            )
+    /// Mark a whole scope read on the server, then mirror it locally.
+    func markAllRead(in scope: FeedDestination) async throws {
+        await flushMutations()
+        let feeds = (try? modelContext.fetch(FetchDescriptor<CachedFeed>())) ?? []
+        let affected: [CachedFeed]
+        switch scope {
+        case .starred:
+            return
+        case .all, .unread:
+            affected = feeds
+            try await apiClient.markAllRead()
+        case .folder(let id, _):
+            affected = feeds.filter { $0.folderId == id }
+            try await apiClient.markAllRead(folderId: id)
+        case .feed(let id, _):
+            affected = feeds.filter { $0.feedId == id }
+            try await apiClient.markAllRead(feedId: id)
+        case .view(let view):
+            // The endpoint cannot filter by view, and without a filter it sweeps the whole account.
+            affected = feeds.filter { $0.view == view && $0.unreadCount > 0 }
+            for feed in affected {
+                try await apiClient.markAllRead(feedId: feed.feedId)
+            }
         }
 
-        do {
-            _ = try await apiClient.pushMutations(inputs)
-            for item in pending {
-                modelContext.delete(item)
+        let feedIds = affected.map(\.feedId)
+        let unread = FetchDescriptor<CachedArticle>(
+            predicate: #Predicate { !$0.isRead && feedIds.contains($0.feedId) }
+        )
+        for article in (try? modelContext.fetch(unread)) ?? [] { article.isRead = true }
+        for feed in affected { feed.unreadCount = 0 }
+        try? modelContext.save()
+        updateWidgetSnapshot()
+        onCacheEvent?(.updated)
+    }
+
+    // MARK: - Push
+
+    func flushMutations() async {
+        while let running = flushTask { await running.value }
+        let task = Task {
+            defer { flushTask = nil }
+            await pushPendingMutations()
+        }
+        flushTask = task
+        await task.value
+    }
+
+    private func pushPendingMutations() async {
+        while true {
+            // The server accepts at most 200 per request.
+            var descriptor = FetchDescriptor<PendingMutation>(sortBy: [SortDescriptor(\.clientUpdatedAt)])
+            descriptor.fetchLimit = 200
+            let batch = (try? modelContext.fetch(descriptor)) ?? []
+            guard !batch.isEmpty else { return }
+
+            let sent = Dictionary(uniqueKeysWithValues: batch.map { ($0.articleId, $0.clientUpdatedAt) })
+            let inputs = batch.map {
+                MobileMutationInput(
+                    articleId: $0.articleId,
+                    isRead: $0.isRead,
+                    isStarred: $0.isStarred,
+                    readProgress: $0.readProgress,
+                    clientUpdatedAt: FeedwiseDateDecoder.format($0.clientUpdatedAt.addingTimeInterval(serverClockOffset))
+                )
+            }
+            do {
+                _ = try await apiClient.pushMutations(inputs)
+            } catch {
+                return // Still queued; the next sync retries.
+            }
+
+            // Re-read the queue: it may have changed, or been cleared, while the request was in flight.
+            for item in (try? modelContext.fetch(FetchDescriptor<PendingMutation>())) ?? [] {
+                guard let sentAt = sent[item.articleId] else { continue }
+                if item.clientUpdatedAt == sentAt {
+                    modelContext.delete(item)
+                } else {
+                    // Edited meanwhile. Restamp it, or the server sees it as older than what it just stored.
+                    item.clientUpdatedAt = Date()
+                }
             }
             try? modelContext.save()
-        } catch {
-            // Keep pending mutations in SwiftData for retry on the next sync.
         }
     }
 
     func clearLocalCache() {
+        onCacheEvent?(.willClear)
         try? modelContext.delete(model: CachedArticle.self)
         try? modelContext.delete(model: CachedFeed.self)
         try? modelContext.delete(model: CachedFolder.self)

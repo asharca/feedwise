@@ -1,15 +1,6 @@
 import SwiftData
 import SwiftUI
 
-enum FeedDestination: Hashable {
-    case all
-    case unread
-    case starred
-    case view(String)
-    case folder(String, String)
-    case feed(String, String)
-}
-
 struct FeedsListView: View {
     let apiClient: APIClient
     @Bindable var syncEngine: SyncEngine
