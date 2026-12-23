@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { SquarePen, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Skeleton } from "@/components/ui/skeleton";
 import { groupChatsByDay } from "@/lib/ai/chat-groups";
 import type { AiChatSummary } from "@/lib/query/ai-chat";
 import { apiFetch } from "@/lib/query/api";
@@ -14,12 +15,10 @@ import { cn } from "@/lib/utils";
 export function ChatHistory({
   activeId,
   onOpen,
-  onNew,
   onDeleted,
 }: {
   activeId: string | null;
   onOpen: (id: string) => void;
-  onNew: () => void;
   onDeleted: (id: string) => void;
 }) {
   const queryClient = useQueryClient();
@@ -39,18 +38,14 @@ export function ChatHistory({
   });
 
   return (
-    <nav aria-label="历史对话" className="flex h-full min-h-0 flex-col">
-      <div className="p-3">
-        <button
-          type="button"
-          onClick={onNew}
-          className="flex w-full items-center gap-2 rounded-xl border border-border bg-background px-3 py-2 text-sm font-medium transition-colors hover:bg-muted"
-        >
-          <SquarePen className="size-4" />
-          新对话
-        </button>
-      </div>
+    <nav aria-label="历史对话" className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3 scrollbar-thin">
+        {chats.isPending && (
+          <div aria-label="正在加载历史对话" className="space-y-2 px-2 pt-1">
+            <Skeleton className="h-7 w-full" />
+            <Skeleton className="h-7 w-3/4" />
+          </div>
+        )}
         {chats.isError && (
           <button
             type="button"
@@ -80,7 +75,7 @@ export function ChatHistory({
                     aria-current={chat.id === activeId || undefined}
                     onClick={() => onOpen(chat.id)}
                     title={chat.title}
-                    className="min-w-0 flex-1 truncate px-2 py-2 text-left text-xs"
+                    className="min-w-0 flex-1 truncate px-2 py-2 text-left text-sm"
                   >
                     {chat.title}
                   </button>

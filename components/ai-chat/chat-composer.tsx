@@ -46,9 +46,9 @@ export function ChatComposer({
         event.preventDefault();
         submit();
       }}
-      className="px-4 pt-2 pb-4 sm:px-6"
+      className="px-3 pt-2 pb-3"
     >
-      <div className="mx-auto flex max-w-2xl items-end gap-2 rounded-2xl border border-border bg-background py-2 pr-2 pl-4 transition-colors focus-within:border-ring">
+      <div className="flex items-end gap-2 rounded-2xl border border-border bg-background py-2 pr-2 pl-4 transition-colors focus-within:border-ring">
         <textarea
           ref={inputRef}
           value={input}

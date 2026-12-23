@@ -11,6 +11,7 @@ import { queryKeys } from "@/lib/query/keys";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { CONTENT_VIEW_LABELS } from "@/components/layout/sidebar/content-view-meta";
 import type { Folder, Subscription } from "@/components/layout/sidebar/types";
+import { useChatPanel } from "@/components/ai-chat/chat-panel-state";
 import { ArticleDrawer } from "@/components/article/article-drawer";
 import {
   isWideList,
@@ -43,6 +44,7 @@ import { SearchResultsPage } from "./_search-view/search-results-page";
 import type { Article } from "./_search-view/types";
 
 function ReaderContent() {
+  const { open: chatOpen } = useChatPanel();
   const searchParams = useSearchParams();
   const feedId = searchParams.get("feedId") ?? undefined;
   const folderId = searchParams.get("folderId") ?? undefined;
@@ -316,7 +318,7 @@ function ReaderContent() {
             <NewsDashboard onSelectArticle={openArticle} onStar={handleStar} />
           </div>
         </div>
-        <ArticleDrawer open={hasActive} onClose={closeArticle}>
+        <ArticleDrawer open={hasActive} onClose={closeArticle} besideChat={chatOpen}>
           {renderActiveReader("今日资讯")}
         </ArticleDrawer>
       </>

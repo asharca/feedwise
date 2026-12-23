@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { cn } from "@/lib/utils";
 
 interface ArticleDrawerProps {
   open: boolean;
   onClose: () => void;
+  /** Leave the docked chat panel on the right visible and usable. */
+  besideChat?: boolean;
   children: React.ReactNode;
 }
 
@@ -17,7 +20,7 @@ interface ArticleDrawerProps {
  * a centered modal) with full-height layout and we need to pass through the
  * existing ArticleReader as the body — both awkward to express via Dialog.
  */
-export function ArticleDrawer({ open, onClose, children }: ArticleDrawerProps) {
+export function ArticleDrawer({ open, onClose, besideChat = false, children }: ArticleDrawerProps) {
   const previouslyFocused = useRef<HTMLElement | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -81,7 +84,10 @@ export function ArticleDrawer({ open, onClose, children }: ArticleDrawerProps) {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50">
+    <div
+      // The chat's width in ChatPanel plus the shell's margin.
+      className={cn("fixed inset-0 z-50", besideChat && "xl:right-[25.5rem] 2xl:right-[27.5rem]")}
+    >
       {/* Backdrop */}
       <button
         type="button"
@@ -95,9 +101,9 @@ export function ArticleDrawer({ open, onClose, children }: ArticleDrawerProps) {
         ref={panelRef}
         tabIndex={-1}
         role="dialog"
-        aria-modal="true"
+        aria-modal={!besideChat}
         aria-label="文章阅读"
-        className="absolute inset-y-0 right-0 flex h-dvh max-h-dvh w-full flex-col overscroll-contain bg-background shadow-2xl outline-none animate-in slide-in-from-right duration-200 md:w-[min(900px,90vw)]"
+        className="absolute inset-y-0 right-0 flex h-dvh max-h-dvh w-full flex-col overscroll-contain bg-background shadow-2xl outline-none animate-in slide-in-from-right duration-200 md:w-[min(900px,90%)]"
       >
         {children}
       </div>
