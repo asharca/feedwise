@@ -17,11 +17,14 @@ class FeedwiseApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Notifications.createChannels(this)
+        // The debug build is a separate app that no release can replace.
+        if (!BuildConfig.DEBUG) BackgroundWork.scheduleUpdates(this)
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             object : DefaultLifecycleObserver {
                 private var signedIn: Job? = null
 
                 override fun onStart(owner: LifecycleOwner) {
+                    if (!BuildConfig.DEBUG) graph.updater.didEnterForeground()
                     signedIn = graph.scope.launch {
                         snapshotFlow { graph.auth.user?.id }.collect { if (it != null) didBecomeActive() }
                     }

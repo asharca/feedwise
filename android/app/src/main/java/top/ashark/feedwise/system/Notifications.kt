@@ -18,6 +18,7 @@ object Notifications {
     enum class Channel(val id: String, val title: String) {
         Push("push", "推送通知"),
         Hot("hot", "本机热点提醒"),
+        Update("update", "应用更新"),
     }
 
     fun createChannels(context: Context) = NotificationManagerCompat.from(context).createNotificationChannelsCompat(

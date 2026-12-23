@@ -70,3 +70,9 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" build/Feedwise-*.apk --verify-tag --generate-notes \
             --title "Feedwise for Android ${GITHUB_REF_NAME#android-v}" --notes "需要 Android 8.0 或更高版本。"
+          # Installed apps look for new versions here, so this address must not change.
+          version=${GITHUB_REF_NAME#android-v}
+          jq -n --arg name "$version" --argjson code "$GITHUB_RUN_NUMBER" \
+            --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/Feedwise-$version.apk" \
+            '{versionCode: $code, versionName: $name, url: $url}' > build/android.json
+          gh release upload updates build/android.json --clobber

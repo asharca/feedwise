@@ -44,5 +44,13 @@
 	</dict>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUEnableInstallerLauncherService</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://github.com/asharca/feedwise/releases/download/updates/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>0JJ/yUEgUfuNh7NRpzxXQUHyVs1D6FdLL7eTNtpUMSg=</string>
 </dict>
 </plist>

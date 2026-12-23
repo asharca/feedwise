@@ -65,11 +65,38 @@ jobs:
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: |
+          # Sign before publishing: installed apps refuse an update without this signature.
+          version=${GITHUB_REF_NAME#mac-v}
+          printf %s "$SPARKLE_PRIVATE_KEY" > "$RUNNER_TEMP/sparkle.key"
+          signature=$(build/release/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update \
+            --ed-key-file "$RUNNER_TEMP/sparkle.key" "build/Feedwise-$version.dmg")
+          rm "$RUNNER_TEMP/sparkle.key"
+          release="https://github.com/$GITHUB_REPOSITORY/releases"
+          cat > build/appcast.xml <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+            <channel>
+              <title>Feedwise</title>
+              <item>
+                <title>$version</title>
+                <sparkle:version>$GITHUB_RUN_NUMBER</sparkle:version>
+                <sparkle:shortVersionString>$version</sparkle:shortVersionString>
+                <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+                <sparkle:fullReleaseNotesLink>$release/tag/$GITHUB_REF_NAME</sparkle:fullReleaseNotesLink>
+                <enclosure url="$release/download/$GITHUB_REF_NAME/Feedwise-$version.dmg" type="application/octet-stream" $signature />
+              </item>
+            </channel>
+          </rss>
+          EOF
+
           cat > build/notes.md <<'EOF'
           需要 macOS 14 或更高版本，支持 Apple 芯片和 Intel。
 
-          应用未经 Apple 公证，首次打开会被拦截：先尝试打开一次，再到「系统设置 → 隐私与安全性」点「仍要打开」。
+          应用未经 Apple 公证，首次打开会被拦截：先尝试打开一次，再到「系统设置 → 隐私与安全性」点「仍要打开」。请先把 Feedwise 拖入「应用程序」再打开，否则无法自动更新。
           EOF
           gh release create "$GITHUB_REF_NAME" build/*.dmg --verify-tag --generate-notes \
             --title "Feedwise for macOS ${GITHUB_REF_NAME#mac-v}" --notes-file build/notes.md
+          # Installed apps look for new versions here (SUFeedURL), so this address must not change.
+          gh release upload updates build/appcast.xml --clobber

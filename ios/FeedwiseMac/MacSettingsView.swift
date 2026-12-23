@@ -19,6 +19,9 @@ struct MacSettingsView: View {
             }
             .tabItem { Label("通知渠道", systemImage: "bell.and.waves.left.and.right") }
 
+            MacUpdateSettingsTab()
+                .tabItem { Label("更新", systemImage: "arrow.down.circle") }
+
             MacShortcutsTab()
                 .tabItem { Label("快捷键", systemImage: "keyboard") }
         }
@@ -126,6 +129,26 @@ private struct MacReadingSettingsTab: View {
                     .onChange(of: showMenuBarExtra) { _, visible in
                         MacStatusBarController.shared.setVisible(visible)
                     }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct MacUpdateSettingsTab: View {
+    @State private var checks = MacUpdater.shared.checksAutomatically
+    @State private var downloads = MacUpdater.shared.downloadsAutomatically
+
+    var body: some View {
+        Form {
+            Section("更新") {
+                LabeledContent("当前版本", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
+                Toggle("自动检查更新", isOn: $checks)
+                    .onChange(of: checks) { _, value in MacUpdater.shared.checksAutomatically = value }
+                Toggle("自动下载，并在退出应用时安装", isOn: $downloads)
+                    .onChange(of: downloads) { _, value in MacUpdater.shared.downloadsAutomatically = value }
+                    .disabled(!checks)
+                Button("立即检查") { MacUpdater.shared.checkForUpdates() }
             }
         }
         .formStyle(.grouped)

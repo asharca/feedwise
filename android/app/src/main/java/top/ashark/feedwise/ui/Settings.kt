@@ -71,6 +71,9 @@ fun SettingsScreen(graph: Graph, onBack: () -> Unit) {
 
             SectionTitle("关于")
             InfoRow("版本", BuildConfig.VERSION_NAME)
+            if (!BuildConfig.DEBUG) {
+                UpdateRows(graph.updater, graph.preferences.autoUpdate) { graph.preferences.autoUpdate = it }
+            }
             ActionRow("退出登录", isDestructive = true) { confirmsSignOut = true }
         }
     }

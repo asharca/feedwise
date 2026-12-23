@@ -18,6 +18,7 @@ import top.ashark.feedwise.graph
 object BackgroundWork {
     private const val SYNC = "sync"
     private const val HOT = "hot"
+    private const val UPDATE = "update"
 
     fun schedule(context: Context, monitorsHot: Boolean) {
         val manager = WorkManager.getInstance(context)
@@ -33,6 +34,15 @@ object BackgroundWork {
         }
     }
 
+    fun scheduleUpdates(context: Context) {
+        val request = PeriodicWorkRequest.Builder(UpdateWorker::class.java, 1, TimeUnit.DAYS)
+            .setConstraints(Constraints(requiredNetworkType = NetworkType.UNMETERED))
+            .setInitialDelay(6, TimeUnit.HOURS)
+            .build()
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(UPDATE, ExistingPeriodicWorkPolicy.KEEP, request)
+    }
+
+    /** Ends what belongs to the account. */
     fun cancelAll(context: Context) {
         val manager = WorkManager.getInstance(context)
         manager.cancelUniqueWork(SYNC)
@@ -68,5 +78,14 @@ class HotWorker(context: Context, parameters: WorkerParameters) : CoroutineWorke
         } catch (_: ApiException) {
             Result.retry()
         }
+    }
+}
+
+class UpdateWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
+    override suspend fun doWork(): Result = withContext(Dispatchers.Main) {
+        val graph = applicationContext.graph
+        // Installing closes the app, which would cut off an article being read aloud.
+        graph.updater.updateInBackground { AppUpdater.isInForeground() || graph.speech.articleId != null }
+        Result.success()
     }
 }

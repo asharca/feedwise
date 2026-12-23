@@ -6,6 +6,15 @@
 	<true/>
 	<key>com.apple.security.network.client</key>
 	<true/>
+	<!-- Without a developer team, a hardened app may not load the embedded Sparkle framework. -->
+	<key>com.apple.security.cs.disable-library-validation</key>
+	<true/>
+	<!-- How Sparkle reaches its installer from inside the sandbox. -->
+	<key>com.apple.security.temporary-exception.mach-lookup.global-name</key>
+	<array>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER)-spks</string>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER)-spki</string>
+	</array>
 	<!--
 	Paid Apple Developer accounts can uncomment the key below to enable remote macOS APNs push:
 	<key>com.apple.developer.aps-environment</key>

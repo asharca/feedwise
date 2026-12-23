@@ -60,6 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
            Bundle.main.bundleURL.pathExtension == "app"
         {
             UNUserNotificationCenter.current().delegate = self
+            Task { @MainActor in MacUpdater.shared.start() }
         }
         Task { @MainActor in
             MacStatusBarController.shared.startIfConfigured()

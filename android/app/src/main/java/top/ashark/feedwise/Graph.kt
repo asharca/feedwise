@@ -16,6 +16,7 @@ import top.ashark.feedwise.data.Preferences
 import top.ashark.feedwise.data.SyncEngine
 import top.ashark.feedwise.reading.ChatSession
 import top.ashark.feedwise.reading.ReadingWorkspace
+import top.ashark.feedwise.system.AppUpdater
 import top.ashark.feedwise.system.BackgroundWork
 import top.ashark.feedwise.system.HotMonitor
 import top.ashark.feedwise.system.PushManager
@@ -37,6 +38,7 @@ class Graph(private val context: Context) {
     val push = PushManager(context, api, preferences, scope)
     val speech = SpeechPlayer(context)
     val hotMonitor = HotMonitor(context, api, preferences)
+    val updater = AppUpdater(context, http, preferences, scope)
     val unreadCount = syncEngine.feeds.map { feeds -> feeds.sumOf { it.unreadCount } }
 
     suspend fun refreshWidgets() = updateWidgets(context)

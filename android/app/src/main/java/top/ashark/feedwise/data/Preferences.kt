@@ -100,6 +100,23 @@ class Preferences(context: Context) {
         get() = decode("widgetHotItems") ?: emptyList()
         set(value) = encode("widgetHotItems", value)
 
+    private var autoUpdateState by mutableStateOf(store.getBoolean("autoUpdate", true))
+    var autoUpdate: Boolean
+        get() = autoUpdateState
+        set(value) {
+            autoUpdateState = value
+            store.edit { putBoolean("autoUpdate", value) }
+        }
+
+    /** Version codes the user put off, and was last notified about. */
+    var dismissedUpdate: Int
+        get() = store.getInt("dismissedUpdate", 0)
+        set(value) = store.edit { putInt("dismissedUpdate", value) }
+
+    var notifiedUpdate: Int
+        get() = store.getInt("notifiedUpdate", 0)
+        set(value) = store.edit { putInt("notifiedUpdate", value) }
+
     /** The push address the server holds for this device. */
     var pushEndpoint: String?
         get() = store.getString("pushEndpoint", null)

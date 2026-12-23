@@ -20,6 +20,9 @@ android {
         // The release workflow sets both from the tag.
         versionName = providers.gradleProperty("versionName").getOrElse("1.0.0")
         versionCode = providers.gradleProperty("versionCode").getOrElse("1").toInt()
+        val updates = providers.gradleProperty("updateManifestUrl")
+            .getOrElse("https://github.com/asharca/feedwise/releases/download/updates/android.json")
+        buildConfigField("String", "UPDATE_MANIFEST_URL", "\"$updates\"")
     }
 
     signingConfigs {

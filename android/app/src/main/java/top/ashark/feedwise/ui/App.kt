@@ -46,6 +46,7 @@ import top.ashark.feedwise.reading.Page
 
 @Composable
 fun App(graph: Graph) = FeedwiseTheme {
+    UpdateDialog(graph.updater)
     val user = graph.auth.user
     if (user == null) {
         LoginScreen(graph)

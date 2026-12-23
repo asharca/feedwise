@@ -23,9 +23,13 @@ cd android
 
 在「设置 → 推送与通知渠道」中开启。App 通过 [UnifiedPush](https://unifiedpush.org) 接收服务端的 Web Push：装有 ntfy 等分发器时由它送达，否则使用 Google 服务。服务端需配置 `VAPID_PUBLIC_KEY` 和 `VAPID_PRIVATE_KEY`。两种服务都没有时，可开启「本机热点提醒」，由 App 定期在后台检查热榜。
 
+## 自动更新
+
+正式版从 GitHub Release 的 `updates` 页读取 `android.json`：打开应用时检查，另有每日一次的后台任务（仅限不计费网络）。首次更新需要用户允许 Feedwise 安装应用；此后在 Android 12 及以上可在后台直接安装，部分系统仍会要求确认。调试版不检查更新。
+
 ## 发布
 
-推送 `android-v` 开头的标签，GitHub Actions 会运行测试、构建签名 APK 并发布到 Release，版本号取自标签：
+推送 `android-v` 开头的标签，GitHub Actions 会运行测试、构建签名 APK 并发布到 Release，随后更新 `android.json`，版本号取自标签：
 
 ```bash
 git tag android-v1.0.0

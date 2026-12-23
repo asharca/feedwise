@@ -53,7 +53,12 @@ struct FeedwiseApp: App {
                 .onOpenURL { DeepLinkRouter.shared.handle($0) }
         }
         .defaultSize(width: 1220, height: 800)
-        .commands { ReadingCommands(workspace: workspace) }
+        .commands {
+            ReadingCommands(workspace: workspace)
+            CommandGroup(after: .appInfo) {
+                Button("检查更新…") { MacUpdater.shared.checkForUpdates() }
+            }
+        }
 
         Settings {
             MacSettingsView(authManager: authManager, workspace: workspace)
