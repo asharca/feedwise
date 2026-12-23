@@ -11,9 +11,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
-val Rising = Color(0xFF2E9E5B)
-val Falling = Color(0xFFD64545)
+/** For icons. As text on a light background it is too pale; use [highlight]. */
 val Starred = Color(0xFFF59E0B)
+
+val rising: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFF34D399) else Color(0xFF047857)
+val falling: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFFFB7185) else Color(0xFFBE123C)
+val highlight: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFFFBBF24) else Color(0xFFB45309)
 
 private val light = lightColorScheme(
     primary = Color(0xFF005CB8),

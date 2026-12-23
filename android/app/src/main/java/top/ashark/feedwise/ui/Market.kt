@@ -2,6 +2,7 @@ package top.ashark.feedwise.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,11 +18,14 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -39,6 +43,9 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -107,7 +114,18 @@ fun MarketScreen(model: MarketModel) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Segments(marketCategories, model.category) { model.show(category = it) }
                         Segments(regions, model.region) { model.show(region = it) }
-                        model.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                        if (model.assets.isNotEmpty()) {
+                            model.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                        }
+                    }
+                }
+                if (model.assets.isEmpty() && model.errorMessage != null) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Box(Modifier.height(360.dp)) {
+                            EmptyState(Icons.Outlined.CloudOff, "加载失败", model.errorMessage) {
+                                TextButton(model::load) { Text("重试") }
+                            }
+                        }
                     }
                 }
                 items(model.assets, { it.id }) { AssetCard(it) { selected = it } }
@@ -156,7 +174,7 @@ private fun TickerRow(ticker: MarketTicker) =
         ticker.latest?.change24hPct?.let {
             Text(
                 "%+.2f%%".format(Locale.ROOT, it),
-                color = if (it >= 0) Rising else Falling,
+                color = if (it >= 0) rising else falling,
                 fontWeight = FontWeight.SemiBold,
                 style = MaterialTheme.typography.labelLarge,
             )
@@ -170,8 +188,12 @@ private fun price(value: Double, currency: String): String {
         "JPY" -> "JP¥"
         else -> "$code "
     }
-    return symbol + (if (value >= 1000) "%,.0f" else "%.2f").format(Locale.ROOT, value)
+    val format = if (value >= 1000) "%,.0f" else if (value >= 1) "%.2f" else "%.4f"
+    return symbol + format.format(Locale.ROOT, value)
 }
+
+private val hourFormat = DateTimeFormatter.ofPattern("HH:mm")
+private val dayFormat = DateTimeFormatter.ofPattern("M月d日")
 
 @Composable
 private fun History(model: MarketModel, asset: MarketAsset) {
@@ -201,6 +223,16 @@ private fun History(model: MarketModel, asset: MarketAsset) {
             else -> for (line in shown) {
                 Text(line.label, style = MaterialTheme.typography.titleSmall)
                 LineChart(line.points, Modifier.fillMaxWidth().height(180.dp))
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                    for (point in listOf(line.points.first(), line.points.last())) {
+                        Text(
+                            Instant.parse(point.t).atZone(ZoneId.systemDefault())
+                                .format(if (range == "24h") hourFormat else dayFormat),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
                 val low = line.points.minOf { it.priceUsd }
                 val high = line.points.maxOf { it.priceUsd }
                 Text(
