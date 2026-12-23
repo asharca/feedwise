@@ -47,13 +47,15 @@ final class MacStatusBarController: NSObject, NSPopoverDelegate {
             if statusItem == nil {
                 let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
                 if let button = item.button {
-                    if let image = NSImage(
-                        systemSymbolName: "dot.radiowaves.left.and.right",
-                        accessibilityDescription: "Feedwise"
-                    ) {
-                        image.isTemplate = true
-                        button.image = image
+                    let image = NSImage(size: NSSize(width: 16, height: 16), flipped: true) { rect in
+                        guard let context = NSGraphicsContext.current?.cgContext else { return false }
+                        context.addPath(BrandMark().path(in: rect.insetBy(dx: 1, dy: 1)).cgPath)
+                        context.fillPath()
+                        return true
                     }
+                    image.isTemplate = true
+                    image.accessibilityDescription = "Feedwise"
+                    button.image = image
                     button.imagePosition = .imageLeading
                     button.target = self
                     button.action = #selector(togglePopover(_:))

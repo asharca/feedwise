@@ -84,8 +84,9 @@ struct UnreadArticlesWidgetView: View {
     private var smallView: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Image(systemName: "dot.radiowaves.left.and.right")
-                    .foregroundStyle(Color.blue)
+                BrandMark()
+                    .fill(Color.blue)
+                    .frame(width: 16, height: 16)
                 Spacer()
                 Text("未读")
                     .font(.caption2.weight(.medium))
@@ -112,7 +113,11 @@ struct UnreadArticlesWidgetView: View {
     private var mediumView: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Label("Feedwise 未读", systemImage: "dot.radiowaves.left.and.right")
+                Label {
+                    Text("Feedwise 未读")
+                } icon: {
+                    BrandMark().frame(width: 12, height: 12)
+                }
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Color.blue)
                 Spacer()

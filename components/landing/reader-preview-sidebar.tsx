@@ -1,4 +1,5 @@
-import { CircleDot, Flame, FolderOpen, Home, Rss, Star } from "lucide-react";
+import { CircleDot, Flame, FolderOpen, Home, Star } from "lucide-react";
+import { BrandLogo } from "@/components/brand-logo";
 import { PREVIEW_FOLDERS } from "./reader-preview-data";
 
 export function ReaderPreviewSidebar() {
@@ -8,9 +9,7 @@ export function ReaderPreviewSidebar() {
       className="hidden flex-col border-r border-border bg-sidebar p-2.5 text-left lg:flex"
     >
       <div className="mb-3 flex items-center gap-2 px-1.5 py-1">
-        <span className="flex size-6 items-center justify-center rounded-lg bg-primary">
-          <Rss className="size-3 text-primary-foreground" aria-hidden="true" />
-        </span>
+        <BrandLogo className="size-6" />
         <span className="text-sm font-semibold tracking-tight text-sidebar-foreground">
           Feedwise
         </span>

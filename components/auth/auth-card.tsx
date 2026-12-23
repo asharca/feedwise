@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Rss } from "lucide-react";
+import { BrandLogo } from "@/components/brand-logo";
 
 /** Centered account card shared by the sign-in and sign-up pages. */
 export function AuthCard({
@@ -21,13 +21,7 @@ export function AuthCard({
       />
       <div className="relative w-full max-w-md rounded-3xl border border-border bg-background/80 p-7 backdrop-blur-xl sm:p-8">
         <div className="flex flex-col items-center text-center">
-          <span
-            role="img"
-            aria-label="Feedwise"
-            className="grid size-11 place-items-center rounded-xl bg-foreground text-background"
-          >
-            <Rss className="size-5" />
-          </span>
+          <BrandLogo aria-label="Feedwise" className="size-11" />
           <h1 className="mt-4 text-3xl font-medium tracking-tight">{title}</h1>
           <p className="mt-2 text-sm text-muted-foreground">{description}</p>
         </div>

@@ -1,4 +1,5 @@
 import { BookOpenText, Code2, Flame, Globe, Rss, Upload } from "lucide-react";
+import { BrandLogo } from "@/components/brand-logo";
 import type { LucideIcon } from "lucide-react";
 import { SimpleHeader } from "@/components/motion/navbar";
 import { CenteredMarqueeHero } from "@/components/motion/hero-sections";
@@ -194,9 +195,7 @@ export function LandingPage() {
       <SimpleHeader
         brand={
           <span className="inline-flex items-center gap-2 font-semibold tracking-tight">
-            <span className="grid size-7 place-items-center rounded-lg bg-foreground text-background">
-              <Rss className="size-3.5" aria-hidden="true" />
-            </span>
+            <BrandLogo className="size-7" />
             Feedwise
           </span>
         }

@@ -8,6 +8,7 @@ import {
   useAnimatedSidebar,
 } from "@/components/motion/animated-sidebar";
 import { AnimatedDropdown } from "@/components/motion/animated-dropdown";
+import { BrandLogo } from "@/components/brand-logo";
 import { cn } from "@/lib/utils";
 
 export interface SidebarHeaderSectionProps {
@@ -34,9 +35,7 @@ export function SidebarHeaderSection({
   return (
     <AnimatedSidebarHeader className="gap-3 px-3 pt-3 pb-1">
       <div className={cn("flex items-center gap-2", compact ? "flex-col" : "h-9")}>
-        <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-foreground text-background">
-          <Rss className="size-4" />
-        </span>
+        <BrandLogo className="size-8 shrink-0" />
         {!compact && (
           <span className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight">
             Feedwise

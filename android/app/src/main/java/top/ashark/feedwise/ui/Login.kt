@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -75,7 +76,7 @@ fun LoginScreen(graph: Graph) {
                     painterResource(R.drawable.ic_launcher_foreground),
                     null,
                     Modifier.padding(top = 32.dp).size(88.dp).clip(RoundedCornerShape(24.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xFF0070E0), Color(0xFF0B2A52)))),
+                        .background(Brush.verticalGradient(listOf(Color(0xFF0A84EE), Color(0xFF0262B8)))).scale(1.5f),
                 )
                 Text("Feedwise", style = MaterialTheme.typography.headlineLarge)
                 Text(

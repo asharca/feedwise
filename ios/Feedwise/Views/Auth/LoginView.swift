@@ -16,16 +16,16 @@ struct LoginView: View {
                             RoundedRectangle(cornerRadius: 20, style: .continuous)
                                 .fill(
                                     LinearGradient(
-                                        colors: [Color(red: 0.0, green: 0.47, blue: 0.93), Color(red: 0.03, green: 0.30, blue: 0.72)],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
+                                        colors: [Color(red: 0.04, green: 0.52, blue: 0.93), Color(red: 0.01, green: 0.38, blue: 0.72)],
+                                        startPoint: .top,
+                                        endPoint: .bottom
                                     )
                                 )
                                 .frame(width: 76, height: 76)
                                 .shadow(color: Color.accentColor.opacity(0.28), radius: 14, y: 8)
-                            Image(systemName: "dot.radiowaves.left.and.right")
-                                .font(.system(size: 36, weight: .bold))
-                                .foregroundStyle(.white)
+                            BrandMark()
+                                .fill(.white)
+                                .frame(width: 42, height: 42)
                         }
                         Text("Feedwise")
                             .font(.largeTitle.bold())

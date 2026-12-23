@@ -122,9 +122,9 @@ private struct RootView: View {
 private struct ConnectingView: View {
     var body: some View {
         VStack(spacing: 16) {
-            Image(systemName: "dot.radiowaves.left.and.right")
-                .font(.system(size: 44, weight: .semibold))
-                .foregroundStyle(Color.accentColor)
+            BrandMark()
+                .fill(Color.accentColor)
+                .frame(width: 44, height: 44)
             ProgressView("正在连接 Feedwise…")
         }
     }
