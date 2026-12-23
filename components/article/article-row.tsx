@@ -55,6 +55,17 @@ export function ArticleThumbnail({
   );
 }
 
+/** Hangs in the row's padding, so a title keeps its place when it is read. */
+export function UnreadDot() {
+  return (
+    <span
+      role="img"
+      aria-label="未读"
+      className="absolute top-2 -left-2.5 size-1.5 rounded-full bg-primary"
+    />
+  );
+}
+
 export function ArticleRow({
   article,
   active = false,
@@ -102,6 +113,14 @@ export function ArticleRow({
         <div className="mb-1 flex h-5 items-center gap-1.5 text-xs text-muted-foreground">
           <FeedIcon small url={article.feedIconUrl} name={article.feedTitle ?? "?"} />
           <span className="truncate">{article.feedTitle ?? "未知来源"}</span>
+          {time && (
+            <>
+              <span aria-hidden="true">·</span>
+              <time dateTime={new Date(timestamp!).toISOString()} className="shrink-0 tabular-nums">
+                {time}
+              </time>
+            </>
+          )}
           {progressPct !== null && (
             <span
               aria-label={`阅读进度 ${progressPct}%`}
@@ -110,60 +129,42 @@ export function ArticleRow({
               已读 {progressPct}%
             </span>
           )}
-          <span className="relative ml-auto flex shrink-0 items-center gap-1 pl-2">
-            {time && (
-              <time
-                dateTime={new Date(timestamp!).toISOString()}
-                className={cn(
-                  "tabular-nums",
-                  onStar &&
-                    !article.isStarred &&
-                    "transition-opacity group-focus-within:opacity-0 group-hover:opacity-0 pointer-coarse:opacity-100!",
-                )}
-              >
-                {time}
-              </time>
-            )}
-            {onStar ? (
-              <button
-                type="button"
-                onClick={() => onStar(article.id, !article.isStarred)}
-                aria-label={article.isStarred ? "取消收藏" : "收藏文章"}
-                aria-pressed={Boolean(article.isStarred)}
-                className={cn(
-                  "z-20 inline-flex items-center justify-center rounded-md hover:text-amber-400",
-                  article.isStarred
-                    ? "relative size-4 after:absolute after:-inset-2"
-                    : // Takes the time's place on hover; touch users star from the open article.
-                      "absolute -right-1 size-6 opacity-0 hover:bg-muted group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:hidden",
-                )}
-              >
-                <Star
-                  className={cn("size-3.5", article.isStarred && "fill-amber-400 text-amber-400")}
-                />
-              </button>
-            ) : article.isStarred ? (
+          {onStar ? (
+            <button
+              type="button"
+              onClick={() => onStar(article.id, !article.isStarred)}
+              aria-label={article.isStarred ? "取消收藏" : "收藏文章"}
+              aria-pressed={Boolean(article.isStarred)}
+              className={cn(
+                "relative z-20 ml-auto inline-flex size-6 shrink-0 items-center justify-center rounded-md after:absolute after:-inset-1 hover:text-amber-400",
+                // Touch users star from the open article.
+                !article.isStarred &&
+                  "opacity-0 hover:bg-muted group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:hidden",
+              )}
+            >
               <Star
-                aria-label="已收藏"
-                className="size-3.5 shrink-0 fill-amber-400 text-amber-400"
+                className={cn("size-3.5", article.isStarred && "fill-amber-400 text-amber-400")}
               />
-            ) : null}
-          </span>
-        </div>
-        <h3
-          className={cn(
-            "line-clamp-2 text-[15px] leading-[1.45]",
-            article.isRead ? !active && "text-muted-foreground" : "font-semibold",
-          )}
-        >
-          {!article.isRead && (
-            <span
-              aria-label="未读"
-              className="mb-0.5 mr-1.5 inline-block size-1.5 rounded-full bg-primary"
+            </button>
+          ) : article.isStarred ? (
+            <Star
+              aria-label="已收藏"
+              className="ml-auto size-3.5 shrink-0 fill-amber-400 text-amber-400"
             />
-          )}
-          {titleNode ?? <Highlight text={article.title ?? "无标题"} query={searchQuery} />}
-        </h3>
+          ) : null}
+        </div>
+        <div className="relative">
+          {!article.isRead && <UnreadDot />}
+          <h3
+            className={cn(
+              // One weight for both states: a title that rewraps on being read makes the list jump.
+              "line-clamp-2 text-[15px] font-medium leading-[1.45]",
+              article.isRead && !active && "text-muted-foreground",
+            )}
+          >
+            {titleNode ?? <Highlight text={article.title ?? "无标题"} query={searchQuery} />}
+          </h3>
+        </div>
         {excerptNode ? (
           <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
             {excerptNode}

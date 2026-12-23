@@ -74,8 +74,8 @@ export function formatPct(val: number | null | undefined): string {
 
 export function pctTextClass(val: number | null | undefined): string {
   if (val == null || !Number.isFinite(val)) return "text-muted-foreground";
-  if (val > 0) return "text-emerald-600 dark:text-emerald-400";
-  if (val < 0) return "text-rose-600 dark:text-rose-400";
+  if (val > 0) return "text-emerald-700 dark:text-emerald-400";
+  if (val < 0) return "text-rose-700 dark:text-rose-400";
   return "text-muted-foreground";
 }
 

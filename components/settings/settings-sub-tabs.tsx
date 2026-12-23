@@ -28,7 +28,7 @@ function SettingsSubTabs({ tabs, active, onChange, ...aria }: SettingsSubTabsPro
   return (
     <div
       role="tablist"
-      className="flex items-center gap-1 overflow-x-auto border-b border-border scrollbar-thin"
+      className="flex items-center gap-1 overflow-x-auto border-b border-border scrollbar-hide"
       {...aria}
     >
       {tabs.map((t, index) => (

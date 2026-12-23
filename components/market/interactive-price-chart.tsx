@@ -195,8 +195,8 @@ export function InteractivePriceChart({
                 <span
                   className={`tabular-nums font-medium ${
                     delta >= 0
-                      ? "text-emerald-600 dark:text-emerald-400"
-                      : "text-rose-600 dark:text-rose-400"
+                      ? "text-emerald-700 dark:text-emerald-400"
+                      : "text-rose-700 dark:text-rose-400"
                   }`}
                 >
                   {delta >= 0 ? "+" : ""}

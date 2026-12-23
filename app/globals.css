@@ -28,6 +28,9 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  /* As text these need more contrast than as a fill behind white. */
+  --text-color-primary: var(--link);
+  --text-color-destructive: var(--destructive-text);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -121,6 +124,7 @@
   --popover-foreground: var(--fg);
   --primary: #0276db;
   --primary-foreground: #ffffff;
+  --link: #0268c2;
   --secondary: var(--bg-elev);
   --secondary-foreground: var(--fg);
   /* Muted sits one step off every surface (page, card, popover) so hover
@@ -131,6 +135,7 @@
   --accent-foreground: var(--fg);
   --destructive: #ee343b;
   --destructive-foreground: #ffffff;
+  --destructive-text: #cf1f28;
   --border: #0b0b0b17;
   --border-strong: #0b0b0b2b;
   --input: #0b0b0b1f;
@@ -178,7 +183,9 @@
   --fg-muted: #9c9c9c;
   --muted: #2a2a2a;
   --accent: #2a2a2a;
+  --link: #4aa3f2;
   --destructive: #f87171;
+  --destructive-text: #f87171;
   --border: #ffffff14;
   --border-strong: #ffffff26;
   --input: #ffffff1a;
@@ -354,7 +361,7 @@
   -webkit-overflow-scrolling: touch;
 }
 .article-content a {
-  color: var(--primary);
+  color: var(--link);
   text-decoration: underline;
   text-underline-offset: 2px;
   text-decoration-color: var(--border);
