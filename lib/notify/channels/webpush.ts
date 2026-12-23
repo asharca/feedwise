@@ -6,14 +6,15 @@ import { vapidDetails } from "../vapid";
 
 export const webpush = defineChannel(
   z.strictObject({}),
-  async (_config, { title, body, url, source: tag }, ctx) => {
+  async (_config, { title, body, url, deepLink, source: tag }, ctx) => {
     if (!ctx.userId) throw new DeliveryError("缺少推送用户");
     const vapid = vapidDetails();
     if (!vapid) throw new DeliveryError("Web Push 未配置");
     const userId = ctx.userId;
     const subs = await subscriptionsForUser(userId);
     if (!subs.length) throw new DeliveryError("尚未订阅浏览器推送");
-    const payload = JSON.stringify({ title, body, url, tag });
+    // Browsers open `url`; the Android app subscribes here too and prefers `deepLink`.
+    const payload = JSON.stringify({ title, body, url, deepLink, tag });
     let failed = false;
     for (const sub of subs) {
       try {
