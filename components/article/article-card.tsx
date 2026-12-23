@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { formatDistanceToNow } from "date-fns";
-import { zhCN } from "date-fns/locale";
 import { Star } from "lucide-react";
 import type { ArticleMedia, ContentView } from "@/lib/db/schema-types";
 import { getInProgressPercent } from "@/lib/reader/read-progress";
+import { FeedIcon } from "@/components/layout/sidebar/feed-icon";
+import { formatArticleTime } from "@/lib/reader/article-time";
 import { cn, htmlToText, proxyImg } from "@/lib/utils";
 
 export interface ArticleCardItem {
@@ -85,15 +85,7 @@ function FeedMeta({
 }) {
   return (
     <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-      {feedIconUrl && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={proxyImg(feedIconUrl, 96)}
-          alt=""
-          decoding="async"
-          className="size-3 rounded-md shrink-0"
-        />
-      )}
+      <FeedIcon small url={feedIconUrl} name={feedTitle ?? "?"} />
       <span className="truncate font-medium">{feedTitle ?? "未知来源"}</span>
       {relTime && (
         <>
@@ -141,7 +133,7 @@ export function ArticleCard({
   const hasImage = Boolean(effectiveImageUrl) && !imgFailed;
 
   const date = toDate(displayedAt) ?? toDate(article.publishedAt) ?? toDate(article.createdAt);
-  const relTime = date ? formatDistanceToNow(date, { addSuffix: true, locale: zhCN }) : null;
+  const relTime = formatArticleTime(date);
 
   // Always compute excerpt — used by the text card layout (when !hasImage).
   const excerpt = article.summary ? htmlToText(article.summary).slice(0, 300) : null;

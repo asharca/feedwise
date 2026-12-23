@@ -1,6 +1,8 @@
 name: Feedwise
 options:
   bundleIdPrefix: top.ashark
+  # The UI is Chinese only; this makes system menus and prompts match.
+  developmentLanguage: zh-Hans
   deploymentTarget:
     iOS: "17.0"
     macOS: "14.0"
@@ -89,6 +91,10 @@ targets:
         excludes:
           - Info.plist
           - Feedwise.entitlements
+          # iPhone and iPad screens; the Mac has its own in FeedwiseMac.
+          - Views/Main
+          - Views/Reader
+          - Views/Settings
       - path: Shared
       - path: FeedwiseMac
         excludes:

@@ -1,11 +1,9 @@
 import { NextResponse } from "next/server";
 import { withAuth } from "@/lib/api/with-auth";
 import { markAllRead } from "@/lib/db/queries/articles";
+import { parseArticleScope } from "@/lib/search/article-scope";
 
 export const POST = withAuth(async (req, session) => {
-  const { searchParams } = new URL(req.url);
-  const feedId = searchParams.get("feedId") ?? undefined;
-  const folderId = searchParams.get("folderId") ?? undefined;
-  await markAllRead(session.user.id, feedId, folderId);
+  await markAllRead(session.user.id, parseArticleScope(new URL(req.url).searchParams));
   return NextResponse.json({ success: true });
 });

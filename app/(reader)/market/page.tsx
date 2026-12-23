@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { LayoutGrid, Plus, RefreshCw, Search, Table2, TrendingUp } from "lucide-react";
-import { SidebarToggle } from "@/components/layout/sidebar-toggle";
+import { OptionSelect } from "@/components/ui/option-select";
 import { Segmented } from "@/components/ui/segmented";
 import { Input } from "@/components/motion/input";
 import { Button } from "@/components/motion/button";
@@ -34,9 +34,9 @@ const regionOptions: Array<{ value: "all" | "intl" | "cn"; label: string }> = [
 ];
 
 const currencyOptions: Array<{ value: DisplayCurrency; label: string }> = [
-  { value: "native", label: "原始" },
-  { value: "CNY", label: "¥CNY" },
-  { value: "USD", label: "$USD" },
+  { value: "native", label: "原币种" },
+  { value: "CNY", label: "人民币 ¥" },
+  { value: "USD", label: "美元 $" },
 ];
 
 export default function MarketPage() {
@@ -105,7 +105,6 @@ export default function MarketPage() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border/60 px-4">
-        <SidebarToggle className="size-11 md:hidden" />
         <TrendingUp aria-hidden="true" className="size-4 text-emerald-600 dark:text-emerald-400" />
         <h1 className="text-base font-semibold">行情看板</h1>
         <span className="ml-1 hidden text-xs text-muted-foreground lg:inline">
@@ -150,37 +149,29 @@ export default function MarketPage() {
                 onChange={setCategory}
                 aria-label="行情分类"
               />
-              <Segmented
-                value={region}
-                options={regionOptions}
-                onChange={setRegion}
-                aria-label="地区筛选"
-              />
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="relative w-44">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 z-10 size-3.5 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  placeholder="搜索名称/代码"
-                  aria-label="搜索行情标的"
-                  value={query}
-                  onChange={setQuery}
-                  classNames={{
-                    field: "h-9 rounded-lg bg-background pl-8 pr-2",
-                    input: "text-xs",
-                  }}
-                />
-              </div>
-              <Segmented
-                value={
-                  currencyOptions.some((o) => o.value === displayCurrency)
-                    ? displayCurrency
-                    : "native"
-                }
+              <Input
+                placeholder="搜索名称或代码"
+                aria-label="搜索行情标的"
+                value={query}
+                onChange={setQuery}
+                leftIcon={<Search aria-hidden="true" />}
+                className="w-44"
+                classNames={{ field: "h-9", input: "text-[13px]" }}
+              />
+              <OptionSelect
+                label="地区"
+                value={region}
+                options={regionOptions}
+                onChange={setRegion}
+              />
+              <OptionSelect
+                label="计价币种"
+                value={displayCurrency}
                 options={currencyOptions}
                 onChange={setDisplayCurrency}
-                aria-label="计价币种"
               />
               <div className="inline-flex rounded-lg border border-border/70 bg-muted/40 p-0.5">
                 <button

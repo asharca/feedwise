@@ -182,6 +182,5 @@ export function estimateVirtualRowSize<T extends ArticleCardItem>(row: VirtualRo
   const view = row.article.view;
   if (view === "audio") return 148;
   if (view === "video") return 116;
-  if (view === "picture") return 230;
-  return 108;
+  return 88;
 }

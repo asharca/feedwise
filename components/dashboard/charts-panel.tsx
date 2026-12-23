@@ -41,10 +41,10 @@ interface Timeline {
 type RangePreset = "7" | "30" | "90" | "custom";
 
 const RANGE_OPTIONS: Array<{ value: RangePreset; label: string }> = [
-  { value: "7", label: "7d" },
-  { value: "30", label: "30d" },
-  { value: "90", label: "90d" },
-  { value: "custom", label: "Custom" },
+  { value: "7", label: "7 天" },
+  { value: "30", label: "30 天" },
+  { value: "90", label: "90 天" },
+  { value: "custom", label: "自定义" },
 ];
 
 function todayIso(): string {
@@ -90,7 +90,7 @@ export function ChartsPanel() {
   const error = timelineQuery.error
     ? timelineQuery.error instanceof Error
       ? timelineQuery.error.message
-      : "Could not load activity"
+      : "请稍后重试"
     : null;
 
   const hasActivity = Boolean(
@@ -102,8 +102,8 @@ export function ChartsPanel() {
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
-          Activity
+        <h2 className="text-sm font-semibold flex items-center gap-2">
+          阅读动态
           {refreshing && data && (
             <span className="inline-block size-3 rounded-full border-2 border-muted-foreground/30 border-t-muted-foreground animate-spin" />
           )}
@@ -111,7 +111,7 @@ export function ChartsPanel() {
         <div className="flex items-center gap-2 flex-wrap">
           {range === "custom" && (
             <DateRangePicker
-              label="Custom range"
+              label="自定义范围"
               value={customFrom && customTo ? { from: customFrom, to: customTo } : null}
               onValueChange={(next) => {
                 setCustomFrom(next?.from ?? "");
@@ -140,7 +140,7 @@ export function ChartsPanel() {
             options={RANGE_OPTIONS}
             value={range}
             onChange={setRange}
-            aria-label="Date range"
+            aria-label="时间范围"
           />
         </div>
       </div>
@@ -153,18 +153,18 @@ export function ChartsPanel() {
           <div className="flex min-w-0 items-start gap-2.5">
             <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
             <div className="min-w-0">
-              <p className="text-sm font-medium">Activity unavailable</p>
+              <p className="text-sm font-medium">阅读动态暂不可用</p>
               <p className="text-xs text-muted-foreground">{error}</p>
             </div>
           </div>
           <button
             type="button"
-            aria-label="Retry activity"
+            aria-label="重试加载阅读动态"
             onClick={() => void timelineQuery.refetch()}
             className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-sm font-medium outline-none transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
           >
             <RefreshCw className="size-3.5" />
-            Retry
+            重试
           </button>
         </div>
       )}
@@ -172,7 +172,7 @@ export function ChartsPanel() {
       {!data && !error ? (
         <div
           role="status"
-          aria-label="Loading activity"
+          aria-label="正在加载阅读动态"
           aria-busy="true"
           className="flex items-center justify-center rounded-xl border border-border bg-card p-6"
         >
@@ -182,8 +182,8 @@ export function ChartsPanel() {
         <div className="flex min-h-20 items-center gap-3 rounded-xl border border-border px-4 py-3 text-muted-foreground">
           <ChartNoAxesColumn className="size-5 shrink-0" />
           <div>
-            <p className="text-sm font-medium text-foreground">No activity in this range</p>
-            <p className="text-xs">New articles and reading trends will appear here.</p>
+            <p className="text-sm font-medium text-foreground">这段时间没有动态</p>
+            <p className="text-xs">新文章和阅读趋势会显示在这里。</p>
           </div>
         </div>
       ) : data ? (
@@ -196,15 +196,15 @@ export function ChartsPanel() {
           )}
         >
           <BarsCard
-            title="Articles added"
-            subtitle="per day in your subscriptions"
+            title="新增文章"
+            subtitle="订阅源每天的新文章"
             days={data.days}
             values={data.newPerDay}
             tone="primary"
           />
           <BarsCard
-            title="Articles read"
-            subtitle="when you marked them read"
+            title="已读文章"
+            subtitle="按标为已读的日期"
             days={data.days}
             values={data.readsPerDay}
             tone="success"
@@ -214,7 +214,7 @@ export function ChartsPanel() {
               days={data.days}
               rows={data.tagActivity}
               comparisonLabel={
-                range === "custom" ? "the previous period" : `the previous ${range}d`
+                range === "custom" ? "上一时段" : `前 ${range} 天`
               }
             />
           </div>
@@ -250,7 +250,7 @@ function BarsCard({
     <div className="rounded-xl border border-border bg-card p-4">
       <div className="flex items-baseline justify-between gap-2 mb-3">
         <div>
-          <div className="text-xs uppercase tracking-wider text-muted-foreground font-medium">
+          <div className="text-xs text-muted-foreground font-medium">
             {title}
           </div>
           <div className="text-[11px] text-muted-foreground/70 mt-0.5">{subtitle}</div>
@@ -260,7 +260,7 @@ function BarsCard({
       <div
         className="flex items-end gap-[2px] h-20"
         role="img"
-        aria-label={`${title} bar chart for ${days.length} days`}
+        aria-label={`${title}，共 ${days.length} 天`}
       >
         {values.map((v, i) => {
           const heightPct = v === 0 ? 2 : Math.max(2, (v / max) * 100);
@@ -306,15 +306,14 @@ function TrendingBoard({
   if (rows.length === 0) {
     return (
       <div className="rounded-xl border border-border bg-card p-4">
-        <div className="text-xs uppercase tracking-wider text-muted-foreground font-medium mb-1">
-          Trending
+        <div className="text-xs text-muted-foreground font-medium mb-1">
+          热门标签
         </div>
         <div className="text-[11px] text-muted-foreground/70 mb-3">
-          Top tags by volume, with momentum vs {comparisonLabel}.
+          按文章数排序，与{comparisonLabel}比较
         </div>
         <p className="text-sm text-muted-foreground py-4">
-          No tagged articles in this range. Enable Auto-tag in Settings → Smart Digest to populate
-          this.
+          这段时间没有带标签的文章。可在「设置 → 智能摘要」中开启自动打标签。
         </p>
       </div>
     );
@@ -331,11 +330,11 @@ function TrendingBoard({
     <div className="rounded-xl border border-border bg-card p-4">
       <div className="flex items-baseline justify-between gap-2 mb-3">
         <div>
-          <div className="text-xs uppercase tracking-wider text-muted-foreground font-medium">
-            Trending
+          <div className="text-xs text-muted-foreground font-medium">
+            热门标签
           </div>
           <div className="text-[11px] text-muted-foreground/70 mt-0.5">
-            Top tags by volume · momentum vs {comparisonLabel}
+            按文章数排序，与{comparisonLabel}比较
           </div>
         </div>
         <span className="shrink-0 text-[10px] text-muted-foreground/60 tabular-nums">
@@ -354,7 +353,7 @@ function TrendingBoard({
           aria-expanded={expanded}
           className="mt-2 w-full rounded-lg py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
         >
-          {expanded ? "Show less" : `Show all ${rows.length} tags`}
+          {expanded ? "收起" : `显示全部 ${rows.length} 个标签`}
         </button>
       )}
     </div>
@@ -419,7 +418,7 @@ function MomentumChip({ delta, isNew }: { delta: number; isNew: boolean }) {
   if (isNew) {
     return (
       <span className="inline-flex items-center rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
-        New
+        新
       </span>
     );
   }
@@ -451,7 +450,7 @@ function Sparkline({ counts, days }: { counts: number[]; days: string[] }) {
   const max = Math.max(1, ...bars);
   const label = days.length ? `${shortDate(days[0])} – ${shortDate(days[days.length - 1])}` : "";
   return (
-    <div className="hidden sm:flex h-7 w-20 items-end gap-px" title={`Daily volume · ${label}`}>
+    <div className="hidden sm:flex h-7 w-20 items-end gap-px" title={`每日文章数 · ${label}`}>
       {bars.map((v, i) => {
         const h = v === 0 ? 10 : Math.max(10, (v / max) * 100);
         const last = i === bars.length - 1;

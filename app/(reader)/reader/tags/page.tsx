@@ -21,7 +21,6 @@ import { DatedArticleListPane } from "@/components/article/dated-article-list-pa
 import { ReaderSkeleton } from "@/components/article/reader-skeleton";
 import { FALLBACK_VIEWPORT_RECT, observeScrollRect } from "@/components/article/virtual-rows";
 import { Button } from "@/components/motion/button";
-import { SidebarToggle } from "@/components/layout/sidebar-toggle";
 import { useArticleDetail } from "@/lib/hooks/use-article-detail";
 import { useAutoSummarize } from "@/lib/hooks/use-auto-summarize";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
@@ -228,7 +227,6 @@ function TagsPageInner() {
         )}
       >
         <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-3">
-          <SidebarToggle className="md:hidden" />
           <TagIcon className="size-4" />
           <h2 className="truncate text-sm font-semibold tracking-tight">标签</h2>
           {!tagsQuery.isPending && (

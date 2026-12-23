@@ -47,6 +47,7 @@ lib/                      Business logic (no Next.js imports)
   notify/                 Notification channel adapters
   oauth/                  OAuth 2.1 server for MCP
   query/                  Client fetch + TanStack Query keys
+  reading/                Daily picks, unread expiry
   rules/                  Rule evaluation + actions
   search/                 Search cursor/highlight helpers
   share/                  Re-published RSS output
@@ -69,6 +70,7 @@ docs/                     Design specs and architecture decisions
 | `lib/feeds/`    | `lib/db/`, `lib/net/`, `feedsmith`, `linkedom`       | `lib/jobs/`, `app/api/`                                                         | Fetching + parsing + ingest. No HTTP server logic.                                                  |
 | `lib/rules/`    | `lib/db/`, `lib/jobs/queues/`                        | `lib/feeds/`, `lib/hot/`, `app/api/`                                            | Runs after ingest commits; never throws into ingest.                                                |
 | `lib/interests/`| `lib/db/`, `lib/rules/`                              | `lib/jobs/`, `app/api/`                                                         | Opt-in. Writes the `auto` rows in `rules` and `market_alerts`; the engines that evaluate them stay unaware.|
+| `lib/reading/`  | `lib/db/`, `lib/interests/`, `lib/rules/`            | `lib/jobs/`, `app/api/`                                                         | An edition of picks is fixed once full. Archived = read with no `read_at`; anything else that marks read must set it.|
 | `lib/notify/`   | `lib/db/`, `lib/net/`, `lib/crypto/`, `web-push`     | `lib/jobs/`, `app/api/`                                                         | One adapter per channel type; channel config stored encrypted.                                      |
 | `lib/email/`    | `lib/db/`, `nodemailer`                              | `lib/jobs/`                                                                     | Email sending + templates. No digest logic.                                                         |
 | `lib/digest/`   | `lib/db/`                                            | `lib/jobs/`, `lib/email/`, `app/api/`                                           | Content organization pipeline. LLM client utilities live here and may be reused by Web UI features. |

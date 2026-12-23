@@ -217,14 +217,32 @@ final class APIClient {
         let _: EmptyData = try await request(method: "POST", path: "/api/articles/mark-all-read", query: query)
     }
 
-    func searchArticles(query: String, unreadOnly: Bool = false, starredOnly: Bool = false) async throws -> ArticleListPageDTO {
-        var items = [
-            URLQueryItem(name: "search", value: query),
-            URLQueryItem(name: "limit", value: "50"),
-        ]
-        if unreadOnly { items.append(URLQueryItem(name: "unread", value: "true")) }
-        if starredOnly { items.append(URLQueryItem(name: "starred", value: "true")) }
+    /// One newest-first page of the server's articles for a scope.
+    func fetchArticles(
+        in scope: FeedDestination,
+        search: String? = nil,
+        unreadOnly: Bool = false,
+        cursor: String? = nil,
+        limit: Int = 50
+    ) async throws -> ArticleListPageDTO {
+        var items = [URLQueryItem(name: "limit", value: String(limit))]
+        var unread = unreadOnly
+        switch scope {
+        case .all: break
+        case .unread: unread = true
+        case .starred: items.append(URLQueryItem(name: "starred", value: "true"))
+        case .view(let view): items.append(URLQueryItem(name: "view", value: view))
+        case .folder(let id, _): items.append(URLQueryItem(name: "folderId", value: id))
+        case .feed(let id, _): items.append(URLQueryItem(name: "feedId", value: id))
+        }
+        if unread { items.append(URLQueryItem(name: "unread", value: "true")) }
+        if let search { items.append(URLQueryItem(name: "search", value: search)) }
+        if let cursor { items.append(URLQueryItem(name: "cursor", value: cursor)) }
         return try await request(path: "/api/articles", query: items)
+    }
+
+    func fetchDailyPicks() async throws -> DailyPicksDTO {
+        try await request(path: "/api/picks")
     }
 
     // MARK: - Feeds
@@ -236,8 +254,25 @@ final class APIClient {
         return try await request(method: "POST", path: "/api/feeds", body: body)
     }
 
-    func refreshFeed(id: String) async throws {
-        let _: EmptyData = try await request(method: "POST", path: "/api/feeds/\(id)/refresh")
+    func refreshFeed(subscriptionId: String) async throws {
+        let _: EmptyData = try await request(method: "POST", path: "/api/feeds/\(subscriptionId)/refresh")
+    }
+
+    func renameFeed(subscriptionId: String, title: String) async throws {
+        try await patchFeed(subscriptionId: subscriptionId, ["customTitle": title])
+    }
+
+    func moveFeed(subscriptionId: String, toFolder folderId: String?) async throws {
+        try await patchFeed(subscriptionId: subscriptionId, ["folderId": folderId.map { $0 as Any } ?? NSNull()])
+    }
+
+    func unsubscribeFeed(subscriptionId: String) async throws {
+        let _: EmptyData = try await request(method: "DELETE", path: "/api/feeds/\(subscriptionId)")
+    }
+
+    private func patchFeed(subscriptionId: String, _ fields: [String: Any]) async throws {
+        let body = try JSONSerialization.data(withJSONObject: fields)
+        let _: EmptyData = try await request(method: "PATCH", path: "/api/feeds/\(subscriptionId)", body: body)
     }
 
     // MARK: - Hot Lists

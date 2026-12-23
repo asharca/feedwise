@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { formatDistanceToNow } from "date-fns";
-import { zhCN } from "date-fns/locale";
 import { Images, Star } from "lucide-react";
 import { getArticleImages } from "@/lib/reader/media";
+import { FeedIcon } from "@/components/layout/sidebar/feed-icon";
+import { formatArticleTime } from "@/lib/reader/article-time";
 import { cn, proxyImg } from "@/lib/utils";
 import { Highlight, type ArticleCardItem } from "./article-card";
 
@@ -15,8 +15,6 @@ interface Props {
   onStar?: (id: string, starred: boolean) => void;
   searchQuery?: string;
   displayedAt?: Date | string | null;
-  /** Compact mode uses a smaller fixed-height image tile for narrow side panes. */
-  compact?: boolean;
 }
 
 /**
@@ -31,7 +29,6 @@ export function PictureArticleItem({
   onStar,
   searchQuery,
   displayedAt,
-  compact = false,
 }: Props) {
   const [imgFailed, setImgFailed] = useState(false);
   const images = getArticleImages(article);
@@ -40,11 +37,7 @@ export function PictureArticleItem({
   const isRead = Boolean(article.isRead);
 
   const timestamp = displayedAt ?? article.publishedAt ?? article.createdAt;
-  const date = timestamp ? new Date(timestamp) : null;
-  const relTime =
-    date && !Number.isNaN(date.getTime())
-      ? formatDistanceToNow(date, { addSuffix: true, locale: zhCN })
-      : null;
+  const relTime = formatArticleTime(timestamp);
 
   // Clamp known aspect ratio so ultra-tall or ultra-wide images stay balanced in virtual rows.
   const rawRatio =
@@ -87,8 +80,8 @@ export function PictureArticleItem({
 
       {hasImage ? (
         <div
-          className={cn("w-full overflow-hidden bg-muted", compact && "h-40")}
-          style={compact ? undefined : { aspectRatio: String(aspectRatio) }}
+          className="w-full overflow-hidden bg-muted"
+          style={{ aspectRatio: String(aspectRatio) }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -116,15 +109,7 @@ export function PictureArticleItem({
           <Highlight text={article.title ?? "无标题"} query={searchQuery} />
         </h4>
         <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-          {article.feedIconUrl && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={proxyImg(article.feedIconUrl, 96)}
-              alt=""
-              decoding="async"
-              className="size-3 shrink-0 rounded-md"
-            />
-          )}
+          <FeedIcon small url={article.feedIconUrl} name={article.feedTitle ?? "?"} />
           <span className="truncate">{article.feedTitle ?? "未知来源"}</span>
           {relTime && <span className="ml-auto shrink-0">{relTime}</span>}
         </div>

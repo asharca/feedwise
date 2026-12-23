@@ -45,10 +45,13 @@ export function patchArticle(
   });
 }
 
-export function markAllArticlesRead(scope: { feedId?: string; folderId?: string }): Promise<void> {
+export function markAllArticlesRead(scope: ArticleListFilter): Promise<void> {
   const params = new URLSearchParams();
   if (scope.feedId) params.set("feedId", scope.feedId);
   if (scope.folderId) params.set("folderId", scope.folderId);
+  if (scope.since) params.set("since", scope.since);
+  if (scope.search) params.set("search", scope.search);
+  if (scope.view) params.set("view", scope.view);
   const qs = params.toString();
   return apiFetch<void>(qs ? `/api/articles/mark-all-read?${qs}` : "/api/articles/mark-all-read", {
     method: "POST",

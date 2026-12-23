@@ -156,6 +156,8 @@ enum AppPreferences {
     private static let serverURLKey = "feedwise.serverURL"
     private static let syncCursorKey = "feedwise.lastSyncCursor"
     private static let lastSeqKey = "feedwise.lastArticleSeq"
+    private static let articleHorizonKey = "feedwise.articleHorizon"
+    private static let userKey = "feedwise.currentUser"
     private static let fontSizeKey = "feedwise.readerFontSize"
     private static let localHotPushEnabledKey = "feedwise.localHotPushEnabled"
     private static let localHotKeywordsKey = "feedwise.localHotKeywords"
@@ -183,6 +185,12 @@ enum AppPreferences {
         }
     }
 
+    /// Who the saved token belongs to, so the app can open without asking the server first.
+    static var currentUser: MobileUserDTO? {
+        get { UserDefaults.standard.data(forKey: userKey).flatMap { try? JSONDecoder().decode(MobileUserDTO.self, from: $0) } }
+        set { UserDefaults.standard.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: userKey) }
+    }
+
     static var lastSyncCursor: String? {
         get { UserDefaults.standard.string(forKey: syncCursorKey) }
         set { UserDefaults.standard.set(newValue, forKey: syncCursorKey) }
@@ -202,7 +210,14 @@ enum AppPreferences {
         }
     }
 
-    static var readerFontSize: Double {
+    /// Every visible article newer than this is cached. Older ones are only cached piecemeal, so a
+    /// list that shows them must first page through the server. Nil until the first complete sync.
+    static var articleHorizon: Date? {
+        get { UserDefaults.standard.object(forKey: articleHorizonKey) as? Date }
+        set { UserDefaults.standard.set(newValue, forKey: articleHorizonKey) }
+    }
+
+    private static var readerFontSize: Double {
         get {
             let val = UserDefaults.standard.double(forKey: fontSizeKey)
             return val >= 13 && val <= 28 ? val : 17
@@ -210,6 +225,24 @@ enum AppPreferences {
         set {
             let clamped = min(28, max(13, newValue))
             UserDefaults.standard.set(clamped, forKey: fontSizeKey)
+        }
+    }
+
+    static var readerStyle: ReaderStyle {
+        get {
+            let defaults = UserDefaults.standard
+            var style = ReaderStyle(fontSize: readerFontSize)
+            style.usesSerif = defaults.bool(forKey: "feedwise.readerUsesSerif")
+            style.lineHeight = defaults.object(forKey: "feedwise.readerLineHeight") as? Double ?? style.lineHeight
+            style.contentWidth = defaults.object(forKey: "feedwise.readerContentWidth") as? Double ?? style.contentWidth
+            return style
+        }
+        set {
+            readerFontSize = newValue.fontSize
+            let defaults = UserDefaults.standard
+            defaults.set(newValue.usesSerif, forKey: "feedwise.readerUsesSerif")
+            defaults.set(newValue.lineHeight, forKey: "feedwise.readerLineHeight")
+            defaults.set(newValue.contentWidth, forKey: "feedwise.readerContentWidth")
         }
     }
 
@@ -244,5 +277,6 @@ enum AppPreferences {
     static func resetSyncState() {
         lastSyncCursor = nil
         lastArticleSeq = nil
+        articleHorizon = nil
     }
 }

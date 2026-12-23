@@ -4,33 +4,23 @@ import SwiftUI
 
 struct MacSettingsView: View {
     @Bindable var authManager: AuthManager
-    @Bindable var syncEngine: SyncEngine
+    let workspace: ReadingWorkspace
 
     var body: some View {
         TabView {
-            MacAccountSyncSettingsTab(authManager: authManager, syncEngine: syncEngine)
-                .tabItem {
-                    Label("账号与同步", systemImage: "person.crop.circle")
-                }
+            MacAccountSyncSettingsTab(authManager: authManager, workspace: workspace, syncEngine: workspace.syncEngine)
+                .tabItem { Label("账号与同步", systemImage: "person.crop.circle") }
 
-            MacGeneralReadingSettingsTab()
-                .tabItem {
-                    Label("阅读与通用", systemImage: "textformat")
-                }
+            MacReadingSettingsTab(reader: workspace.reader)
+                .tabItem { Label("阅读", systemImage: "book") }
 
             NavigationStack {
-                NotificationChannelsView(apiClient: authManager.apiClient)
+                NotificationChannelsView(apiClient: workspace.apiClient)
             }
-            .tabItem {
-                Label("通知渠道", systemImage: "bell.and.waves.left.and.right")
-            }
+            .tabItem { Label("通知渠道", systemImage: "bell.and.waves.left.and.right") }
 
-            NavigationStack {
-                HotPushRulesView(apiClient: authManager.apiClient)
-            }
-            .tabItem {
-                Label("热点规则", systemImage: "flame")
-            }
+            MacShortcutsTab()
+                .tabItem { Label("快捷键", systemImage: "keyboard") }
         }
         .frame(width: 580, height: 480)
     }
@@ -38,6 +28,7 @@ struct MacSettingsView: View {
 
 private struct MacAccountSyncSettingsTab: View {
     @Bindable var authManager: AuthManager
+    let workspace: ReadingWorkspace
     @Bindable var syncEngine: SyncEngine
 
     @Query(sort: \CachedFeed.consecutiveFailures, order: .reverse) private var feeds: [CachedFeed]
@@ -76,7 +67,9 @@ private struct MacAccountSyncSettingsTab: View {
 
                     Button("清空本地缓存", role: .destructive) {
                         syncEngine.clearLocalCache()
+                        Task { await syncEngine.sync() }
                     }
+                    .disabled(syncEngine.isSyncing || authManager.currentUser == nil)
                 }
             }
 
@@ -108,49 +101,56 @@ private struct MacAccountSyncSettingsTab: View {
         .formStyle(.grouped)
         .confirmationDialog("确定退出登录？", isPresented: $showSignOutConfirm, titleVisibility: .visible) {
             Button("退出登录", role: .destructive) {
-                Task {
-                    await PushNotificationManager.shared.unregisterCurrentDevice(apiClient: authManager.apiClient)
-                    BackgroundHotMonitor.stopMacPolling()
-                    syncEngine.clearLocalCache()
-                    authManager.signOut()
-                }
+                Task { await workspace.signOut(authManager) }
             }
             Button("取消", role: .cancel) {}
         }
     }
 }
 
-private struct MacGeneralReadingSettingsTab: View {
-    @AppStorage("feedwise.showMenuBarExtra") private var showMenuBarExtra = true
-    @State private var fontSize: Double = AppPreferences.readerFontSize
+private struct MacReadingSettingsTab: View {
+    @Bindable var reader: ArticleReader
+    @AppStorage(ArticleRow.compactKey) private var isCompact = false
+    @AppStorage(MacStatusBarController.showMenuBarExtraKey) private var showMenuBarExtra = true
 
     var body: some View {
         Form {
-            Section("阅读排版") {
-                Stepper(value: $fontSize, in: 13...28, step: 1) {
-                    LabeledContent("正文字号", value: "\(Int(fontSize)) px")
-                }
-                .onChange(of: fontSize) { _, newValue in
-                    AppPreferences.readerFontSize = newValue
-                }
-                LabeledContent("阅读进度策略", value: "1%–94% 自动恢复，≥ 95% 从头开始")
+            Section("正文排版") {
+                ReaderStyleControls(reader: reader)
             }
-
+            Section("文章列表") {
+                Toggle("紧凑列表（不显示摘要和图片）", isOn: $isCompact)
+            }
             Section("菜单栏") {
-                Toggle("在系统菜单栏显示 Feedwise 图标", isOn: $showMenuBarExtra)
+                Toggle("在系统菜单栏显示未读数", isOn: $showMenuBarExtra)
                     .onChange(of: showMenuBarExtra) { _, visible in
                         MacStatusBarController.shared.setVisible(visible)
                     }
             }
+        }
+        .formStyle(.grouped)
+    }
+}
 
-            Section("键盘快捷键") {
+private struct MacShortcutsTab: View {
+    var body: some View {
+        Form {
+            Section("阅读") {
+                LabeledContent("向下翻页，读完后跳到下一篇未读", value: "空格")
+                LabeledContent("向上翻页", value: "⇧ 空格")
                 LabeledContent("下一篇 / 上一篇", value: "J / K（或 ⌘↓ / ⌘↑）")
+                LabeledContent("下一篇未读", value: "N（或 ⌥⌘↓）")
                 LabeledContent("标为已读 / 未读", value: "M（或 ⇧⌘M）")
-                LabeledContent("星标 / 取消星标", value: "S（或 ⇧⌘S）")
-                LabeledContent("打开原网页", value: "O（或 ⇧⌘O）")
-                LabeledContent("切换原文 / 全文", value: "F（或 ⇧⌘F）")
-                LabeledContent("同步 / 搜索 / 新建订阅", value: "⌘R / ⌘F / ⌘N")
-                LabeledContent("调整字号", value: "⌘= / ⌘-")
+                LabeledContent("加星标 / 取消星标", value: "S（或 ⇧⌘S）")
+                LabeledContent("显示 / 隐藏全文", value: "F（或 ⇧⌘F）")
+                LabeledContent("在浏览器中打开", value: "O（或 ⇧⌘O）")
+                LabeledContent("放大 / 缩小字号", value: "⌘= / ⌘-")
+            }
+            Section("通用") {
+                LabeledContent("搜索当前列表", value: "⌘F")
+                LabeledContent("添加订阅 / 立即同步", value: "⌘N / ⌘R")
+                LabeledContent("全部标为已读", value: "⇧⌘A")
+                LabeledContent("前往各个页面", value: "⌘1 – ⌘7")
             }
         }
         .formStyle(.grouped)

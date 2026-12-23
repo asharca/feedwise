@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import type { Dispatch, SetStateAction } from "react";
-import { useMutation, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/query/keys";
 import { dispatchUnreadDelta } from "@/lib/reader/events";
 import { fetchArticleDetail, patchArticle } from "@/lib/reader/article-api";
-import { updateArticleInPages } from "@/lib/reader/article-cache";
-import type { ArticleListItem, CursorPage, ReaderArticleDetail } from "@/lib/reader/types";
+import type { ReaderArticleDetail } from "@/lib/reader/types";
+import { patchArticleInLists } from "@/lib/reader/use-articles";
 
 export interface UseArticleDetailOptions {
   /** Mark the article read (server PATCH + unread-delta event) when it opens unread. */
@@ -24,17 +24,6 @@ export interface UseArticleDetailResult {
   loading: boolean;
   error: string | null;
   retry: () => void;
-}
-
-function isArticlePages(value: unknown): value is InfiniteData<CursorPage<ArticleListItem>> {
-  if (!value || typeof value !== "object" || !("pages" in value) || !Array.isArray(value.pages)) {
-    return false;
-  }
-  if (value.pages.length === 0) return true;
-  const first: unknown = value.pages[0];
-  return Boolean(
-    first && typeof first === "object" && "items" in first && Array.isArray(first.items),
-  );
 }
 
 /**
@@ -66,12 +55,7 @@ export function useArticleDetail(
       queryClient.setQueryData<ReaderArticleDetail>(queryKeys.article.detail(id), (prev) =>
         prev ? { ...prev, isRead: true } : prev,
       );
-      const cachedLists = queryClient.getQueriesData({ queryKey: queryKeys.articles.all });
-      for (const [key, data] of cachedLists) {
-        if (!isArticlePages(data)) continue;
-        const updated = updateArticleInPages(data, id, { isRead: true });
-        if (updated !== data) queryClient.setQueryData(key, updated);
-      }
+      patchArticleInLists(queryClient, id, { isRead: true });
       void queryClient.invalidateQueries({ queryKey: queryKeys.feeds.all });
       void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all });
       if (feedId) dispatchUnreadDelta(feedId, -1);

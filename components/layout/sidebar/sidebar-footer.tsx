@@ -48,14 +48,15 @@ export function SidebarFooterSection() {
             className="size-9 shrink-0 rounded-xl text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
             iconClassName="size-4"
           />
-        </AnimatedSidebarMenuItem>
-        <AnimatedSidebarMenuItem>
-          <AnimatedSidebarMenuButton
-            icon={<LogOut className="size-4" />}
-            onSelect={() => signOut().then(() => router.push("/login"))}
+          <button
+            type="button"
+            aria-label="退出登录"
+            title="退出登录"
+            onClick={() => void signOut().then(() => router.push("/login"))}
+            className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground outline-none transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
-            退出登录
-          </AnimatedSidebarMenuButton>
+            <LogOut className="size-4" />
+          </button>
         </AnimatedSidebarMenuItem>
       </AnimatedSidebarMenu>
     </AnimatedSidebarFooter>

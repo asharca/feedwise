@@ -1,262 +1,154 @@
-import SwiftData
 import SwiftUI
 
 struct ArticleListView: View {
-    let destination: FeedDestination
-    let apiClient: APIClient
-    @Bindable var syncEngine: SyncEngine
-    var selectedArticleId: Binding<String?>? = nil
-    var commands: ReaderCommandsState? = nil
+    @Bindable var workspace: ReadingWorkspace
+    let timeline: ArticleTimeline
+    let syncEngine: SyncEngine
+    @AppStorage(ArticleRow.compactKey) private var isCompact = false
 
-    @Query(
-        filter: #Predicate<CachedArticle> { !$0.isHidden },
-        sort: \CachedArticle.sortDate,
-        order: .reverse
-    )
-    private var allArticles: [CachedArticle]
-
-    @Query(sort: \CachedFeed.position) private var feeds: [CachedFeed]
-
-    @State private var unreadOnly: Bool = false
-    @State private var showMarkAllConfirm = false
-
-    init(
-        destination: FeedDestination,
-        apiClient: APIClient,
-        syncEngine: SyncEngine,
-        selectedArticleId: Binding<String?>? = nil,
-        commands: ReaderCommandsState? = nil
-    ) {
-        self.destination = destination
-        self.apiClient = apiClient
-        self.syncEngine = syncEngine
-        self.selectedArticleId = selectedArticleId
-        self.commands = commands
-        if case .unread = destination {
-            self._unreadOnly = State(initialValue: true)
-        }
-    }
-
-    private var title: String {
-        switch destination {
-        case .all: return "全部文章"
-        case .unread: return "未读"
-        case .starred: return "星标收藏"
-        case .view(let v):
-            switch v {
-            case "picture": return "图片"
-            case "video": return "视频"
-            case "audio": return "音频"
-            default: return "文章"
-            }
-        case .folder(_, let name): return name
-        case .feed(_, let name): return name
-        }
-    }
-
-    private var folderFeedIds: Set<String> {
-        if case .folder(let folderId, _) = destination {
-            return Set(feeds.filter { $0.folderId == folderId }.map(\.feedId))
-        }
-        return []
-    }
-
-    private var filtered: [CachedArticle] {
-        let targetFolderFeeds = folderFeedIds
-        return allArticles.filter { article in
-            if unreadOnly && article.isRead { return false }
-            switch destination {
-            case .all, .unread: return true
-            case .starred: return article.isStarred
-            case .view(let v): return article.view == v
-            case .folder: return targetFolderFeeds.contains(article.feedId)
-            case .feed(let feedId, _): return article.feedId == feedId
-            }
-        }
-    }
-
-    private var markAllFeedId: String? {
-        if case .feed(let feedId, _) = destination { return feedId }
-        return nil
-    }
-
-    private var markAllFolderId: String? {
-        if case .folder(let folderId, _) = destination { return folderId }
-        return nil
+    /// Naming the feed on every row is noise when the list is about a single one.
+    private var showsFeed: Bool {
+        if case .reader(.feed) = workspace.readingPage { return false }
+        return true
     }
 
     var body: some View {
         ScrollViewReader { proxy in
-            listContent
-                .listStyle(.plain)
-                .navigationTitle(title)
-                .fwInlineNavigationTitle()
-                .refreshable {
-                    await syncEngine.sync()
-                }
-                .toolbar {
-                    ToolbarItem(placement: .fwTrailing) {
-                        Menu {
-                            Toggle("仅看未读", isOn: $unreadOnly)
-                            if case .starred = destination {} else {
-                                Button(role: .destructive) {
-                                    showMarkAllConfirm = true
-                                } label: {
-                                    Label("全部标为已读", systemImage: "checkmark.circle")
-                                }
-                            }
-                        } label: {
-                            Image(systemName: "ellipsis.circle")
-                        }
+            List(selection: Binding(
+                get: { workspace.selectedArticleId },
+                set: { if let id = $0 { workspace.selectArticle(id: id) } }
+            )) {
+                ForEach(timeline.groups) { group in
+                    Section(group.title) {
+                        ForEach(group.articles) { row($0) }
                     }
                 }
-                .confirmationDialog("确定将当前范围全部标为已读？", isPresented: $showMarkAllConfirm, titleVisibility: .visible) {
-                    Button("全部标为已读", role: .destructive) {
-                        Task { await markAllInScope() }
-                    }
-                    Button("取消", role: .cancel) {}
-                }
-                .onAppear {
-                    wireCommands(proxy: proxy)
-                }
-                .onChange(of: destination) { _, _ in
-                    wireCommands(proxy: proxy)
-                }
-                .onChange(of: filtered.map(\.id)) { _, _ in
-                    wireCommands(proxy: proxy)
-                }
-                .onDisappear {
-                    commands?.clearListCallbacks()
-                }
-        }
-    }
-
-    @ViewBuilder
-    private var listContent: some View {
-        if let selectedArticleId {
-            List(selection: selectedArticleId) {
-                if filtered.isEmpty {
-                    emptyView
-                } else {
-                    ForEach(filtered) { article in
-                        articleRow(article)
-                            .tag(article.id)
-                    }
-                }
+                if timeline.canLoadMore, !timeline.articles.isEmpty { loadMoreRow }
             }
-        } else {
-            List {
-                if filtered.isEmpty {
-                    emptyView
-                } else {
-                    ForEach(filtered) { article in
-                        NavigationLink {
-                            ArticleDetailView(
-                                article: article,
-                                apiClient: apiClient,
-                                syncEngine: syncEngine
-                            )
-                        } label: {
-                            articleRow(article)
-                        }
-                        .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                            Button {
-                                syncEngine.updateArticleState(article, isRead: !article.isRead)
-                            } label: {
-                                Label(article.isRead ? "标未读" : "标已读", systemImage: article.isRead ? "envelope.badge" : "envelope.open")
-                            }
-                            .tint(.blue)
-                        }
-                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                            Button {
-                                syncEngine.updateArticleState(article, isStarred: !article.isStarred)
-                            } label: {
-                                Label(article.isStarred ? "取消星标" : "星标", systemImage: article.isStarred ? "star.slash" : "star.fill")
-                            }
-                            .tint(.orange)
-                        }
-                    }
-                }
+            .listStyle(.plain)
+            .onChange(of: workspace.selectedArticleId) { _, id in
+                if let id { proxy.scrollTo(id) }
+            }
+            .onChange(of: timeline.query) {
+                if let first = timeline.articles.first { proxy.scrollTo(first.id, anchor: .bottom) }
             }
         }
-    }
-
-    private var emptyView: some View {
-        ContentUnavailableView(
-            unreadOnly ? "没有未读文章" : "暂无文章",
-            systemImage: unreadOnly ? "checkmark.circle" : "tray",
-            description: Text("下拉刷新同步最新内容")
+        .overlay { if timeline.articles.isEmpty { emptyState } }
+        .navigationTitle(workspace.readingPage.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .searchable(
+            text: $workspace.searchText,
+            isPresented: $workspace.isSearchPresented,
+            prompt: workspace.searchPrompt
         )
-        .listRowBackground(Color.clear)
+        .refreshable {
+            // The pull gesture's own task is cancelled as soon as the list redraws.
+            await Task { await workspace.refresh() }.value
+        }
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button("全部标为已读", systemImage: "checkmark.circle") { workspace.isConfirmingMarkAllRead = true }
+                    .disabled(workspace.markAllReadScope == nil)
+                    .confirmationDialog(
+                        "将「\(workspace.readingPage.title)」全部标为已读？",
+                        isPresented: $workspace.isConfirmingMarkAllRead,
+                        titleVisibility: .visible
+                    ) {
+                        Button("全部标为已读") {
+                            if let scope = workspace.markAllReadScope { workspace.markAllRead(in: scope) }
+                        }
+                        Button("取消", role: .cancel) {}
+                    }
+                Menu("列表选项", systemImage: "line.3.horizontal.decrease") {
+                    Toggle("只看未读", isOn: Binding(
+                        get: { workspace.hidesRead },
+                        set: { workspace.setUnreadOnly($0) }
+                    ))
+                    .disabled(!workspace.canToggleUnreadOnly)
+                    Toggle("紧凑列表", isOn: $isCompact)
+                }
+            }
+        }
     }
 
-    @ViewBuilder
-    private func articleRow(_ article: CachedArticle) -> some View {
-        ArticleRowView(article: article)
+    private func row(_ article: CachedArticle) -> some View {
+        ArticleRow(article: article, isCompact: isCompact, showsFeed: showsFeed)
+            .tag(article.id)
             .id(article.id)
-            .contextMenu {
-                Button {
-                    syncEngine.updateArticleState(article, isRead: !article.isRead)
-                } label: {
-                    Label(article.isRead ? "标为未读" : "标为已读", systemImage: article.isRead ? "envelope.badge" : "envelope.open")
+            .swipeActions(edge: .leading) {
+                Button { workspace.toggleRead(article) } label: {
+                    Label(article.isRead ? "未读" : "已读", systemImage: article.isRead ? "circle.fill" : "circle")
                 }
-                Button {
-                    syncEngine.updateArticleState(article, isStarred: !article.isStarred)
-                } label: {
-                    Label(article.isStarred ? "取消星标" : "星标收藏", systemImage: article.isStarred ? "star.slash" : "star.fill")
+                .tint(.blue)
+            }
+            .swipeActions(edge: .trailing) {
+                Button { workspace.toggleStar(article) } label: {
+                    Label(article.isStarred ? "取消星标" : "星标", systemImage: article.isStarred ? "star.slash" : "star")
+                }
+                .tint(.orange)
+            }
+            .contextMenu {
+                Button(article.isRead ? "标为未读" : "标为已读", systemImage: article.isRead ? "circle.fill" : "circle") {
+                    workspace.toggleRead(article)
+                }
+                Button(article.isStarred ? "取消星标" : "加星标", systemImage: article.isStarred ? "star.slash" : "star") {
+                    workspace.toggleStar(article)
                 }
                 if let raw = article.url, let url = URL(string: raw) {
                     Divider()
-                    Button {
-                        PlatformURLOpener.open(url)
-                    } label: {
-                        Label("在浏览器中打开", systemImage: "safari")
-                    }
-                    Button {
-                        PlatformClipboard.copy(raw)
-                    } label: {
-                        Label("复制链接", systemImage: "doc.on.doc")
-                    }
+                    Button("在浏览器中打开", systemImage: "safari") { workspace.openInBrowser(article) }
+                    Button("拷贝链接", systemImage: "doc.on.doc") { PlatformClipboard.copy(raw) }
+                    ShareLink("共享…", item: url)
                 }
             }
     }
 
-    private func wireCommands(proxy: ScrollViewProxy) {
-        guard let commands, let selectedArticleId else { return }
-        commands.onSelectNext = {
-            selectRelative(offset: 1, binding: selectedArticleId, proxy: proxy)
+    private var loadMoreRow: some View {
+        HStack {
+            Spacer()
+            if timeline.errorMessage != nil {
+                Button("加载失败，点按重试") { Task { await timeline.loadMore() } }
+                    .buttonStyle(.borderless)
+            } else {
+                ProgressView()
+            }
+            Spacer()
         }
-        commands.onSelectPrevious = {
-            selectRelative(offset: -1, binding: selectedArticleId, proxy: proxy)
-        }
-        commands.onMarkAllRead = {
-            if case .starred = destination { return }
-            showMarkAllConfirm = true
-        }
+        .padding(.vertical, 8)
+        .listRowSeparator(.hidden)
+        .selectionDisabled()
+        // A new identity after each page, so it fires again while still in view.
+        .id("load-more-\(timeline.articles.count)")
+        .onAppear { Task { await timeline.loadMore() } }
     }
 
-    private func selectRelative(offset: Int, binding: Binding<String?>, proxy: ScrollViewProxy) {
-        let items = filtered
-        guard !items.isEmpty else { return }
-        let nextIndex: Int
-        if let currentId = binding.wrappedValue,
-           let idx = items.firstIndex(where: { $0.id == currentId }) {
-            nextIndex = max(0, min(items.count - 1, idx + offset))
+    @ViewBuilder
+    private var emptyState: some View {
+        if let error = timeline.errorMessage {
+            ContentUnavailableView {
+                Label("加载失败", systemImage: "wifi.exclamationmark")
+            } description: {
+                Text(error)
+            } actions: {
+                Button("重试") { Task { await timeline.loadMore() } }
+            }
+        } else if timeline.isLoading || syncEngine.isSyncing {
+            ProgressView()
+        } else if !timeline.query.search.isEmpty {
+            ContentUnavailableView(
+                "没有找到「\(timeline.query.search)」",
+                systemImage: "magnifyingglass",
+                description: Text("换个关键词，或到「全部文章」里搜索。")
+            )
         } else {
-            nextIndex = offset > 0 ? 0 : items.count - 1
+            ContentUnavailableView(
+                workspace.hidesRead ? "都读完了" : "还没有文章",
+                systemImage: workspace.hidesRead ? "checkmark.circle" : "tray"
+            )
+            // Let a pull to refresh reach the list underneath.
+            .allowsHitTesting(false)
+            // Everything cached is read, but there may be older unread articles on the server.
+            .onAppear { Task { await timeline.loadMore() } }
         }
-        let targetId = items[nextIndex].id
-        binding.wrappedValue = targetId
-        withAnimation(.easeOut(duration: 0.15)) {
-            proxy.scrollTo(targetId, anchor: .center)
-        }
-    }
-
-    private func markAllInScope() async {
-        try? await apiClient.markAllRead(feedId: markAllFeedId, folderId: markAllFolderId)
-        for item in filtered where !item.isRead {
-            item.isRead = true
-        }
-        await syncEngine.sync()
     }
 }

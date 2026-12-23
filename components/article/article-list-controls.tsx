@@ -1,7 +1,9 @@
 "use client";
 
+import type * as React from "react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { LayoutGrid, List } from "lucide-react";
+import { AnimatedDropdown } from "@/components/motion/animated-dropdown";
 import type { ContentView } from "@/lib/db/schema-types";
 import { cn } from "@/lib/utils";
 
@@ -62,6 +64,34 @@ export function useArticleView() {
   return [temporaryView ?? savedView, setView] as const;
 }
 
+const TOOL_BUTTON =
+  "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border-0 bg-transparent px-2 text-xs font-normal text-muted-foreground outline-none transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:h-11 max-md:min-w-11";
+
+/** Icon button for the row of tools in a list header. */
+export function ListToolButton({
+  label,
+  className,
+  children,
+  ...props
+}: { label: string } & Omit<React.ComponentProps<"button">, "aria-label" | "title" | "type">) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      className={cn(TOOL_BUTTON, "disabled:pointer-events-none disabled:opacity-50", className)}
+      {...props}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Cards and image or video grids are for browsing and want the full width. */
+export function isWideList(view: ArticleView, contentView: ContentView | undefined): boolean {
+  return view === "cards" || contentView === "video" || contentView === "picture";
+}
+
 export function ArticleViewToggle({
   view,
   onChange,
@@ -69,78 +99,48 @@ export function ArticleViewToggle({
   view: ArticleView;
   onChange: (view: ArticleView) => void;
 }) {
+  const next = view === "list" ? "cards" : "list";
+  const Icon = next === "list" ? List : LayoutGrid;
   return (
-    <div
-      role="group"
-      aria-label="文章显示方式"
-      className="inline-flex shrink-0 gap-0.5 rounded-lg border border-border bg-muted/50 p-0.5"
+    <ListToolButton
+      label={next === "list" ? "切换为列表" : "切换为卡片"}
+      onClick={() => onChange(next)}
     >
-      {(["list", "cards"] as const).map((value) => {
-        const Icon = value === "list" ? List : LayoutGrid;
-        return (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={view === value}
-            onClick={() => onChange(value)}
-            className={cn(
-              "inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-xs transition-colors",
-              view === value
-                ? "bg-background font-medium text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <Icon className="size-3.5" aria-hidden="true" />
-            {value === "list" ? "列表" : "卡片"}
-          </button>
-        );
-      })}
-    </div>
+      <Icon className="size-4" aria-hidden="true" />
+    </ListToolButton>
   );
 }
 
-/**
- * Content-view switcher: 全部 / 文章 / 社交 / 图片 / 视频 / 音频.
- * Emits `undefined` for 全部 so callers omit the `view` query param.
- */
+/** Content type filter. Emits `undefined` for 全部 so callers omit the `view` param. */
 export function ContentViewSwitcher({
   value,
   onChange,
-  className,
 }: {
   value: ContentView | undefined;
   onChange: (next: ContentView | undefined) => void;
-  className?: string;
 }) {
+  const active = CONTENT_VIEW_OPTIONS.find((option) => option.value === value)!;
   return (
-    <div
-      role="group"
-      aria-label="内容视图"
-      className={cn(
-        "inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg border border-border bg-muted/50 p-0.5 scrollbar-none",
-        className,
-      )}
-    >
-      {CONTENT_VIEW_OPTIONS.map((option) => {
-        const active = value === option.value;
-        return (
-          <button
-            key={option.label}
-            type="button"
-            aria-pressed={active}
-            onClick={() => onChange(option.value)}
-            className={cn(
-              "inline-flex min-h-7 shrink-0 items-center rounded-md px-2 text-xs transition-colors",
-              active
-                ? "bg-background font-medium text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {option.label}
-          </button>
-        );
-      })}
-    </div>
+    <AnimatedDropdown
+      ariaLabel={`内容类型：${active.label}`}
+      align="end"
+      menuWidth={160}
+      value={value ?? "all"}
+      onValueChange={(next) =>
+        onChange(CONTENT_VIEW_OPTIONS.find((option) => option.value === next)?.value)
+      }
+      initialFocus="selected"
+      indicatorPosition="end"
+      triggerClassName={cn(TOOL_BUTTON, "[&>svg:last-child]:size-3", value && "text-primary")}
+      trigger={active.label}
+      items={CONTENT_VIEW_OPTIONS.map((option) => ({
+        id: option.value ?? "all",
+        kind: "option" as const,
+        value: option.value ?? "all",
+        label: option.label,
+        textValue: option.label,
+      }))}
+    />
   );
 }
 

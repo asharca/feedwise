@@ -2,59 +2,30 @@ import SwiftData
 import XCTest
 @testable import Feedwise
 
-private final class MockURLProtocol: URLProtocol {
-    static var handler: ((URLRequest) throws -> (HTTPURLResponse, Data))?
-
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-
-    override func startLoading() {
-        guard let handler = Self.handler else {
-            client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
-            return
-        }
-        do {
-            let (response, data) = try handler(request)
-            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            client?.urlProtocol(self, didLoad: data)
-            client?.urlProtocolDidFinishLoading(self)
-        } catch {
-            client?.urlProtocol(self, didFailWithError: error)
-        }
-    }
-
-    override func stopLoading() {}
-}
-
 @MainActor
 final class SyncEngineTests: XCTestCase {
-    private func makeContainer() throws -> ModelContainer {
-        let schema = Schema([CachedFolder.self, CachedFeed.self, CachedArticle.self, PendingMutation.self])
-        let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
-        return try ModelContainer(for: schema, configurations: [config])
+    override func tearDown() async throws {
+        MockURLProtocol.handler = nil
+        AppPreferences.resetSyncState()
     }
 
-    private func makeSession() -> URLSession {
-        let config = URLSessionConfiguration.ephemeral
-        config.protocolClasses = [MockURLProtocol.self]
-        return URLSession(configuration: config)
+    func testBlankFeedNameFallsBackToTheFeedsOwnTitle() throws {
+        func title(feedTitle: String) throws -> String {
+            let json = """
+            {"id": "s", "feedId": "f", "url": "https://example.com/rss", "title": "", "feedTitle": \(feedTitle),
+             "view": "article", "unreadCount": 0, "consecutiveFailures": 0}
+            """
+            return CachedFeed(from: try JSONDecoder().decode(MobileFeedDTO.self, from: Data(json.utf8))).title
+        }
+        XCTAssertEqual(try title(feedTitle: "\"GitHub Trending\""), "GitHub Trending")
+        XCTAssertEqual(try title(feedTitle: "null"), "https://example.com/rss")
     }
 
     func testDeltaSyncAndOfflineMutationQueue() async throws {
         AppPreferences.resetSyncState()
-        defer {
-            MockURLProtocol.handler = nil
-            AppPreferences.resetSyncState()
-        }
-
-        let container = try makeContainer()
+        let container = try TestServer.makeContainer()
         let context = container.mainContext
-        let api = APIClient(
-            session: makeSession(),
-            baseURLProvider: { "https://feedwise.test" },
-            tokenProvider: { "test-token" }
-        )
-        let engine = SyncEngine(apiClient: api, modelContext: context)
+        let engine = SyncEngine(apiClient: TestServer.makeClient(), modelContext: context)
 
         let now = Date()
         let syncResponse = MobileSyncResponse(
@@ -187,5 +158,78 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertTrue(engine.hasPendingMutation(for: "a1"))
         let progressQueued = try context.fetch(FetchDescriptor<PendingMutation>())
         XCTAssertEqual(progressQueued.first?.readProgress, 0.42)
+    }
+
+    func testMarkAllReadInAViewNeverTouchesOtherFeeds() async throws {
+        let container = try TestServer.makeContainer()
+        let server = TestServer(feeds: ["news": "article", "photos": "picture"])
+        server.addArticles(3, feed: "news")
+        server.addArticles(3, feed: "photos")
+        let engine = SyncEngine(apiClient: TestServer.makeClient(), modelContext: container.mainContext)
+        await engine.sync()
+
+        try await engine.markAllRead(in: .view("picture"))
+
+        XCTAssertEqual(server.markAllReadQueries, ["feedId=photos"])
+        let unread = try container.mainContext.fetch(FetchDescriptor<CachedArticle>(predicate: #Predicate { !$0.isRead }))
+        XCTAssertEqual(Set(unread.map(\.feedId)), ["news"])
+        XCTAssertEqual(engine.totalUnreadCount, 3)
+    }
+
+    func testEditMadeWhileAPushIsInFlightIsSentAfterwards() async throws {
+        let container = try TestServer.makeContainer()
+        let server = TestServer(feeds: ["news": "article"])
+        server.addArticles(1, feed: "news")
+        let engine = SyncEngine(apiClient: TestServer.makeClient(), modelContext: container.mainContext)
+        await engine.sync()
+        let article = try XCTUnwrap(try container.mainContext.fetch(FetchDescriptor<CachedArticle>()).first)
+
+        server.mutationDelay = 0.2
+        engine.updateArticleState(article, isRead: true)
+        try await Task.sleep(for: .milliseconds(60))
+        engine.updateArticleState(article, isStarred: true)
+        await engine.flushMutations()
+
+        XCTAssertEqual(server.mutations.count, 2)
+        XCTAssertNil(server.mutations.first?["isStarred"])
+        XCTAssertEqual(server.mutations.last?["isStarred"] as? Bool, true)
+        // The server ignores anything stamped before the row it already holds.
+        let stamps = server.mutations.compactMap { ($0["clientUpdatedAt"] as? String).flatMap(FeedwiseDateDecoder.parse) }
+        XCTAssertGreaterThan(stamps[1], server.firstMutationStoredAt!)
+        XCTAssertFalse(engine.hasPendingMutation(for: article.id))
+    }
+
+    func testSyncFetchesEveryPageOfNewArticles() async throws {
+        let container = try TestServer.makeContainer()
+        let server = TestServer(feeds: ["news": "article"])
+        server.addArticles(2, feed: "news")
+        let engine = SyncEngine(apiClient: TestServer.makeClient(), modelContext: container.mainContext)
+        await engine.sync()
+
+        server.addArticles(450, feed: "news")
+        await engine.sync()
+
+        XCTAssertNil(engine.lastError)
+        XCTAssertEqual(try container.mainContext.fetchCount(FetchDescriptor<CachedArticle>()), 452)
+    }
+
+    func testNewSubscriptionBringsItsBacklogAndUnsubscribingHidesIt() async throws {
+        let container = try TestServer.makeContainer()
+        let server = TestServer(feeds: ["news": "article"])
+        // Ingested for another account first, so its sequence numbers are already behind our cursor.
+        server.addArticles(4, feed: "shared")
+        server.addArticles(2, feed: "news")
+        let engine = SyncEngine(apiClient: TestServer.makeClient(), modelContext: container.mainContext)
+        await engine.sync()
+        let shared = FetchDescriptor<CachedArticle>(predicate: #Predicate { $0.feedId == "shared" && !$0.isHidden })
+        XCTAssertEqual(try container.mainContext.fetchCount(shared), 0)
+
+        server.feeds["shared"] = "article"
+        await engine.sync()
+        XCTAssertEqual(try container.mainContext.fetchCount(shared), 4)
+
+        server.feeds["shared"] = nil
+        await engine.sync()
+        XCTAssertEqual(try container.mainContext.fetchCount(shared), 0)
     }
 }

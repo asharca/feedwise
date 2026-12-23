@@ -2,8 +2,10 @@
 
 本目录包含共享 SwiftData 数据层、增量同步引擎与阅读进度策略的原生 SwiftUI 多平台客户端工程：
 
-- **`Feedwise`**（iOS 17+，iPhone + iPad，含分享扩展 `FeedwiseShareExtension` 与小组件 `FeedwiseWidgets`）
-- **`FeedwiseMac`**（macOS 14+，原生三栏 `NavigationSplitView`、菜单栏常驻未读 `MenuBarExtra`、独立设置窗口与全局/阅读快捷键）
+- **`Feedwise`**（iOS 17+，iPhone 为标签页布局，iPad 为三栏布局，含分享扩展 `FeedwiseShareExtension` 与小组件 `FeedwiseWidgets`）
+- **`FeedwiseMac`**（macOS 14+，三栏阅读界面、菜单栏未读数、设置窗口与阅读快捷键）
+
+两端共用模型、同步和网络层，以及 `Feedwise/Reading/` 中的文章列表、阅读器与导航状态（`ReadingWorkspace`）；iOS 专属界面在 `Feedwise/Views/` 的 `Main`、`Reader`、`Settings` 中，macOS 专属界面在 `FeedwiseMac/`。
 
 ## 使用 Xcode 构建
 
@@ -19,19 +21,38 @@ open Feedwise.xcodeproj
 - 构建 **macOS**：选择 Scheme **`FeedwiseMac`**，目标选 `My Mac`，运行 `⌘R`（测试用 `⌘U` 运行 `FeedwiseMacTests`）。
 - 构建 **iOS**：选择 Scheme **`Feedwise`**，选择模拟器或真机运行（测试用 `FeedwiseTests`）。
 
-## macOS 快捷键
+## 发布 macOS 版本
+
+推送 `mac-v` 开头的标签，GitHub Actions 会运行测试、构建通用版 DMG 并发布到 Release，版本号取自标签：
+
+```bash
+git tag mac-v1.2.0
+git push origin mac-v1.2.0
+```
+
+在 Actions 页面手动运行 “Release macOS app” 只构建 DMG 供下载，不会发布。
+
+构建产物使用 ad-hoc 签名，未经公证。首次打开需先尝试打开一次，再到「系统设置 → 隐私与安全性」点「仍要打开」。
+
+## 快捷键
+
+带 `⌘` 的快捷键在外接键盘的 iPad 上同样可用（设置除外），单键快捷键仅限 macOS。
 
 | 操作 | 快捷键 |
 | --- | --- |
+| 向下翻页，读完后跳到下一篇未读 / 向上翻页 | `空格` / `⇧空格` |
 | 下一篇 / 上一篇 | `J` / `K`（或 `⌘↓` / `⌘↑`） |
+| 下一篇未读 | `N`（或 `⌥⌘↓`） |
 | 标为已读 / 未读 | `M`（或 `⇧⌘M`） |
-| 星标 / 取消星标 | `S`（或 `⇧⌘S`） |
-| 打开原网页 | `O`（或 `⇧⌘O`） |
-| 切换原文 / 全文 | `F`（或 `⇧⌘F`） |
-| 增大 / 减小字号 | `⌘=` / `⌘-` |
+| 加星标 / 取消星标 | `S`（或 `⇧⌘S`） |
+| 在浏览器中打开 | `O`（或 `⇧⌘O`） |
+| 显示 / 隐藏全文 | `F`（或 `⇧⌘F`） |
+| 放大 / 缩小字号 | `⌘=` / `⌘-` |
 | 添加订阅 / 立即同步 / 全部已读 | `⌘N` / `⌘R` / `⇧⌘A` |
-| 跳转：未读 / 全部 / 星标 / 热榜 / AI 助手 | `⌘1` – `⌘5` |
-| 搜索 / 设置 | `⌘F` / `⌘,` |
+| 前往：未读 / 全部 / 星标 / 热榜 / AI 助手 / 每日精选 / 行情 | `⌘1` – `⌘7` |
+| 搜索当前列表 / 设置 | `⌘F` / `⌘,` |
+
+未读列表里读过的文章会留在原位，切换栏目、重新进入列表或刷新（`⌘R` / 下拉）后才移除。
 
 ## 推送说明（APNs / 本地提醒）
 

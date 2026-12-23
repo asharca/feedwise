@@ -57,6 +57,54 @@ it.skipIf(process.env.FEEDWISE_TEST_POSTGRES !== "1")(
 );
 
 it.skipIf(process.env.FEEDWISE_TEST_POSTGRES !== "1")(
+  "never dates an article later than it was first seen, however often it is fetched",
+  async () => {
+    const url = "https://example.org/" + randomUUID();
+    const [{ id }] = await db.insert(feeds).values({ url }).returning({ id: feeds.id });
+    const read = async () =>
+      new Map(
+        (await db.select().from(articles).where(eq(articles.feedId, id))).map((a) => [a.guid, a]),
+      );
+    const item = (guid: string, date: Date) =>
+      `<item><guid>${guid}</guid><title>${guid}</title><pubDate>${date.toUTCString()}</pubDate></item>`;
+    const past = new Date("2026-01-01T00:00:00Z");
+    const body = `<rss version="2.0"><channel><title>Feed</title>${item("future", new Date(Date.now() + 8 * 3600_000))}${item("past", past)}</channel></rss>`;
+    const result = {
+      url,
+      body,
+      etag: null,
+      lastModified: null,
+      contentType: "application/xml",
+      maxAgeMs: 0,
+    };
+    try {
+      await saveFetch(id, url, result, parseFeed(body, url));
+      const first = await read();
+      expect(first.get("future")!.publishedAt).toEqual(first.get("future")!.createdAt);
+      expect(first.get("past")!.publishedAt).toEqual(past);
+
+      // Hours later the stated time has passed, but it is still not when it was published.
+      await db
+        .update(articles)
+        .set({
+          createdAt: sql`created_at - interval '9 hours'`,
+          publishedAt: sql`created_at - interval '9 hours'`,
+        })
+        .where(eq(articles.feedId, id));
+      const later = body.replace(
+        /<pubDate>[^<]+/,
+        `<pubDate>${new Date(Date.now() - 3600_000).toUTCString()}`,
+      );
+      await saveFetch(id, url, { ...result, body: later }, parseFeed(later, url));
+      const again = (await read()).get("future")!;
+      expect(again.publishedAt).toEqual(again.createdAt);
+    } finally {
+      await db.delete(feeds).where(eq(feeds.id, id));
+    }
+  },
+);
+
+it.skipIf(process.env.FEEDWISE_TEST_POSTGRES !== "1")(
   "uses only the newest 30 eligible publication dates, including after a 304",
   async () => {
     const url = "https://example.org/" + randomUUID();

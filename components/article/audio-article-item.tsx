@@ -1,9 +1,8 @@
 "use client";
 
-import { formatDistanceToNow } from "date-fns";
-import { zhCN } from "date-fns/locale";
 import { Headphones, Star } from "lucide-react";
 import { formatDuration, getFirstAudioMedia } from "@/lib/reader/media";
+import { formatArticleTime } from "@/lib/reader/article-time";
 import { cn, proxyImg } from "@/lib/utils";
 import { Highlight, type ArticleCardItem } from "./article-card";
 
@@ -33,11 +32,7 @@ export function AudioArticleItem({
   const isRead = Boolean(article.isRead);
 
   const timestamp = displayedAt ?? article.publishedAt ?? article.createdAt;
-  const date = timestamp ? new Date(timestamp) : null;
-  const relTime =
-    date && !Number.isNaN(date.getTime())
-      ? formatDistanceToNow(date, { addSuffix: true, locale: zhCN })
-      : null;
+  const relTime = formatArticleTime(timestamp);
 
   return (
     <article

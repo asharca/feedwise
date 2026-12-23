@@ -109,6 +109,11 @@ struct MobileFeedDTO: Decodable, Identifiable {
     let lastFetchError: String?
     let errorCode: String?
     let consecutiveFailures: Int
+
+    /// Servers without the blank-title fix send "" for a subscription whose name was left empty.
+    var displayTitle: String {
+        [title, feedTitle ?? ""].first { !$0.isEmpty } ?? url
+    }
 }
 
 struct MobileTagDTO: Decodable, Identifiable {
@@ -138,6 +143,56 @@ struct MobileArticleDTO: Decodable, Identifiable {
     let isRead: Bool
     let isStarred: Bool
     let readProgress: Double
+}
+
+extension MobileArticleDTO {
+    init(listItem item: SearchArticleDTO) {
+        self.init(
+            seq: 0,
+            id: item.id,
+            feedId: item.feedId,
+            feedTitle: item.feedTitle,
+            url: item.url,
+            title: item.title,
+            author: item.author,
+            summary: item.summary,
+            aiSummary: nil,
+            importance: nil,
+            imageUrl: item.imageUrl,
+            signedImageUrl: nil,
+            view: item.view,
+            publishedAt: item.publishedAt,
+            createdAt: item.createdAt,
+            fullContentStatus: nil,
+            isRead: item.isRead,
+            isStarred: item.isStarred,
+            readProgress: item.readProgress ?? 0
+        )
+    }
+
+    init(detail: ArticleDetailDTO) {
+        self.init(
+            seq: 0,
+            id: detail.id,
+            feedId: detail.feedId,
+            feedTitle: detail.feedTitle,
+            url: detail.url,
+            title: detail.title,
+            author: detail.author,
+            summary: detail.summary,
+            aiSummary: detail.aiSummary,
+            importance: detail.importance,
+            imageUrl: detail.imageUrl,
+            signedImageUrl: detail.signedImageUrl,
+            view: detail.view,
+            publishedAt: detail.publishedAt,
+            createdAt: detail.createdAt,
+            fullContentStatus: detail.fullContentStatus,
+            isRead: detail.isRead,
+            isStarred: detail.isStarred,
+            readProgress: detail.readProgress
+        )
+    }
 }
 
 struct MobileStateChangeDTO: Decodable {
@@ -223,6 +278,12 @@ struct SearchArticleDTO: Decodable, Identifiable {
     let isRead: Bool
     let isStarred: Bool
     let readProgress: Double?
+
+    var sortDate: Date { publishedAt ?? createdAt }
+}
+
+struct DailyPicksDTO: Decodable {
+    let items: [SearchArticleDTO]
 }
 
 struct FullTextResponseDTO: Decodable {

@@ -85,7 +85,7 @@ export function ArticleDrawer({ open, onClose, children }: ArticleDrawerProps) {
       {/* Backdrop */}
       <button
         type="button"
-        aria-label="Close article"
+        aria-label="关闭文章"
         tabIndex={-1}
         onClick={onClose}
         className="absolute inset-0 bg-black/40 backdrop-blur-[2px] cursor-default animate-in fade-in duration-150"
@@ -96,7 +96,7 @@ export function ArticleDrawer({ open, onClose, children }: ArticleDrawerProps) {
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
-        aria-label="Article reader"
+        aria-label="文章阅读"
         className="absolute inset-y-0 right-0 flex h-dvh max-h-dvh w-full flex-col overscroll-contain bg-background shadow-2xl outline-none animate-in slide-in-from-right duration-200 md:w-[min(900px,90vw)]"
       >
         {children}

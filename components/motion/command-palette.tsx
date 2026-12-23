@@ -30,6 +30,8 @@ export interface CommandPaletteProps {
   shortcut?: string;
   placeholder?: string;
   emptyMessage?: string;
+  /** An extra row for whatever was typed, e.g. a full-text search for it. */
+  fallback?: (query: string) => CommandItem;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }
@@ -48,6 +50,7 @@ export function CommandPalette({
   shortcut = "k",
   placeholder = "Type a command or search…",
   emptyMessage = "No results found.",
+  fallback,
   open: controlledOpen,
   onOpenChange,
 }: CommandPaletteProps) {
@@ -101,7 +104,11 @@ export function CommandPalette({
     };
   }, [open]);
 
-  const filtered = useMemo(() => searchCommands(items, query), [items, query]);
+  const filtered = useMemo(() => {
+    const matches = searchCommands(items, query);
+    const typed = query.trim();
+    return fallback && typed ? [...matches, fallback(typed)] : matches;
+  }, [fallback, items, query]);
 
   // Reserve the icon column only when at least one item brings an icon, so
   // icon-less lists don't render a dead gap before every label.

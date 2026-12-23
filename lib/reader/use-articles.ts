@@ -21,7 +21,7 @@ import {
   markAllArticlesRead,
   patchArticle,
 } from "./article-api";
-import { markAllInPagesRead, updateArticleInGroups, updateArticleInPages } from "./article-cache";
+import { markAllInPagesRead, updateArticleInPicks, updateArticleInPages } from "./article-cache";
 import type {
   ArticleListFilter,
   ArticleListItem,
@@ -41,18 +41,29 @@ function isCursorInfiniteData(value: unknown): value is InfiniteData<CursorPage<
   );
 }
 
-function isGroupedArticlesData(value: unknown): value is Array<{
-  articles: Array<{ id: string; isRead?: boolean; isStarred?: boolean; readProgress?: number }>;
-}> {
-  if (!Array.isArray(value)) return false;
-  if (value.length === 0) return true;
-  const first: unknown = value[0];
+function isPicksData(value: unknown): value is { items: ArticleListItem[] } {
   return Boolean(
-    first && typeof first === "object" && "articles" in first && Array.isArray(first.articles),
+    value && typeof value === "object" && "items" in value && Array.isArray(value.items),
   );
 }
 
-/** Sync an article's `readProgress` across detail, infinite list, history, and grouped caches. */
+/** Patch an article in every cached list it appears in: pages, history, daily picks. */
+export function patchArticleInLists(
+  queryClient: QueryClient,
+  articleId: string,
+  patch: Partial<Pick<ArticleListItem, "isRead" | "isStarred" | "readProgress">>,
+): void {
+  for (const [key, data] of queryClient.getQueriesData({ queryKey: queryKeys.articles.all })) {
+    const updated = isCursorInfiniteData(data)
+      ? updateArticleInPages<ArticleListItem>(data, articleId, patch)
+      : isPicksData(data)
+        ? updateArticleInPicks<ArticleListItem>(data, articleId, patch)
+        : data;
+    if (updated !== data) queryClient.setQueryData(key, updated);
+  }
+}
+
+/** Sync an article's `readProgress` across its detail and every cached list. */
 export function syncReadProgressInCache(
   queryClient: QueryClient,
   articleId: string,
@@ -61,16 +72,7 @@ export function syncReadProgressInCache(
   queryClient.setQueryData<ReaderArticleDetail>(queryKeys.article.detail(articleId), (prev) =>
     prev ? { ...prev, readProgress } : prev,
   );
-  const cachedLists = queryClient.getQueriesData({ queryKey: queryKeys.articles.all });
-  for (const [key, data] of cachedLists) {
-    if (isCursorInfiniteData(data)) {
-      const updated = updateArticleInPages(data, articleId, { readProgress });
-      if (updated !== data) queryClient.setQueryData(key, updated);
-    } else if (isGroupedArticlesData(data)) {
-      const updated = updateArticleInGroups(data, articleId, { readProgress });
-      if (updated !== data) queryClient.setQueryData(key, updated);
-    }
-  }
+  patchArticleInLists(queryClient, articleId, { readProgress });
 }
 
 /** Cursor-paginated articles list query. */
@@ -149,8 +151,8 @@ export function useArticleToggleMutation() {
       let prevRead = previousDetail?.isRead;
       if (resolvedFeedId === undefined || prevRead === undefined) {
         for (const [, data] of previousLists) {
-          if (!isCursorInfiniteData(data)) continue;
-          for (const page of data.pages) {
+          const pages = isCursorInfiniteData(data) ? data.pages : isPicksData(data) ? [data] : [];
+          for (const page of pages) {
             const match = page.items.find((item) => item.id === id);
             if (match) {
               resolvedFeedId ??= match.feedId;
@@ -162,19 +164,7 @@ export function useArticleToggleMutation() {
         }
       }
 
-      for (const [key, data] of previousLists) {
-        if (isCursorInfiniteData(data)) {
-          const updated = updateArticleInPages(data, id, patch);
-          if (updated !== data) {
-            queryClient.setQueryData(key, updated);
-          }
-        } else if (isGroupedArticlesData(data)) {
-          const updated = updateArticleInGroups(data, id, patch);
-          if (updated !== data) {
-            queryClient.setQueryData(key, updated);
-          }
-        }
-      }
+      patchArticleInLists(queryClient, id, patch);
 
       if (previousDetail) {
         queryClient.setQueryData<ReaderArticleDetail>(queryKeys.article.detail(id), {
@@ -219,23 +209,24 @@ export function useArticleToggleMutation() {
   });
 }
 
-/** Mark-all-read mutation: invalidates articles + feeds + dashboard on success. */
+/** Marks everything the given list matches as read, including pages not loaded yet. */
 export function useMarkAllReadMutation() {
   const queryClient = useQueryClient();
 
-  return useMutation<void, Error, { feedId?: string; folderId?: string }>({
+  return useMutation<void, Error, ArticleListFilter>({
     mutationFn: (scope) => markAllArticlesRead(scope),
     onSuccess: (_data, scope) => {
-      const cached = queryClient.getQueriesData({ queryKey: queryKeys.articles.all });
-      for (const [key, data] of cached) {
-        if (!isCursorInfiniteData(data)) continue;
-        const updated = markAllInPagesRead(data);
-        if (updated !== data) queryClient.setQueryData(key, updated);
-      }
+      queryClient.setQueryData<InfiniteData<CursorPage<ArticleListItem>>>(
+        queryKeys.articles.list(scope as Record<string, unknown>),
+        markAllInPagesRead,
+      );
       void queryClient.invalidateQueries({ queryKey: queryKeys.articles.all });
       void queryClient.invalidateQueries({ queryKey: queryKeys.feeds.all });
       void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all });
-      dispatchMarkAllRead(scope.feedId, scope.folderId);
+      // Narrower scopes leave unread articles behind; the feeds refetch brings the real counts.
+      if (!scope.view && !scope.since && !scope.search) {
+        dispatchMarkAllRead(scope.feedId, scope.folderId);
+      }
       toast.success("已全部标记为已读");
     },
     onError: (err) => {

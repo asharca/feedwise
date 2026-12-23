@@ -106,7 +106,7 @@ export async function updateSubscription(
   userId: string,
   subscriptionId: string,
   data: {
-    customTitle?: string;
+    customTitle?: string | null;
     folderId?: string | null;
     view?: ContentView | null;
     fetchFullText?: boolean;

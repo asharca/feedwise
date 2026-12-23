@@ -1,72 +1,58 @@
 #if os(macOS)
 import AppKit
 
+/// Single-key reading shortcuts. These cannot be menu shortcuts: they must stay out of text fields.
 @MainActor
 final class MacKeyShortcutMonitor {
     private var monitor: Any?
-    private weak var commandsState: ReaderCommandsState?
 
-    func start(commandsState: ReaderCommandsState) {
+    func start(workspace: ReadingWorkspace) {
         stop()
-        self.commandsState = commandsState
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard let self else { return event }
-            return self.handle(event) ? nil : event
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak workspace] event in
+            guard let workspace, Self.handle(event, workspace) else { return event }
+            return nil
         }
     }
 
     func stop() {
-        if let monitor {
-            NSEvent.removeMonitor(monitor)
-            self.monitor = nil
-        }
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
     }
 
-    private func handle(_ event: NSEvent) -> Bool {
-        let disallowed: NSEvent.ModifierFlags = [.command, .control, .option]
-        if !event.modifierFlags.intersection(disallowed).isEmpty {
-            return false
-        }
-
-        if let responder = NSApp?.keyWindow?.firstResponder {
-            if responder is NSText || responder is NSTextView || responder is NSTextField {
-                return false
-            }
-        }
-
-        guard let commands = commandsState,
-              let key = event.charactersIgnoringModifiers?.lowercased(),
-              key.count == 1
+    private static func handle(_ event: NSEvent, _ workspace: ReadingWorkspace) -> Bool {
+        guard workspace.isReading,
+              event.modifierFlags.isDisjoint(with: [.command, .control, .option]),
+              let window = event.window, window.identifier?.rawValue == "main", window.attachedSheet == nil,
+              !(window.firstResponder is NSText)
         else { return false }
 
+        let key = event.charactersIgnoringModifiers?.lowercased()
         switch key {
-        case "j":
-            guard let action = commands.onSelectNext else { return false }
-            action()
-            return true
-        case "k":
-            guard let action = commands.onSelectPrevious else { return false }
-            action()
-            return true
-        case "m":
-            guard let action = commands.onToggleRead else { return false }
-            action()
-            return true
-        case "s":
-            guard let action = commands.onToggleStar else { return false }
-            action()
-            return true
-        case "o":
-            guard let action = commands.onOpenOriginal else { return false }
-            action()
-            return true
-        case "f":
-            guard let action = commands.onToggleFullText else { return false }
-            action()
-            return true
+        case "j": workspace.selectNeighbor(offset: 1)
+        case "k": workspace.selectNeighbor(offset: -1)
+        case " ":
+            if event.modifierFlags.contains(.shift) {
+                Task { _ = await workspace.reader.scrollPage(forward: false) }
+            } else {
+                Task { await workspace.pageDownOrAdvance() }
+            }
+        case "n", "m", "s", "o", "f":
+            guard !event.isARepeat else { return true }
+            if key == "n" {
+                Task { await workspace.selectNextUnread() }
+                return true
+            }
+            guard let article = workspace.reader.article else { return false }
+            switch key {
+            case "m": workspace.toggleRead(article)
+            case "s": workspace.toggleStar(article)
+            case "o": workspace.openInBrowser(article)
+            default: Task { await workspace.reader.toggleFullText() }
+            }
         default:
             return false
         }
+        return true
     }
 }
 #endif

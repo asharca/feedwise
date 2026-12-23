@@ -42,31 +42,26 @@ function jsonResponse(body: unknown, ok = true, status = ok ? 200 : 500): Respon
   } as Response;
 }
 
-const groupedPayload = {
+const picksPayload = {
   success: true,
-  data: [
-    {
-      folderId: null,
-      folderName: "Uncategorized",
-      articles: [
-        {
-          id: "article-1",
-          feedTitle: "Example feed",
-          feedIconUrl: null,
-          title: "Available article",
-          summary: "Still visible when stats fail",
-          imageUrl: null,
-          publishedAt: "2026-07-12T00:00:00.000Z",
-          createdAt: "2026-07-12T00:00:00.000Z",
-          isRead: false,
-          isStarred: false,
-          importance: "high",
-          folderId: null,
-          folderName: null,
-        },
-      ],
-    },
-  ],
+  data: {
+    day: "2026-07-12",
+    items: [
+      {
+        id: "article-1",
+        feedTitle: "Example feed",
+        feedIconUrl: null,
+        title: "Available article",
+        summary: "Still visible when stats fail",
+        imageUrl: null,
+        publishedAt: "2026-07-12T00:00:00.000Z",
+        createdAt: "2026-07-12T00:00:00.000Z",
+        isRead: false,
+        isStarred: false,
+        reasons: [{ kind: "interest", label: "AI" }],
+      },
+    ],
+  },
 };
 
 const statsPayload = {
@@ -82,11 +77,11 @@ const statsPayload = {
 };
 
 describe("NewsDashboard resource failures", () => {
-  it("keeps article groups visible and retries only stats when stats fail", async () => {
+  it("keeps the daily picks visible and retries only stats when stats fail", async () => {
     let statsAttempts = 0;
     fetchMock.mockImplementation((url: string) => {
-      if (url === "/api/articles/grouped") {
-        return Promise.resolve(jsonResponse(groupedPayload));
+      if (url === "/api/picks") {
+        return Promise.resolve(jsonResponse(picksPayload));
       }
       if (url === "/api/dashboard/stats") {
         statsAttempts += 1;
@@ -126,7 +121,7 @@ describe("NewsDashboard resource failures", () => {
     fireEvent.click(screen.getByRole("button", { name: "重试统计" }));
 
     await waitFor(() => expect(screen.getByText("未读")).toBeTruthy());
-    expect(fetchMock.mock.calls.filter(([url]) => url === "/api/articles/grouped")).toHaveLength(1);
+    expect(fetchMock.mock.calls.filter(([url]) => url === "/api/picks")).toHaveLength(1);
     expect(fetchMock.mock.calls.filter(([url]) => url === "/api/dashboard/stats")).toHaveLength(2);
   });
 });
@@ -147,12 +142,12 @@ describe("ChartsPanel request failures", () => {
 
     renderWithQuery(createElement(ChartsPanel));
 
-    expect(await screen.findByText("Activity unavailable")).toBeTruthy();
-    expect(screen.queryByLabelText("Loading activity")).toBeNull();
+    expect(await screen.findByText("阅读动态暂不可用")).toBeTruthy();
+    expect(screen.queryByLabelText("正在加载阅读动态")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Retry activity" }));
+    fireEvent.click(screen.getByRole("button", { name: "重试加载阅读动态" }));
 
-    expect(await screen.findByText("No activity in this range")).toBeTruthy();
+    expect(await screen.findByText("这段时间没有动态")).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

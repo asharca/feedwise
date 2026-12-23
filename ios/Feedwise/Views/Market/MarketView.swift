@@ -159,6 +159,8 @@ struct MarketView: View {
         do {
             assets = try await apiClient.fetchMarketOverview(category: category, region: region).assets
         } catch {
+            // A superseded load must not report over the one that replaced it.
+            guard !Task.isCancelled else { return }
             errorMessage = error.localizedDescription
         }
     }
@@ -232,6 +234,8 @@ private struct MarketHistorySheet: View {
         do {
             series = try await apiClient.fetchMarketHistory(slug: asset.slug, range: range).series
         } catch {
+            // A superseded load must not report over the one that replaced it.
+            guard !Task.isCancelled else { return }
             errorMessage = error.localizedDescription
         }
     }

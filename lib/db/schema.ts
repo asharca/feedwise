@@ -16,6 +16,7 @@ import {
   uniqueIndex,
   index,
   primaryKey,
+  date,
   customType,
 } from "drizzle-orm/pg-core";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
@@ -30,6 +31,7 @@ import type {
   FullContentStatus,
   HtmlSourceConfig,
   NotificationChannelType,
+  PickReason,
   RuleAction,
   RuleCondition,
   RuleMatchMode,
@@ -597,6 +599,28 @@ export const browseHistory = pgTable(
     lastVisitedAt: timestamp("last_visited_at").defaultNow().notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.kind, t.key] })],
+);
+
+/** The day's reading list. Kept so that an article is never picked twice. */
+export const dailyPicks = pgTable(
+  "daily_picks",
+  {
+    userId: text("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    articleId: uuid("article_id")
+      .references(() => articles.id, { onDelete: "cascade" })
+      .notNull(),
+    day: date("day").notNull(),
+    position: integer("position").notNull(),
+    reasons: jsonb("reasons").$type<PickReason[]>().notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.articleId] }),
+    index("daily_picks_user_day_idx").on(t.userId, t.day),
+    index("daily_picks_article_idx").on(t.articleId),
+  ],
 );
 
 /** Entries of events already notified per rule. Kept by entry so that merged and split events don't alert again. */

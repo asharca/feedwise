@@ -112,8 +112,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     ) {
         let userInfo = response.notification.request.content.userInfo
         Task { @MainActor in
+            MacStatusBarController.shared.openMainWindow()
             DeepLinkRouter.shared.handleNotificationUserInfo(userInfo)
-            NSApp.activate(ignoringOtherApps: true)
         }
         completionHandler()
     }

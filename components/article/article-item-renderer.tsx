@@ -34,7 +34,7 @@ export function ArticleItemRenderer({
 
   switch (view) {
     case "picture":
-      if (getArticleImages(article).length > 0) {
+      if (mode === "card" && getArticleImages(article).length > 0) {
         return (
           <PictureArticleItem
             article={article}
@@ -43,11 +43,10 @@ export function ArticleItemRenderer({
             onStar={onStar}
             searchQuery={searchQuery}
             displayedAt={displayedAt}
-            compact={mode === "row"}
           />
         );
       }
-      // Fall through to standard article row/card when a picture-view item has no image.
+      // In a list of rows a poster would push everything else off the screen.
       return mode === "card" ? (
         <ArticleCard
           article={article}

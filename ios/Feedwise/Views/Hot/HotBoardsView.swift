@@ -153,7 +153,7 @@ struct HotBoardsView: View {
                                         VStack(alignment: .leading, spacing: 4) {
                                             Text(item.title)
                                                 .font(.body)
-                                                .foregroundStyle(.primary)
+                                                .foregroundStyle(Color.primary)
                                                 .multilineTextAlignment(.leading)
                                             HStack(spacing: 6) {
                                                 if item.isNew {
@@ -176,7 +176,10 @@ struct HotBoardsView: View {
                                         }
                                     }
                                     .padding(.vertical, 2)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .contentShape(Rectangle())
                                 }
+                                .fwRowButton()
                                 .contextMenu {
                                     Button {
                                         let snippet = String(item.title.prefix(12))
@@ -322,6 +325,8 @@ struct HotBoardsView: View {
             WidgetCenter.shared.reloadAllTimelines()
             #endif
         } catch {
+            // A superseded load must not report over the one that replaced it.
+            guard !Task.isCancelled else { return }
             errorMessage = error.localizedDescription
         }
     }

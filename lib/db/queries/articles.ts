@@ -5,7 +5,7 @@ import type { ContentView } from "@/lib/db/schema-types";
 import { articlePage, type ArticleCursor } from "@/lib/search/article-cursor";
 
 const view = sql<ContentView>`coalesce(${subscriptions.view}, ${feeds.defaultView}, 'article')`;
-const visibleState = sql`${userArticles.isHidden} is not true`;
+export const visibleState = sql`${userArticles.isHidden} is not true`;
 
 /** Visibility predicate for queries without a user_articles join. */
 export function articleIsVisibleTo(userId: string) {
@@ -26,7 +26,7 @@ function beforeCursor(column: TimeColumn, cursor?: ArticleCursor) {
     : undefined;
 }
 
-const listColumns = {
+export const listColumns = {
   id: articles.id,
   feedId: articles.feedId,
   feedTitle: feeds.title,
@@ -58,19 +58,22 @@ export interface ArticleFilter {
   view?: ContentView;
 }
 
+/** The part of a list filter that "mark all read" also honours. */
+export type ArticleScope = Pick<ArticleFilter, "feedId" | "folderId" | "since" | "search" | "view">;
+
+/** Requires articles, feeds and subscriptions in the query. */
+function inScope({ feedId, folderId, since, search, view: contentView }: ArticleScope) {
+  return and(
+    contentView ? eq(view, contentView) : undefined,
+    feedId ? eq(articles.feedId, feedId) : undefined,
+    folderId ? eq(subscriptions.folderId, folderId) : undefined,
+    since ? gte(articles.sortAt, since) : undefined,
+    search ? sql`${articles.searchTsv} @@ feedwise_search_query(${search})` : undefined,
+  );
+}
+
 export async function getArticles(userId: string, filter: ArticleFilter = {}) {
-  const {
-    feedId,
-    folderId,
-    tagId,
-    unreadOnly,
-    starredOnly,
-    since,
-    search,
-    limit = 50,
-    cursor,
-    view: filterView,
-  } = filter;
+  const { feedId, tagId, unreadOnly, starredOnly, limit = 50, cursor } = filter;
 
   // Build base query joining through subscriptions to scope to user's feeds
   const rows = await db
@@ -92,9 +95,7 @@ export async function getArticles(userId: string, filter: ArticleFilter = {}) {
       and(
         visibleState,
         beforeCursor(articles.sortAt, cursor),
-        filterView ? eq(view, filterView) : undefined,
-        feedId ? eq(articles.feedId, feedId) : undefined,
-        folderId ? eq(subscriptions.folderId, folderId) : undefined,
+        inScope(filter),
         tagId
           ? sql`exists (
               select 1 from ${articleTags} at
@@ -103,8 +104,6 @@ export async function getArticles(userId: string, filter: ArticleFilter = {}) {
           : undefined,
         unreadOnly ? or(isNull(userArticles.isRead), eq(userArticles.isRead, false)) : undefined,
         starredOnly ? eq(userArticles.isStarred, true) : undefined,
-        since ? gte(articles.sortAt, since) : undefined,
-        search ? sql`${articles.searchTsv} @@ feedwise_search_query(${search})` : undefined,
       ),
     )
     // The feed index uses DESC NULLS LAST; the global index is an ascending
@@ -397,7 +396,12 @@ export async function markArticle(
       target: [userArticles.userId, userArticles.articleId],
       set: {
         ...data,
-        ...(data.isRead ? { readAt: now } : {}),
+        ...(data.isRead
+          ? { readAt: now }
+          : // Archived by expiry, but now it is really being read.
+            data.readProgress
+            ? { readAt: sql`coalesce(${userArticles.readAt}, ${now.toISOString()}::timestamp)` }
+            : {}),
         updatedAt: now,
       },
       setWhere: visibleState,
@@ -412,64 +416,6 @@ export async function getTodayArticles(userId: string) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   return (await getArticles(userId, { since: today, limit: 100 })).items;
-}
-
-export async function getArticlesGroupedByFolder(userId: string, limit = 6) {
-  // Get articles with their folder info, grouped by folder
-  const rows = await db
-    .select({
-      ...listColumns,
-      folderId: subscriptions.folderId,
-      folderName: sql<string | null>`(
-        select f.name from folders f where f.id = ${subscriptions.folderId}
-      )`,
-    })
-    .from(articles)
-    .innerJoin(feeds, eq(articles.feedId, feeds.id))
-    .innerJoin(
-      subscriptions,
-      and(eq(subscriptions.feedId, feeds.id), eq(subscriptions.userId, userId)),
-    )
-    .leftJoin(
-      userArticles,
-      and(eq(userArticles.articleId, articles.id), eq(userArticles.userId, userId)),
-    )
-    .where(visibleState)
-    .orderBy(desc(articles.sortAt), desc(articles.id))
-    .limit(200);
-
-  // Group by folder
-  const grouped = new Map<string, { folderName: string; articles: typeof rows }>();
-  const uncategorized: typeof rows = [];
-
-  for (const row of rows) {
-    if (row.folderId && row.folderName) {
-      const key = row.folderId;
-      if (!grouped.has(key)) {
-        grouped.set(key, { folderName: row.folderName, articles: [] });
-      }
-      const group = grouped.get(key)!;
-      if (group.articles.length < limit) {
-        group.articles.push(row);
-      }
-    } else {
-      if (uncategorized.length < limit) {
-        uncategorized.push(row);
-      }
-    }
-  }
-
-  const result: { folderId: string | null; folderName: string; articles: typeof rows }[] = [];
-
-  for (const [folderId, group] of grouped) {
-    result.push({ folderId, folderName: group.folderName, articles: group.articles });
-  }
-
-  if (uncategorized.length > 0) {
-    result.push({ folderId: null, folderName: "Uncategorized", articles: uncategorized });
-  }
-
-  return result;
 }
 
 /** Look up an article's destination URL by id (no user scoping). */
@@ -506,39 +452,39 @@ export async function getEnrichableArticlesByIds(articleIds: string[]): Promise<
     .where(inArray(articles.id, articleIds));
 }
 
-export async function markAllRead(userId: string, feedId?: string, folderId?: string) {
-  // Get all unread article IDs for this user (optionally scoped to feed or folder)
-  const unread = await db
-    .select({ id: articles.id })
-    .from(articles)
-    .innerJoin(
-      subscriptions,
-      and(eq(subscriptions.feedId, articles.feedId), eq(subscriptions.userId, userId)),
-    )
-    .leftJoin(
-      userArticles,
-      and(eq(userArticles.articleId, articles.id), eq(userArticles.userId, userId)),
-    )
-    .where(
-      and(
-        feedId ? eq(articles.feedId, feedId) : undefined,
-        folderId ? eq(subscriptions.folderId, folderId) : undefined,
-        visibleState,
-        sql`${userArticles.isRead} is not true`,
-      ),
-    );
-
-  if (unread.length === 0) return;
-
-  const now = new Date();
+/** One statement: a backlog of thousands of rows does not fit into bind parameters. */
+export async function markAllRead(userId: string, scope: ArticleScope = {}) {
+  const now = sql`${new Date().toISOString()}::timestamp`;
   await db
     .insert(userArticles)
-    .values(
-      unread.map((a) => ({ userId, articleId: a.id, isRead: true, readAt: now, updatedAt: now })),
+    .select(
+      db
+        .select({
+          id: sql`gen_random_uuid()`.as("id"),
+          userId: sql`${userId}::text`.as("user_id"),
+          articleId: articles.id,
+          isRead: sql`true`.as("is_read"),
+          isStarred: sql`false`.as("is_starred"),
+          readAt: now.as("read_at"),
+          readProgress: sql`0`.as("read_progress"),
+          isHidden: sql`false`.as("is_hidden"),
+          updatedAt: now.as("updated_at"),
+        })
+        .from(articles)
+        .innerJoin(feeds, eq(articles.feedId, feeds.id))
+        .innerJoin(
+          subscriptions,
+          and(eq(subscriptions.feedId, articles.feedId), eq(subscriptions.userId, userId)),
+        )
+        .leftJoin(
+          userArticles,
+          and(eq(userArticles.articleId, articles.id), eq(userArticles.userId, userId)),
+        )
+        .where(and(inScope(scope), visibleState, sql`${userArticles.isRead} is not true`)),
     )
     .onConflictDoUpdate({
       target: [userArticles.userId, userArticles.articleId],
-      set: { isRead: true, readAt: now, updatedAt: now },
+      set: { isRead: true, readAt: sql`excluded.read_at` },
       setWhere: visibleState,
     });
 }

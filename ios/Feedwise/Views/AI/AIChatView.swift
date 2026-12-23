@@ -11,12 +11,12 @@ struct AIChatMessageItem: Identifiable {
 struct AIChatView: View {
     let apiClient: APIClient
     @Bindable var syncEngine: SyncEngine
+    let onOpenArticle: (String) -> Void
 
     @State private var messages: [AIChatMessageItem] = []
     @State private var draft: String = ""
     @State private var isSending = false
     @State private var errorMessage: String?
-    @State private var selectedArticleId: IdentifiableString?
 
     private let starterPrompts = [
         "总结我今天最值得看的未读文章",
@@ -62,6 +62,8 @@ struct AIChatView: View {
                             }
                         }
                         .padding(16)
+                        .frame(maxWidth: 760)
+                        .frame(maxWidth: .infinity)
                     }
                     .onChange(of: messages.count) { _, _ in
                         if let last = messages.last {
@@ -88,10 +90,14 @@ struct AIChatView: View {
                         Image(systemName: "arrow.up.circle.fill")
                             .font(.system(size: 30))
                     }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Color.accentColor)
                     .disabled(isSending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
+                .frame(maxWidth: 760)
+                .frame(maxWidth: .infinity)
                 .background(.bar)
             }
             .navigationTitle("AI 助手")
@@ -104,23 +110,6 @@ struct AIChatView: View {
                         }
                     }
                 }
-            }
-            .sheet(item: $selectedArticleId) { item in
-                NavigationStack {
-                    RemoteArticleDetailView(
-                        articleId: item.value,
-                        apiClient: apiClient,
-                        syncEngine: syncEngine
-                    )
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("关闭") { selectedArticleId = nil }
-                        }
-                    }
-                }
-                #if os(macOS)
-                .frame(minWidth: 680, minHeight: 540)
-                #endif
             }
         }
     }
@@ -198,7 +187,7 @@ struct AIChatView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(msg.articles) { cited in
                         Button {
-                            selectedArticleId = IdentifiableString(value: cited.id)
+                            onOpenArticle(cited.id)
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(cited.title)
@@ -211,11 +200,7 @@ struct AIChatView: View {
                             }
                             .padding(10)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color.fwTertiaryBackground, in: RoundedRectangle(cornerRadius: 10))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 10)
-                                    .stroke(Color.fwSeparator.opacity(0.3), lineWidth: 0.5)
-                            )
+                            .background(Color.fwTertiaryFill, in: RoundedRectangle(cornerRadius: 10))
                         }
                         .buttonStyle(.plain)
                     }
@@ -253,9 +238,4 @@ struct AIChatView: View {
             errorMessage = error.localizedDescription
         }
     }
-}
-
-struct IdentifiableString: Identifiable {
-    var id: String { value }
-    let value: String
 }

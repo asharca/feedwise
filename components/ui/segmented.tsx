@@ -31,7 +31,14 @@ function Segmented<T extends string>({
     <Tabs value={value} onValueChange={(next) => onChange(next as T)} variant="segment">
       <TabsList data-slot="segmented" className={className} {...aria}>
         {options.map((opt) => (
-          <TabsTrigger key={opt.value} value={opt.value} disabled={disabled}>
+          <TabsTrigger
+            key={opt.value}
+            value={opt.value}
+            disabled={disabled}
+            // Filters are not calls to action: leave the accent to buttons.
+            indicatorClassName="bg-muted"
+            className="px-3 text-[13px] [&_[data-tabs-label]]:text-foreground"
+          >
             {opt.label}
           </TabsTrigger>
         ))}

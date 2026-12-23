@@ -4,7 +4,6 @@ import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { BellRing, Flame } from "lucide-react";
-import { SidebarToggle } from "@/components/layout/sidebar-toggle";
 import { Segmented } from "@/components/ui/segmented";
 import { TooltipProvider } from "@/components/motion/tooltip";
 import { HotBoardsView } from "@/components/hot/hot-boards-view";
@@ -22,7 +21,6 @@ function HotPageContent() {
     <TooltipProvider>
       <div className="flex h-full min-h-0 min-w-0 flex-col">
         <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border/60 px-4">
-          <SidebarToggle className="size-11 md:hidden" />
           <Flame aria-hidden="true" className="size-4 text-orange-600 dark:text-orange-400" />
           <h1 className="text-base font-semibold">热点</h1>
           <Segmented

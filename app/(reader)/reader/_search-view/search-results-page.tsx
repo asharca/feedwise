@@ -3,13 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search, Rss, Hash, X } from "lucide-react";
+import { ArticleRow } from "@/components/article/article-row";
 import { ArticleList } from "@/components/article/article-list";
 import { SearchFilterBar } from "@/components/search/search-filter-bar";
 import { SearchSnippet } from "@/components/search/search-snippet";
-import { SidebarToggle } from "@/components/layout/sidebar-toggle";
 import type { Article } from "./types";
 import { usePageSearch } from "./use-page-search";
-import { cn } from "@/lib/utils";
 import { Input } from "@/components/motion/input";
 
 interface Props {
@@ -142,9 +141,8 @@ export function SearchResultsPage({
   }
 
   return (
-    <div className="flex h-full w-full shrink-0 flex-col border-r border-border bg-background xl:w-[28rem]">
-      <div className="flex h-12 shrink-0 items-center gap-1 border-b border-border px-1 md:h-11 md:gap-2 md:px-3">
-        <SidebarToggle className="md:hidden" />
+    <div className="flex h-full w-full shrink-0 flex-col border-r border-border bg-background lg:w-[28rem]">
+      <div className="flex shrink-0 items-center px-3 pt-3">
         <Input
           ref={inputRef}
           type="text"
@@ -160,8 +158,8 @@ export function SearchResultsPage({
               commitQuery("");
             }
           }}
-          placeholder="Search articles…"
-          aria-label="Search articles"
+          placeholder="搜索文章、订阅源和标签"
+          aria-label="搜索"
           className="min-w-0 flex-1"
           classNames={{ field: "h-10", input: "text-sm" }}
           leftIcon={<Search aria-hidden="true" />}
@@ -169,7 +167,7 @@ export function SearchResultsPage({
             query ? (
               <button
                 type="button"
-                aria-label="Clear search"
+                aria-label="清空搜索"
                 onClick={() => {
                   setQuery("");
                   commitQuery("");
@@ -182,13 +180,6 @@ export function SearchResultsPage({
           }
         />
       </div>
-      <div className="px-3 py-1.5 text-[10px] text-muted-foreground border-b border-border flex items-center gap-3">
-        <span>{articleCount} articles</span>
-        <span>·</span>
-        <span>{feedCount} feeds</span>
-        <span>·</span>
-        <span>{tagCount} tags</span>
-      </div>
       <SearchFilterBar
         filters={filters}
         onSetFilter={(key, value) => setFilter(key, value)}
@@ -199,17 +190,17 @@ export function SearchResultsPage({
         {search.trim().length === 0 ? (
           <CenterHint>
             <Search className="size-8 text-muted-foreground/30" />
-            <p className="text-sm font-medium">Type to search</p>
+            <p className="text-sm font-medium">输入关键词开始搜索</p>
             <p className="text-xs text-muted-foreground/70 max-w-xs text-center">
-              Search across articles, feeds, and tags.
+              会查找文章标题与正文、订阅源和标签。
             </p>
           </CenterHint>
         ) : loading && !data ? (
-          <CenterHint>Searching…</CenterHint>
+          <CenterHint>正在搜索…</CenterHint>
         ) : !hasAnyHit ? (
           <CenterHint>
             <Search className="size-5 text-muted-foreground/40" />
-            <p className="text-sm">No matches for &ldquo;{search}&rdquo;</p>
+            <p className="text-sm">没有找到「{search}」</p>
             {(filters.feedId ||
               filters.folderId ||
               filters.tagId ||
@@ -221,14 +212,14 @@ export function SearchResultsPage({
                 onClick={clearFilters}
                 className="text-xs text-primary hover:underline"
               >
-                Clear filters
+                清除筛选
               </button>
             )}
           </CenterHint>
         ) : (
           <div className="flex flex-col">
             {/* Feeds — above Articles, only shown when there are hits. */}
-            <RailSection label="Feeds" count={feedCount} empty={!loading && feedCount === 0}>
+            <RailSection label="订阅源" count={feedCount} empty={!loading && feedCount === 0}>
               {data?.feeds.map((f) => (
                 <button
                   key={f.feedId}
@@ -242,7 +233,7 @@ export function SearchResultsPage({
                   ) : (
                     <Rss className="size-4 text-muted-foreground shrink-0" />
                   )}
-                  <span className="flex-1 truncate">{f.title ?? "(untitled feed)"}</span>
+                  <span className="flex-1 truncate">{f.title ?? "未命名订阅源"}</span>
                   {f.unreadCount > 0 && (
                     <span className="text-[10px] text-muted-foreground/70 shrink-0">
                       {f.unreadCount}
@@ -253,7 +244,7 @@ export function SearchResultsPage({
             </RailSection>
 
             {/* Tags — above Articles, only shown when there are hits. */}
-            <RailSection label="Tags" count={tagCount} empty={!loading && tagCount === 0}>
+            <RailSection label="标签" count={tagCount} empty={!loading && tagCount === 0}>
               {data?.tags.map((t) => (
                 <button
                   key={t.id}
@@ -274,85 +265,49 @@ export function SearchResultsPage({
               ))}
             </RailSection>
 
-            {/* Inline hint when no top-20 hits but feeds/tags do */}
-            {data &&
-              topArticles.length === 0 &&
-              (data.feeds.length > 0 || data.tags.length > 0) && (
-                <div className="px-3 py-2 text-[11px] text-muted-foreground/80 border-b border-border/50">
-                  No articles matched. {data.feeds.length + data.tags.length} feed/tag match
-                  {data.feeds.length + data.tags.length === 1 ? "" : "es"} above.
-                </div>
-              )}
-
-            {/* Articles: top-20 from /api/search (with snippets) merged with
-                the chronological tail from /api/articles (no snippets).
-                Deduped by id; the top list wins. */}
-            {topArticles.length > 0 && (
-              <div className="px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
-                Articles
-              </div>
+            {/* Relevance-ranked hits with marked passages come first, then the
+                chronological tail; an article is only listed once. */}
+            {articleCount > 0 && (
+              <h3 className="px-4 pb-1 pt-3 text-xs font-medium text-muted-foreground">文章</h3>
             )}
-            {topArticles.map((a) => (
-              <button
-                key={`s-${a.id}`}
-                type="button"
-                onClick={() => onSelect(a.id)}
-                className={cn(
-                  "border-b border-border/50 px-3 py-2 text-left outline-none transition-colors hover:bg-muted/40 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                  activeArticle?.id === a.id && "bg-accent",
-                )}
-              >
-                <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground/80 mb-0.5">
-                  {a.feedIconUrl && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={a.feedIconUrl} alt="" className="size-3 rounded-md" />
-                  )}
-                  <span className="font-medium truncate">{a.feedTitle ?? "Unknown"}</span>
-                  {a.publishedAt && (
-                    <span className="text-muted-foreground/50 ml-auto shrink-0">
-                      {new Date(a.publishedAt).toLocaleDateString()}
-                    </span>
-                  )}
-                </div>
-                <p className="text-[12px] font-semibold leading-snug line-clamp-2">
-                  {a.titleParts.length > 0 ? (
-                    <SearchSnippet parts={a.titleParts} />
-                  ) : (
-                    (a.title ?? "(no title)")
-                  )}
-                </p>
-                {a.snippetParts.length > 0 && (
-                  <p className="text-[11px] text-muted-foreground/80 leading-relaxed line-clamp-2 mt-0.5">
-                    <SearchSnippet parts={a.snippetParts} />
-                  </p>
-                )}
-              </button>
-            ))}
+            <div className="px-2 sm:px-3">
+              {topArticles.map((hit) => (
+                <ArticleRow
+                  key={hit.id}
+                  article={hit}
+                  active={activeArticle?.id === hit.id}
+                  onSelect={onSelect}
+                  titleNode={
+                    hit.titleParts.length > 0 ? <SearchSnippet parts={hit.titleParts} /> : undefined
+                  }
+                  excerptNode={
+                    hit.snippetParts.length > 0 ? (
+                      <SearchSnippet parts={hit.snippetParts} />
+                    ) : undefined
+                  }
+                />
+              ))}
+            </div>
 
             {/* Chronological tail — remove every id already rendered in the
                 relevance-ranked top hits, with the top-hit version winning. */}
             {chronologicalArticles.length > 0 && (
-              <>
-                <div className="px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
-                  {topArticles.length > 0 ? "More" : "Articles"}
-                </div>
-                <ArticleList
-                  articles={chronologicalArticles.map((a) => ({
-                    ...a,
-                    publishedAt: a.publishedAt ? new Date(a.publishedAt) : null,
-                    createdAt: a.createdAt ? new Date(a.createdAt) : null,
-                  }))}
-                  activeId={activeArticle?.id}
-                  onSelect={onSelect}
-                  onStar={onStar}
-                  compact
-                  hasMore={hasMore}
-                  loadingMore={loadingMore}
-                  onLoadMore={onLoadMore}
-                  searchQuery={search}
-                  scrollRoot={resultsScrollRoot}
-                />
-              </>
+              <ArticleList
+                articles={chronologicalArticles.map((a) => ({
+                  ...a,
+                  publishedAt: a.publishedAt ? new Date(a.publishedAt) : null,
+                  createdAt: a.createdAt ? new Date(a.createdAt) : null,
+                }))}
+                activeId={activeArticle?.id}
+                onSelect={onSelect}
+                onStar={onStar}
+                compact
+                hasMore={hasMore}
+                loadingMore={loadingMore}
+                onLoadMore={onLoadMore}
+                searchQuery={search}
+                scrollRoot={resultsScrollRoot}
+              />
             )}
           </div>
         )}
@@ -376,9 +331,7 @@ function RailSection({
   return (
     <section>
       <div className="flex items-baseline gap-2 px-3 pt-3 pb-1">
-        <h3 className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
-          {label}
-        </h3>
+        <h3 className="text-xs font-medium text-muted-foreground">{label}</h3>
         <span className="text-[10px] text-muted-foreground/50">{count}</span>
       </div>
       <div className="flex flex-col">{children}</div>

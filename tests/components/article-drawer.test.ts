@@ -23,7 +23,7 @@ describe("ArticleDrawer", () => {
       );
     const { rerender } = render(drawer(onClose));
 
-    const dialog = screen.getByRole("dialog", { name: "Article reader" });
+    const dialog = screen.getByRole("dialog", { name: "文章阅读" });
     const first = screen.getByRole("button", { name: "First action" });
     const last = screen.getByRole("button", { name: "Last action" });
 

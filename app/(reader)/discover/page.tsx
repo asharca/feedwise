@@ -7,7 +7,6 @@ import { apiFetch } from "@/lib/query/api";
 import { queryKeys } from "@/lib/query/keys";
 import { Input } from "@/components/motion/input";
 import { Button } from "@/components/motion/button";
-import { SidebarToggle } from "@/components/layout/sidebar-toggle";
 import { dispatchSubscriptionsChanged } from "@/lib/reader/events";
 import { cn } from "@/lib/utils";
 import { SelectField } from "@/components/ui/select";
@@ -332,7 +331,6 @@ export default function DiscoverPage() {
   return (
     <div className="flex h-full flex-col">
       <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border/60 px-4">
-        <SidebarToggle className="size-11 md:hidden" />
         <h1 className="text-base font-semibold">发现</h1>
         {!loading && !error && (
           <span className="text-xs text-muted-foreground">

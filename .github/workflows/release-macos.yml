@@ -1,0 +1,75 @@
+name: Release macOS app
+
+# Push a tag such as mac-v1.2.0 to publish that version. A manual run only builds the disk image.
+on:
+  push:
+    tags: ["mac-v*"]
+  workflow_dispatch:
+
+jobs:
+  release:
+    # Arm runners are often out of capacity for longer than a job may queue. The build is universal either way.
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+
+      # Homebrew has to compile XcodeGen on Intel, which outlasts the job.
+      - name: Generate the Xcode project
+        env:
+          XCODEGEN_VERSION: 2.49.1
+          XCODEGEN_SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+          echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
+
+      - name: Test
+        run: |
+          xcodebuild test -quiet -project Feedwise.xcodeproj -scheme FeedwiseMac \
+            -destination platform=macOS -derivedDataPath build/test CODE_SIGN_IDENTITY=-
+
+      - name: Build
+        run: |
+          settings=(CODE_SIGN_IDENTITY=- CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO)
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            settings+=("MARKETING_VERSION=${GITHUB_REF_NAME#mac-v}" "CURRENT_PROJECT_VERSION=$GITHUB_RUN_NUMBER")
+          fi
+          xcodebuild build -quiet -project Feedwise.xcodeproj -scheme FeedwiseMac -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath build/release "${settings[@]}"
+
+      - name: Package
+        run: |
+          app=build/release/Build/Products/Release/Feedwise.app
+          codesign --verify --deep --strict "$app"
+          version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+          mkdir build/dmg
+          ditto "$app" build/dmg/Feedwise.app
+          ln -s /Applications build/dmg/Applications
+          hdiutil create -volname Feedwise -srcfolder build/dmg -format UDZO "build/Feedwise-$version.dmg"
+
+      - uses: actions/upload-artifact@v4
+        if: github.ref_type != 'tag'
+        with:
+          name: Feedwise-macOS
+          path: ios/build/*.dmg
+
+      - name: Publish
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > build/notes.md <<'EOF'
+          需要 macOS 14 或更高版本，支持 Apple 芯片和 Intel。
+
+          应用未经 Apple 公证，首次打开会被拦截：先尝试打开一次，再到「系统设置 → 隐私与安全性」点「仍要打开」。
+          EOF
+          gh release create "$GITHUB_REF_NAME" build/*.dmg --verify-tag --generate-notes \
+            --title "Feedwise for macOS ${GITHUB_REF_NAME#mac-v}" --notes-file build/notes.md
