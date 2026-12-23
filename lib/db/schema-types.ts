@@ -149,3 +149,8 @@ export type MarketAlertKind =
   | "pct_drop_7d"
   | "msrp_premium_below"
   | "cn_us_spread_above";
+
+// ─── AI chat ──────────────────────────────────────────────────
+
+/** `pending`: the reply is still being written, possibly with nobody watching. */
+export type AiMessageStatus = "done" | "pending" | "error";

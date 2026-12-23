@@ -22,6 +22,7 @@ interface Seen {
 let seen: Seen[] = [];
 let missing: Set<string> = new Set();
 let turnStatus = "completed";
+let failure: "drop" | "unavailable" | "gone" | null = null;
 
 async function json(req: IncomingMessage) {
   const chunks: Buffer[] = [];
@@ -44,6 +45,13 @@ const server = createServer((req, res) => {
       return void res
         .writeHead(404, { "content-type": "application/json" })
         .end(JSON.stringify({ error: { code: "conversation_not_found", message: "gone" } }));
+    if (failure === "unavailable" || failure === "gone")
+      return void res
+        .writeHead(failure === "gone" ? 404 : 503, {
+          "content-type": "application/json",
+          "x-should-retry": "false",
+        })
+        .end(JSON.stringify({ error: { code: failure, message: "10.0.0.1" } }));
     if (req.method === "DELETE")
       return void res.writeHead(200, { "content-type": "application/json" }).end("{}");
     res.writeHead(200, { "content-type": "text/event-stream" });
@@ -57,6 +65,7 @@ const server = createServer((req, res) => {
     res.write(": ping\n\n");
     send("response.created", { response: { ...response, status: "in_progress" } });
     send("response.output_text.delta", { delta: "你好" });
+    if (failure === "drop") return void setTimeout(() => res.destroy(), 20);
     send("response.output_item.added", { item: { ...call, status: "in_progress" } });
     send("response.output_item.done", { item: { ...call, status: "completed" } });
     send("response.output_text.delta", { delta: "，世界" });
@@ -78,8 +87,6 @@ const trace = {
 };
 const deps = {
   issueTurnToken: vi.fn(async (grant: { userId: string }) => `token-of-${grant.userId}`),
-  rememberTurn: vi.fn(async () => undefined),
-  findTurnTrace: vi.fn(async (userId: string) => (userId === "alice" ? "trace-1" : null)),
   readTurnTrace: vi.fn(async () => trace),
 } satisfies ToolPlaneChatDeps;
 
@@ -92,7 +99,7 @@ const client = (userId: string) =>
     },
     userId,
   );
-async function run(userId: string, conversationId?: string | null) {
+async function run(userId: string, conversationId: string | null, keep = true) {
   const events: ChatStreamEvent[] = [];
   for await (const event of runToolPlaneChat(
     client(userId),
@@ -105,9 +112,10 @@ async function run(userId: string, conversationId?: string | null) {
         { role: "assistant", content: "第一答" },
         { role: "user", content: "第二问" },
       ],
+      trace: "trace-1",
       conversationId,
+      keep,
     },
-    undefined,
     deps,
   ))
     events.push(event);
@@ -127,6 +135,8 @@ beforeEach(() => {
   seen = [];
   missing = new Set();
   turnStatus = "completed";
+  failure = null;
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
 });
 
 it("runs as the signed-in user with a token bound to this turn", async () => {
@@ -136,7 +146,7 @@ it("runs as the signed-in user with a token bound to this turn", async () => {
     expect.objectContaining({
       userId: "alice",
       resource: "https://feedwise.test/api/mcp",
-      chatTurn: expect.any(String),
+      chatTurn: "trace-1",
     }),
     expect.any(Number),
   );
@@ -157,7 +167,6 @@ it("runs as the signed-in user with a token bound to this turn", async () => {
   expect(events.at(-1)).toEqual({
     type: "done",
     reply: "你好，世界",
-    conversationId: "conv_1",
     ...trace,
   });
   expect(seen.some((request) => request.method === "DELETE")).toBe(false);
@@ -166,7 +175,8 @@ it("runs as the signed-in user with a token bound to this turn", async () => {
 it("carries the history into a new conversation when the old one is gone", async () => {
   missing.add("conv_gone");
   const events = await run("alice", "conv_gone");
-  expect(events.at(-1)).toMatchObject({ type: "done", conversationId: "conv_new" });
+  expect(events[0]).toMatchObject({ type: "started", conversationId: "conv_new" });
+  expect(events.at(-1)).toMatchObject({ type: "done" });
   expect(seen.map((request) => request.body?.input)).toEqual([
     [{ role: "user", content: "第二问" }],
     [
@@ -177,8 +187,8 @@ it("carries the history into a new conversation when the old one is gone", async
   ]);
 });
 
-it("removes the conversation of a client that cannot continue it", async () => {
-  await run("alice");
+it("removes the conversation of a one-off request", async () => {
+  await run("alice", null, false);
   expect(seen.at(-1)).toMatchObject({ method: "DELETE", url: "/conversations/conv_new" });
   seen = [];
   await run("alice", null);
@@ -199,22 +209,32 @@ it("reports a failed turn without details and keeps a stopped reply", async () =
   });
 });
 
-it("follows a turn again only for the user who started it", async () => {
-  const resume = async (userId: string) => {
-    const events: ChatStreamEvent[] = [];
-    for await (const event of resumeToolPlaneChat(
-      client(userId),
-      { userId, turnId: "resp_1" },
-      undefined,
-      deps,
-    ))
-      events.push(event);
-    return events;
-  };
-  expect((await resume("alice")).at(-1)).toMatchObject({ type: "done", articles: trace.articles });
-  seen = [];
-  await expect(resume("bob")).rejects.toThrow("Unknown AI chat turn");
-  expect(seen).toEqual([]);
+const resume = async () => {
+  const events: ChatStreamEvent[] = [];
+  for await (const event of resumeToolPlaneChat(
+    client("alice"),
+    { turnId: "resp_1", trace: "trace-1" },
+    undefined,
+    deps,
+  ))
+    events.push(event);
+  return events;
+};
+
+it("ends without a verdict when the stream of a running turn breaks", async () => {
+  failure = "drop";
+  expect((await run("alice", "conv_1")).map((event) => event.type)).toEqual(["started", "text"]);
+  expect((await resume()).map((event) => event.type)).toEqual(["started", "text"]);
+  failure = null;
+  expect((await resume()).at(-1)).toMatchObject({ type: "done", articles: trace.articles });
+});
+
+it("keeps a turn open while the service is away, and gives up once it is gone", async () => {
+  failure = "unavailable";
+  expect(await resume()).toEqual([]);
+  await expect(run("alice", null)).rejects.toThrow();
+  failure = "gone";
+  await expect(resume()).rejects.toThrow();
 });
 
 it("never shows the service's own error to the user", () => {

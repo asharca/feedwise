@@ -21,7 +21,9 @@ import {
 } from "drizzle-orm/pg-core";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import type { ChatTrace } from "@/lib/ai/chat-trace";
 import type {
+  AiMessageStatus,
   ArticleMedia,
   AutoRuleInterest,
   AutoRuleKind,
@@ -841,5 +843,44 @@ export const marketAlerts = pgTable(
     index("market_alerts_user_idx").on(t.userId),
     index("market_alerts_asset_idx").on(t.assetId),
     uniqueIndex("market_alerts_auto_idx").on(t.userId, t.assetId, t.kind).where(sql`${t.auto}`),
+  ],
+);
+
+export const aiChats = pgTable(
+  "ai_chats",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    title: varchar("title", { length: 80 }).notNull(),
+    /** ToolPlane's copy of this chat, when it runs there. */
+    conversationId: text("conversation_id"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => [index("ai_chats_user_updated_idx").on(t.userId, t.updatedAt.desc())],
+);
+
+export const aiChatMessages = pgTable(
+  "ai_chat_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    chatId: uuid("chat_id")
+      .references(() => aiChats.id, { onDelete: "cascade" })
+      .notNull(),
+    /** A question and its pending reply are inserted together, so time cannot order them. */
+    seq: bigserial("seq", { mode: "number" }).notNull(),
+    role: varchar("role", { length: 12 }).$type<"user" | "assistant">().notNull(),
+    status: varchar("status", { length: 12 }).$type<AiMessageStatus>().notNull(),
+    content: text("content").notNull(),
+    trace: jsonb("trace").$type<ChatTrace>(),
+    /** ToolPlane's response, which a pending reply is followed by. */
+    turnId: text("turn_id"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [
+    index("ai_chat_messages_chat_seq_idx").on(t.chatId, t.seq),
+    index("ai_chat_messages_turn_idx").on(t.turnId).where(sql`${t.turnId} is not null`),
   ],
 );

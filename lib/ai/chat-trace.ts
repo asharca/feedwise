@@ -52,6 +52,22 @@ function citedArticles(rows: unknown[]): CitedArticle[] {
   });
 }
 
+const RUNNING_LABELS: Record<string, string> = {
+  search_rsshub_routes: "正在搜索 RSSHub",
+  subscribe_feed: "正在添加订阅",
+  list_feeds: "正在查看订阅列表",
+  search_articles: "正在检索文章",
+  list_articles: "正在查看文章",
+  get_article: "正在阅读文章",
+  related_coverage: "正在查找相关报道",
+  mark_articles: "正在更新文章状态",
+  hot_trending: "正在查看热榜趋势",
+  hot_boards: "正在查看热榜",
+};
+
+/** ToolPlane may run tools of its own, which have no label here. */
+export const runningToolLabel = (name: string) => RUNNING_LABELS[name] ?? "正在调用工具";
+
 /**
  * Describe one tool call. The built-in chat tools and the MCP server name two of
  * them differently (`list_recent_articles`, `get_hot_trending`).

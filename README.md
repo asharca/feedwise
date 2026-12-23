@@ -111,7 +111,11 @@ worker 可以水平扩容：订阅调度用 `FOR UPDATE SKIP LOCKED` 认领，�
 
 工具：`search_articles`、`list_articles`、`get_article`、`mark_articles`、`list_feeds`、`search_rsshub_routes`、`subscribe_feed`、`hot_boards`、`hot_trending`、`related_coverage`。
 
-## AI 对话接入 ToolPlane
+## AI 对话
+
+对话保存在自己的账号下，可以在任何设备上继续或删除。回复生成期间关闭页面不会中断，重新打开对话即可看到结果。
+
+### 接入 ToolPlane
 
 默认情况下，AI 对话使用每个用户自己配置的模型 Key。也可以交给 ToolPlane 的 Assistant 或 Agent 执行，此时模型由 ToolPlane 工作区提供并承担费用，所有用户共用：
 

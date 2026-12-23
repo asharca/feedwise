@@ -2,7 +2,10 @@ import type { ChatStreamEvent } from "@/lib/ai/chat-events";
 
 const HEARTBEAT_MS = 15_000;
 
-/** Closing the response stops observing; `onError` turns a failure into a safe message. */
+/**
+ * `onError` turns a failure into a safe message. A reader that leaves does not end
+ * the events: they run on unseen, so that the reply is still stored.
+ */
 export function chatEventResponse(
   events: AsyncGenerator<ChatStreamEvent>,
   onError: (error: unknown) => string,
@@ -37,7 +40,11 @@ export function chatEventResponse(
     cancel() {
       closed = true;
       clearInterval(heartbeat);
-      void events.return(undefined).catch(() => undefined);
+      void (async () => {
+        for await (const _event of events);
+      })().catch((cause: unknown) => {
+        console.error("[ai-chat] Unwatched reply failed", cause);
+      });
     },
   });
   return new Response(body, {

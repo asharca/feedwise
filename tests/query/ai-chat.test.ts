@@ -3,12 +3,11 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { ChatStreamEvent } from "@/lib/ai/chat-events";
 import { streamAiChat } from "@/lib/query/ai-chat";
 
-const request = { messages: [{ role: "user" as const, content: "你好" }], conversationId: null };
+const request = { chatId: null, question: "你好" };
 const frame = (event: string, data: object) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 const started = frame("started", { conversationId: "c/1", turnId: "t1" });
 const done = frame("done", {
   reply: "你好，世界",
-  conversationId: "c/1",
   articles: [],
   activities: [],
   mutatedDomains: [],
@@ -50,6 +49,27 @@ it("follows the same turn again after the connection drops", async () => {
     "/api/ai/chat/turns/t1",
     "/api/ai/chat/turns/t1",
   ]);
+});
+
+it("keeps following while a proxy answers for a restarting server, but not when refused", async () => {
+  fetchMock
+    .mockResolvedValueOnce(reply(started, true))
+    .mockResolvedValueOnce(new Response("bad gateway", { status: 502 }))
+    .mockResolvedValueOnce(reply(started + done));
+  expect((await run([0, 0])).at(-1)).toMatchObject({ type: "done" });
+  fetchMock.mockReset();
+  fetchMock
+    .mockResolvedValueOnce(reply(started, true))
+    .mockResolvedValueOnce(Response.json({ success: false, error: "对话不存在" }, { status: 404 }));
+  await expect(run([0, 0])).rejects.toThrow("对话不存在");
+});
+
+it("gives up on a turn whose replays bring nothing new", async () => {
+  fetchMock.mockImplementation(async () =>
+    reply(started + frame("text", { offset: 0, text: "你好" }), true),
+  );
+  await expect(run([0, 0])).rejects.toThrow("连接已断开");
+  expect(fetchMock).toHaveBeenCalledTimes(3);
 });
 
 it("never sends the message again when the turn did not start", async () => {

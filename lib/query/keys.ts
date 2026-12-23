@@ -74,6 +74,9 @@ export const queryKeys = {
   shareFeeds: {
     all: ["share-feeds"] as const,
   },
+  aiChats: {
+    all: ["ai-chats"] as const,
+  },
   push: {
     vapidKey: () => ["push", "vapid-key"] as const,
   },

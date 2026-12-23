@@ -1,12 +1,17 @@
 import type { ChatTrace } from "@/lib/ai/chat-trace";
 
-/** Server-sent events of one AI chat turn, shared by the route and the browser. */
+/**
+ * Server-sent events of one AI chat turn, shared by the route and the browser. A
+ * stream that ends without `done` or `error` lost sight of a turn that still runs.
+ */
 export type ChatStreamEvent =
+  /** The stored chat this turn belongs to; always first when there is one. */
+  | { type: "chat"; chatId: string }
   | { type: "started"; conversationId: string; turnId: string }
   /** The reply equals its first `offset` characters followed by `text`. */
   | { type: "text"; offset: number; text: string }
   | { type: "tool"; id: string; name: string; status: "running" | "completed" | "failed" }
-  | ({ type: "done"; reply: string; conversationId: string | null; stopped?: boolean } & ChatTrace)
+  | ({ type: "done"; reply: string; stopped?: boolean } & ChatTrace)
   | { type: "error"; error: string };
 
 /** Decode a server-sent event stream; comments and unknown fields are skipped. */

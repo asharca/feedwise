@@ -27,7 +27,7 @@ app/                      Next.js App Router
   globals.css             Global styles
 
 lib/                      Business logic (no Next.js imports)
-  ai/                     AI chat: built-in tool loop, ToolPlane relay, stream events
+  ai/                     AI chat: built-in tool loop, ToolPlane relay, stream events, stored replies
   articles/               Per-article enrichment (AI summary, tags, full text)
   auth/                   better-auth configuration
   client-api/             Google Reader + Fever protocol handlers
