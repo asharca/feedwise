@@ -38,8 +38,7 @@ const send = (headers: Record<string, string> = {}, chat: { chatId?: string | nu
 
 beforeEach(() => {
   vi.clearAllMocks();
-  for (const name of ["TOOLPLANE_API_URL", "TOOLPLANE_APP_KEY", "TOOLPLANE_MCP_ID"])
-    vi.stubEnv(name, "");
+  for (const name of ["TOOLPLANE_API_URL", "TOOLPLANE_APP_KEY"]) vi.stubEnv(name, "");
   vi.mocked(getUserLlmConfig).mockResolvedValue({ model: "m" } as never);
   vi.mocked(runAiChat).mockResolvedValue(result);
 });

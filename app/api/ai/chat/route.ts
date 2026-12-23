@@ -74,7 +74,7 @@ export const POST = withAuth(async (req, session) => {
   let events: AsyncGenerator<ChatStreamEvent>;
   let describeError: (error: unknown) => string;
   if (toolPlane) {
-    events = runToolPlaneChat(createToolPlaneClient(toolPlane, userId), toolPlane.mcpId, {
+    events = runToolPlaneChat(createToolPlaneClient(toolPlane, userId), {
       userId,
       resource: `${oauthOrigin(req)}/api/mcp`,
       history,

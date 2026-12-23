@@ -4,7 +4,7 @@ import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { ChatStreamEvent } from "@/lib/ai/chat-events";
-import { createToolPlaneClient } from "@/lib/ai/toolplane";
+import { createToolPlaneClient, getToolPlaneConfig } from "@/lib/ai/toolplane";
 import {
   resumeToolPlaneChat,
   runToolPlaneChat,
@@ -22,7 +22,7 @@ interface Seen {
 let seen: Seen[] = [];
 let missing: Set<string> = new Set();
 let turnStatus = "completed";
-let failure: "drop" | "unavailable" | "gone" | null = null;
+let failure: "drop" | "unavailable" | "gone" | "mcp_not_found" | null = null;
 
 async function json(req: IncomingMessage) {
   const chunks: Buffer[] = [];
@@ -41,6 +41,13 @@ const server = createServer((req, res) => {
     if (req.headers.authorization !== "Bearer app-key") return void res.writeHead(401).end("{}");
     const body = seen.at(-1)?.body;
     const conversation = (body?.conversation as string | undefined) ?? "conv_new";
+    if (failure === "mcp_not_found" && Array.isArray(body?.tools) && body.tools.length > 0)
+      return void res
+        .writeHead(400, {
+          "content-type": "application/json",
+          "x-should-retry": "false",
+        })
+        .end(JSON.stringify({ error: { code: "mcp_server_not_found", message: "missing" } }));
     if (missing.has(conversation))
       return void res
         .writeHead(404, { "content-type": "application/json" })
@@ -95,7 +102,6 @@ const client = (userId: string) =>
     {
       apiUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
       appKey: "app-key",
-      mcpId: "mcp-1",
     },
     userId,
   );
@@ -103,7 +109,6 @@ async function run(userId: string, conversationId: string | null, keep = true) {
   const events: ChatStreamEvent[] = [];
   for await (const event of runToolPlaneChat(
     client(userId),
-    "mcp-1",
     {
       userId,
       resource: "https://feedwise.test/api/mcp",
@@ -152,10 +157,18 @@ it("runs as the signed-in user with a token bound to this turn", async () => {
   );
   // ToolPlane holds the earlier messages of a continued conversation.
   expect(turnBody()).toMatchObject({
+    model: "default",
     input: [{ role: "user", content: "第二问" }],
     conversation: "conv_1",
     background: true,
-    tools: [{ type: "mcp", server_label: "mcp-1", authorization: "token-of-alice" }],
+    tools: [
+      {
+        type: "mcp",
+        server_label: "feedwise",
+        server_url: "https://feedwise.test/api/mcp",
+        authorization: "token-of-alice",
+      },
+    ],
   });
   expect(events.slice(0, -1)).toEqual([
     { type: "started", conversationId: "conv_1", turnId: "resp_1" },
@@ -252,4 +265,33 @@ it("drops the oldest messages first when the history is too long", () => {
   ]);
   expect(kept.map((message) => message.content[0])).toEqual(["近", "新"]);
   expect(recentMessages([{ role: "user", content: "长".repeat(20_000) }])).toHaveLength(1);
+});
+
+it("retries without tools on mcp_server_not_found, including after conversation_not_found", async () => {
+  failure = "mcp_not_found";
+  missing.add("conv_gone");
+  const events = await run("alice", "conv_gone", true);
+  expect(events.at(-1)).toMatchObject({ type: "done", reply: "你好，世界" });
+  expect(seen).toHaveLength(3);
+  expect(seen[0]?.body?.tools).toBeDefined();
+  expect(seen[1]?.body?.tools).toBeUndefined();
+  expect(seen[1]?.body?.conversation).toBe("conv_gone");
+  expect(seen[2]?.body?.tools).toBeUndefined();
+  expect(seen[2]?.body?.conversation).toBeUndefined();
+});
+
+it("requires only TOOLPLANE_API_URL and TOOLPLANE_APP_KEY in getToolPlaneConfig", () => {
+  try {
+    vi.stubEnv("TOOLPLANE_API_URL", "https://tp.example/api/openai/v1/");
+    vi.stubEnv("TOOLPLANE_APP_KEY", "tp_app_secret");
+    expect(getToolPlaneConfig()).toEqual({
+      apiUrl: "https://tp.example/api/openai/v1",
+      appKey: "tp_app_secret",
+    });
+
+    vi.stubEnv("TOOLPLANE_APP_KEY", "");
+    expect(getToolPlaneConfig()).toBeNull();
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

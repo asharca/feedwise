@@ -4,16 +4,13 @@ export interface ToolPlaneConfig {
   /** The app's API address, ending in /api/openai/v1. */
   apiUrl: string;
   appKey: string;
-  /** This deployment's own MCP connection in ToolPlane. */
-  mcpId: string;
 }
 
-/** ToolPlane runs the AI chat only when it is fully configured. */
+/** ToolPlane runs the AI chat when its API URL and app key are configured. */
 export function getToolPlaneConfig(): ToolPlaneConfig | null {
   const apiUrl = process.env.TOOLPLANE_API_URL?.trim().replace(/\/+$/, "");
   const appKey = process.env.TOOLPLANE_APP_KEY?.trim();
-  const mcpId = process.env.TOOLPLANE_MCP_ID?.trim();
-  return apiUrl && appKey && mcpId ? { apiUrl, appKey, mcpId } : null;
+  return apiUrl && appKey ? { apiUrl, appKey } : null;
 }
 
 /** The app key and the user's identity stay on the server; the user ID comes from the session. */

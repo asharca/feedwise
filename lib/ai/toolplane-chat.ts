@@ -57,7 +57,6 @@ export interface ToolPlaneChatRequest {
 /** Once the turn has started, losing the connection ends the events without an error. */
 export async function* runToolPlaneChat(
   client: OpenAI,
-  mcpId: string,
   request: ToolPlaneChatRequest,
   deps: ToolPlaneChatDeps = defaultDeps,
 ): AsyncGenerator<ChatStreamEvent> {
@@ -71,13 +70,20 @@ export async function* runToolPlaneChat(
     },
     TURN_TTL_SECONDS,
   );
-  const start = (conversation: string | null) =>
+  const mcpTool = {
+    type: "mcp",
+    server_label: "feedwise",
+    server_url: request.resource,
+    authorization,
+  } as const;
+  const start = (conversation: string | null, attachTool: boolean) =>
     client.responses.create(
       {
+        model: "default",
         // ToolPlane holds the earlier messages of a conversation it continues.
         input: conversation ? request.history.slice(-1) : recentMessages(request.history),
         conversation: conversation ?? undefined,
-        tools: [{ type: "mcp", server_label: mcpId, authorization }],
+        ...(attachTool ? { tools: [mcpTool] } : {}),
         // A dropped connection must not stop the reply; it is followed again.
         background: true,
         stream: true,
@@ -86,14 +92,29 @@ export async function* runToolPlaneChat(
       { headers: { "Idempotency-Key": randomUUID() } },
     );
 
-  const events = await start(conversationId).catch((error: unknown) => {
+  let attachTool = true;
+  const openStream = async (conversation: string | null) => {
+    try {
+      return await start(conversation, attachTool);
+    } catch (error) {
+      // If the bound Assistant does not attach Feedwise's MCP at `request.resource`,
+      // ToolPlane rejects `tools` with `mcp_server_not_found`; retry without `tools`.
+      if (attachTool && error instanceof OpenAI.APIError && error.code === "mcp_server_not_found") {
+        attachTool = false;
+        return start(conversation, false);
+      }
+      throw error;
+    }
+  };
+
+  const events = await openStream(conversationId).catch((error: unknown) => {
     // Deleted there, or created by an app that was replaced since.
     if (
       conversationId &&
       error instanceof OpenAI.APIError &&
       error.code === "conversation_not_found"
     )
-      return start(null);
+      return openStream(null);
     throw error;
   });
 
