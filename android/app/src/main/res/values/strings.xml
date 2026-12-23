@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Feedwise</string>
+    <string name="share_label">添加订阅到 Feedwise</string>
+    <string name="widget_unread">未读订阅</string>
+    <string name="widget_unread_description">未读数量与最新的未读文章</string>
+    <string name="widget_hot">实时热榜</string>
+    <string name="widget_hot_description">多个平台都在关注的热点</string>
+</resources>

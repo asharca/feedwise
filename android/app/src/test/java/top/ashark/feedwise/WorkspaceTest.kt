@@ -1,0 +1,178 @@
+package top.ashark.feedwise
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import top.ashark.feedwise.reading.FeedDestination
+import top.ashark.feedwise.reading.Page
+
+@RunWith(RobolectricTestRunner::class)
+class WorkspaceTest {
+    private val unread = Page.Reader(FeedDestination.Unread)
+    private val all = Page.Reader(FeedDestination.All)
+
+    private fun runWorkspace(test: suspend TestApp.() -> Unit) = runApp("news" to "article", "photos" to "picture") {
+        workspace
+        test()
+    }
+
+    @Test
+    fun `read articles keep their place in the unread list until a refresh`() = runWorkspace {
+        server.addArticles(5, "news")
+        syncEngine.sync()
+        waitForList(5, 4, 3, 2, 1)
+        workspace.selectArticle("a4")
+        syncEngine.sync()
+        waitForList(5, 4, 3, 2, 1)
+        assertTrue(workspace.timeline.articles[1].isRead)
+        workspace.selectArticle("a5")
+        // An explicit refresh clears out what was read, except the article still open.
+        workspace.refresh()
+        waitForList(5, 3, 2, 1)
+    }
+
+    @Test
+    fun `leaving the unread list shows read articles again`() = runWorkspace {
+        server.addArticles(3, "news")
+        syncEngine.sync()
+        waitForList(3, 2, 1)
+        workspace.selectArticle("a3")
+        workspace.select(all)
+        waitForList(3, 2, 1)
+        workspace.select(unread)
+        waitForList(2, 1)
+    }
+
+    @Test
+    fun `older articles page in without gaps`() = runWorkspace {
+        server.addArticles(400, "news")
+        syncEngine.sync()
+        workspace.select(all)
+        waitFor("the cached page") { listed.size == 150 }
+        workspace.timeline.loadMore()
+        assertEquals((400 downTo 201).toList(), listed)
+        while (workspace.timeline.canLoadMore) workspace.timeline.loadMore()
+        assertEquals((400 downTo 1).toList(), listed)
+    }
+
+    @Test
+    fun `an article cached out of range stays out of the list until paged in`() = runWorkspace {
+        server.addArticles(400, "news")
+        syncEngine.sync()
+        workspace.select(all)
+        waitFor("the cached page") { listed.size == 150 }
+        syncEngine.article("a7")
+        workspace.timeline.cacheDidUpdate()
+        syncEngine.read { }
+        assertEquals(251, listed.last())
+    }
+
+    @Test
+    fun `next unread skips read articles and pages in older ones`() = runWorkspace {
+        server.addArticles(1, "news")
+        server.addArticles(200, "photos")
+        syncEngine.sync()
+        workspace.select(Page.Reader(FeedDestination.Feed("news", "news")))
+        waitFor("an empty list") { workspace.timeline.isReady }
+        assertEquals(emptyList<Int>(), listed)
+        workspace.selectNextUnread()
+        assertEquals("a1", workspace.selectedArticleId)
+
+        workspace.select(Page.Reader(FeedDestination.View("picture")))
+        waitFor("photos") { listed.firstOrNull() == 201 }
+        workspace.selectArticle("a199")
+        workspace.toggleRead(workspace.timeline.articles[3])
+        workspace.selectNextUnread()
+        assertEquals("a197", workspace.selectedArticleId)
+    }
+
+    @Test
+    fun `other pages leave the list and article in place`() = runWorkspace {
+        server.addArticles(3, "news")
+        syncEngine.sync()
+        waitForList(3, 2, 1)
+        workspace.selectArticle("a2")
+        workspace.select(Page.Hot)
+        assertNull(workspace.markAllReadScope)
+        workspace.select(unread)
+        assertEquals("a2", workspace.selectedArticleId)
+        assertEquals(listOf(3, 2, 1), listed)
+    }
+
+    @Test
+    fun `entering the same list again clears out read articles`() = runWorkspace {
+        server.addArticles(3, "news")
+        syncEngine.sync()
+        waitForList(3, 2, 1)
+        workspace.enter(unread)
+        workspace.selectArticle("a2")
+        workspace.closeArticle()
+        assertEquals(listOf(3, 2, 1), listed)
+        workspace.enter(unread)
+        waitForList(3, 1)
+    }
+
+    @Test
+    fun `closing a cited article returns to where it was cited`() = runWorkspace {
+        server.addArticles(3, "news")
+        syncEngine.sync()
+        waitForList(3, 2, 1)
+        workspace.select(Page.Ai)
+        workspace.openArticle("a1")
+        waitFor("the article") { workspace.selectedArticleId == "a1" }
+        assertEquals(unread, workspace.selection)
+        workspace.closeArticle()
+        assertEquals(Page.Ai, workspace.selection)
+        // From then on the list behaves as usual.
+        workspace.select(unread)
+        workspace.selectArticle("a3")
+        workspace.closeArticle()
+        assertEquals(unread, workspace.selection)
+    }
+
+    @Test
+    fun `reopening an article marks it read again`() = runWorkspace {
+        server.addArticles(1, "news")
+        syncEngine.sync()
+        waitForList(1)
+        workspace.selectArticle("a1")
+        workspace.closeArticle()
+        workspace.toggleRead(workspace.timeline.articles[0])
+        assertFalse(workspace.timeline.articles[0].isRead)
+        workspace.selectArticle("a1")
+        assertTrue(workspace.timeline.articles[0].isRead)
+        waitFor("the edits to be stored") { dao.article("a1")!!.isRead && dao.pendingIds().isEmpty() }
+    }
+
+    @Test
+    fun `search asks the server and ending it restores the list`() = runWorkspace {
+        server.addArticles(12, "news")
+        syncEngine.sync()
+        workspace.enter(all)
+        waitForList((12 downTo 1).toList())
+        workspace.beginSearch()
+        workspace.search("Article 1")
+        waitForList(12, 11, 10, 1)
+        workspace.endSearch()
+        waitForList((12 downTo 1).toList())
+    }
+
+    @Test
+    fun `clearing the cache releases every article`() = runWorkspace {
+        server.addArticles(3, "news")
+        syncEngine.sync()
+        waitForList(3, 2, 1)
+        workspace.selectArticle("a3")
+        waitFor("the article to be sent") { dao.pendingIds().isEmpty() && dao.article("a3")!!.isRead }
+        syncEngine.clearCache()
+        assertNull(workspace.reader.article)
+        assertNull(workspace.selectedArticleId)
+        waitForList()
+        syncEngine.sync()
+        waitForList(2, 1)
+    }
+}

@@ -1,0 +1,51 @@
+package top.ashark.feedwise.system
+
+import android.Manifest
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import androidx.core.app.NotificationChannelCompat
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import top.ashark.feedwise.MainActivity
+import top.ashark.feedwise.R
+
+object Notifications {
+    enum class Channel(val id: String, val title: String) {
+        Push("push", "推送通知"),
+        Hot("hot", "本机热点提醒"),
+    }
+
+    fun createChannels(context: Context) = NotificationManagerCompat.from(context).createNotificationChannelsCompat(
+        Channel.entries.map {
+            NotificationChannelCompat.Builder(it.id, NotificationManagerCompat.IMPORTANCE_DEFAULT).setName(it.title).build()
+        },
+    )
+
+    fun needsPermission(context: Context): Boolean = Build.VERSION.SDK_INT >= 33 &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+
+    fun areEnabled(context: Context): Boolean = NotificationManagerCompat.from(context).areNotificationsEnabled()
+
+    fun show(context: Context, channel: Channel, tag: String, title: String, body: String, link: Uri?) {
+        if (needsPermission(context)) return
+        val open = Intent(Intent.ACTION_VIEW, link, context, MainActivity::class.java)
+        val pending = PendingIntent.getActivity(
+            context, tag.hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(context, channel.id)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentIntent(pending)
+            .setAutoCancel(true)
+            .build()
+        @Suppress("MissingPermission")
+        NotificationManagerCompat.from(context).notify(tag, 0, notification)
+    }
+}
