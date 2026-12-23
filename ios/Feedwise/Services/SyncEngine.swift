@@ -426,6 +426,13 @@ final class SyncEngine {
         }
     }
 
+    /// Downloads everything again. Edits not sent yet live in the cache too, so they go out first.
+    func rebuildCache() async {
+        await flushMutations()
+        clearLocalCache()
+        await sync()
+    }
+
     func clearLocalCache() {
         onCacheEvent?(.willClear)
         try? modelContext.delete(model: CachedArticle.self)

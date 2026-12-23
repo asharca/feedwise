@@ -68,11 +68,9 @@ private struct MacAccountSyncSettingsTab: View {
                     }
                     .disabled(syncEngine.isSyncing || authManager.currentUser == nil)
 
-                    Button("清空本地缓存", role: .destructive) {
-                        syncEngine.clearLocalCache()
-                        Task { await syncEngine.sync() }
-                    }
-                    .disabled(syncEngine.isSyncing || authManager.currentUser == nil)
+                    ClearCacheButton(syncEngine: syncEngine, pendingCount: pendingMutations.count)
+                        .labelStyle(.titleOnly)
+                        .disabled(syncEngine.isSyncing || authManager.currentUser == nil)
                 }
             }
 
@@ -87,7 +85,7 @@ private struct MacAccountSyncSettingsTab: View {
                                 .font(.subheadline.weight(.medium))
                             Text("连续失败 \(feed.consecutiveFailures) 次 · \(feed.lastFetchError ?? "未知错误")")
                                 .font(.caption)
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(Color.fwWarning)
                         }
                     }
                 }

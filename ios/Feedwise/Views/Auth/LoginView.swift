@@ -6,6 +6,15 @@ struct LoginView: View {
     @State private var email: String = ""
     @State private var password: String = ""
     @State private var showPassword: Bool = false
+    @FocusState private var focus: Field?
+
+    private enum Field { case server, email, password }
+
+    private func signIn() {
+        guard !authManager.isBusy else { return }
+        focus = nil
+        Task { await authManager.signInWithEmail(serverURL: serverURL, email: email, password: password) }
+    }
 
     var body: some View {
         NavigationStack {
@@ -40,21 +49,26 @@ struct LoginView: View {
                             Label("服务器地址", systemImage: "server.rack")
                                 .font(.caption.weight(.medium))
                                 .foregroundStyle(.secondary)
-                            TextField("https://feedwise.ashark.top", text: $serverURL)
+                            // Verbatim: SwiftUI would turn an address in a placeholder into a link.
+                            TextField("服务器地址", text: $serverURL, prompt: Text(verbatim: AppPreferences.defaultServerURL))
                                 .fwURLInput()
-                                .padding(12)
-                                .background(Color.fwSecondaryBackground, in: RoundedRectangle(cornerRadius: 12))
+                                .focused($focus, equals: .server)
+                                .submitLabel(.next)
+                                .onSubmit { focus = .email }
+                                .fwField()
                         }
 
                         VStack(alignment: .leading, spacing: 6) {
                             Label("邮箱", systemImage: "envelope")
                                 .font(.caption.weight(.medium))
                                 .foregroundStyle(.secondary)
-                            TextField("name@example.com", text: $email)
+                            TextField("邮箱", text: $email, prompt: Text(verbatim: "name@example.com"))
                                 .fwEmailInput()
                                 .textContentType(.username)
-                                .padding(12)
-                                .background(Color.fwSecondaryBackground, in: RoundedRectangle(cornerRadius: 12))
+                                .focused($focus, equals: .email)
+                                .submitLabel(.next)
+                                .onSubmit { focus = .password }
+                                .fwField()
                         }
 
                         VStack(alignment: .leading, spacing: 6) {
@@ -71,15 +85,20 @@ struct LoginView: View {
                                 }
                                 .textContentType(.password)
                                 .fwNoAutoCap()
+                                .focused($focus, equals: .password)
+                                .submitLabel(.go)
+                                .onSubmit { signIn() }
                                 Button {
                                     showPassword.toggle()
                                 } label: {
                                     Image(systemName: showPassword ? "eye.slash" : "eye")
                                         .foregroundStyle(.secondary)
+                                        .contentShape(Rectangle().inset(by: -12))
                                 }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(showPassword ? "隐藏密码" : "显示密码")
                             }
-                            .padding(12)
-                            .background(Color.fwSecondaryBackground, in: RoundedRectangle(cornerRadius: 12))
+                            .fwField()
                         }
                     }
 
@@ -97,15 +116,7 @@ struct LoginView: View {
                     }
 
                     VStack(spacing: 12) {
-                        Button {
-                            Task {
-                                await authManager.signInWithEmail(
-                                    serverURL: serverURL,
-                                    email: email,
-                                    password: password
-                                )
-                            }
-                        } label: {
+                        Button(action: signIn) {
                             HStack {
                                 if authManager.isBusy {
                                     ProgressView()
@@ -115,7 +126,6 @@ struct LoginView: View {
                                     .fontWeight(.semibold)
                             }
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
                         }
                         .buttonStyle(.borderedProminent)
                         .controlSize(.large)
@@ -126,16 +136,15 @@ struct LoginView: View {
                         } label: {
                             Label("使用浏览器 / Google 登录", systemImage: "globe")
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 12)
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.large)
                         .disabled(authManager.isBusy)
                     }
 
-                    Text("登录后会话 Token 安全存储在系统 Keychain 中")
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
+                    Text("登录信息保存在系统钥匙串中")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: 420)
                 .frame(maxWidth: .infinity)

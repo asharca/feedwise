@@ -162,6 +162,6 @@ final class DTODecodingTests: XCTestCase {
         }
         """.data(using: .utf8)!
         let history = try FeedwiseDateDecoder.decoder.decode(APIEnvelope<MarketHistoryResponseDTO>.self, from: historyJSON)
-        XCTAssertEqual(history.data?.series.first?.points.first?.t, "2026-12-20T00:00:00.000Z")
+        XCTAssertEqual(history.data?.series.first?.points.first?.t, FeedwiseDateDecoder.parse("2026-12-20T00:00:00Z"))
     }
 }

@@ -133,7 +133,7 @@ struct SidebarView: View {
                 if feed.consecutiveFailures > 0 {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .font(.caption2)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Color.fwWarning)
                         .accessibilityLabel("抓取失败")
                 }
             }
@@ -170,7 +170,7 @@ private struct SyncStatus: View {
 
     var body: some View {
         if let error = syncEngine.lastError {
-            Label("同步失败：\(error)", systemImage: "wifi.exclamationmark").foregroundStyle(.orange)
+            Label("同步失败：\(error)", systemImage: "wifi.exclamationmark").foregroundStyle(Color.fwWarning)
         } else if syncEngine.isSyncing {
             Text("正在同步…")
         } else if let date = syncEngine.lastSyncedAt {

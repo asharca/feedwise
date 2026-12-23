@@ -47,7 +47,7 @@ struct NotificationChannelsView: View {
                 if let regErr = pushManager.apnsRegistrationError {
                     Text(regErr)
                         .font(.caption)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Color.fwWarning)
                 }
                 Button {
                     Task {

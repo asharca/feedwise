@@ -41,23 +41,26 @@ struct HotBoardsView: View {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 12) {
                                 ForEach(clusters.prefix(10)) { cluster in
-                                    VStack(alignment: .leading, spacing: 6) {
-                                        Text(cluster.title)
-                                            .font(.subheadline.weight(.semibold))
-                                            .lineLimit(2)
-                                        Text(cluster.sources.map(\.source.name).joined(separator: " · "))
-                                            .font(.caption2)
-                                            .foregroundStyle(.secondary)
-                                            .lineLimit(1)
-                                    }
-                                    .padding(12)
-                                    .frame(width: 220, alignment: .leading)
-                                    .background(Color.fwSecondaryBackground, in: RoundedRectangle(cornerRadius: 12))
-                                    .onTapGesture {
+                                    Button {
                                         if let raw = cluster.sources.first?.url, let url = URL(string: raw) {
                                             browserURL = IdentifiableURL(url: url)
                                         }
+                                    } label: {
+                                        VStack(alignment: .leading, spacing: 6) {
+                                            Text(cluster.title)
+                                                .font(.subheadline.weight(.semibold))
+                                                .multilineTextAlignment(.leading)
+                                                .lineLimit(2, reservesSpace: true)
+                                            Text(cluster.sources.map(\.source.name).joined(separator: " · "))
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                                .lineLimit(1)
+                                        }
+                                        .padding(12)
+                                        .frame(width: 220, alignment: .leading)
+                                        .background(Color.fwTertiaryFill, in: RoundedRectangle(cornerRadius: 12))
                                     }
+                                    .buttonStyle(.plain)
                                     .contextMenu {
                                         Button {
                                             let snippet = String(cluster.title.prefix(12))
@@ -117,27 +120,24 @@ struct HotBoardsView: View {
                                         .padding(.vertical, 6)
                                         .background(isSelected ? Color.accentColor : Color.fwTertiaryFill, in: Capsule())
                                         .foregroundStyle(isSelected ? .white : .primary)
+                                        .fwTouchTarget()
                                     }
                                     .buttonStyle(.plain)
+                                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                                 }
                             }
-                            .padding(.vertical, 4)
                         }
                     }
                 }
 
                 if let errorMessage {
-                    Section {
-                        Text(errorMessage)
-                            .font(.footnote)
-                            .foregroundStyle(.red)
-                    }
+                    Section { LoadFailure(message: errorMessage) { Task { await loadData() } } }
                 } else if let board = activeBoard {
                     Section(board.source.name) {
                         if let err = board.error, board.items.isEmpty {
                             Text(err)
                                 .font(.footnote)
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(Color.fwWarning)
                         } else {
                             ForEach(board.items) { item in
                                 Button {
@@ -148,7 +148,7 @@ struct HotBoardsView: View {
                                     HStack(alignment: .top, spacing: 10) {
                                         Text("\(item.rank)")
                                             .font(.subheadline.bold().monospacedDigit())
-                                            .foregroundStyle(item.rank <= 3 ? Color.orange : Color.secondary)
+                                            .foregroundStyle(item.rank <= 3 ? Color.fwWarning : Color.secondary)
                                             .frame(width: 24, alignment: .trailing)
                                         VStack(alignment: .leading, spacing: 4) {
                                             Text(item.title)
@@ -159,12 +159,12 @@ struct HotBoardsView: View {
                                                 if item.isNew {
                                                     Text("新")
                                                         .font(.caption2.weight(.semibold))
-                                                        .foregroundStyle(.blue)
+                                                        .foregroundStyle(Color.accentColor)
                                                 }
                                                 if let delta = item.rankDelta, delta > 0 {
                                                     Text("↑\(delta)")
                                                         .font(.caption2.weight(.semibold))
-                                                        .foregroundStyle(.green)
+                                                        .foregroundStyle(Color.fwRising)
                                                 }
                                                 if let desc = item.desc, !desc.isEmpty {
                                                     Text(desc)

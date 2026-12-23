@@ -415,7 +415,7 @@ struct HotRuleEditorSheet: View {
                     if channels.isEmpty {
                         Text("暂无可用通知渠道，请先在「通知渠道」中添加 Bark、APNs 或机器人。")
                             .font(.footnote)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Color.fwWarning)
                     } else {
                         ForEach(channels) { ch in
                             Button {

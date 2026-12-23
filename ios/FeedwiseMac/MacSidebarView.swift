@@ -92,7 +92,7 @@ struct MacSidebarView: View {
                 if feed.consecutiveFailures > 0 {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .font(.caption2)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Color.fwWarning)
                         .help("连续 \(feed.consecutiveFailures) 次抓取失败：\(feed.lastFetchError ?? "未知错误")")
                         .accessibilityLabel("抓取失败")
                 }
@@ -157,7 +157,7 @@ struct MacSidebarView: View {
     private var syncStatus: some View {
         if let error = syncEngine.lastError {
             Label("同步失败", systemImage: "wifi.exclamationmark")
-                .foregroundStyle(.orange)
+                .foregroundStyle(Color.fwWarning)
                 .help(error)
         } else if let date = syncEngine.lastSyncedAt {
             TimelineView(.everyMinute) { context in
