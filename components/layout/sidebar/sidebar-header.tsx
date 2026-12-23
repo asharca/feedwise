@@ -11,7 +11,8 @@ import { AnimatedDropdown } from "@/components/motion/animated-dropdown";
 import { cn } from "@/lib/utils";
 
 export interface SidebarHeaderSectionProps {
-  onOpenAiChat: () => void;
+  aiChatOpen: boolean;
+  onToggleAiChat: () => void;
   onOpenAddFeed: () => void;
   onOpenCreateFolder: () => void;
   onOpenCommandPalette: () => void;
@@ -21,7 +22,8 @@ const ICON_BUTTON =
   "inline-flex size-8 items-center justify-center rounded-xl text-muted-foreground outline-none transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
 export function SidebarHeaderSection({
-  onOpenAiChat,
+  aiChatOpen,
+  onToggleAiChat,
   onOpenAddFeed,
   onOpenCreateFolder,
   onOpenCommandPalette,
@@ -57,7 +59,8 @@ export function SidebarHeaderSection({
         <div className="flex flex-col items-center gap-1.5">
           <button
             type="button"
-            onClick={onOpenAiChat}
+            onClick={onToggleAiChat}
+            aria-pressed={aiChatOpen}
             aria-label="AI 对话"
             title="AI 对话"
             className={ICON_BUTTON}
@@ -96,7 +99,8 @@ export function SidebarHeaderSection({
           </button>
           <button
             type="button"
-            onClick={onOpenAiChat}
+            onClick={onToggleAiChat}
+            aria-pressed={aiChatOpen}
             aria-label="AI 对话"
             title="AI 对话"
             className="press inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-background text-muted-foreground outline-none transition-colors hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"

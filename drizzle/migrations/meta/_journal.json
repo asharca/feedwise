@@ -204,6 +204,13 @@
       "when": 1797939648152,
       "tag": "0028_clear_blank_custom_titles",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798007859247,
+      "tag": "0029_ai_chats",
+      "breakpoints": true
     }
   ]
 }

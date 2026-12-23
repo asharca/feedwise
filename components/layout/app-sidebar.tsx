@@ -7,7 +7,7 @@ import {
   AnimatedSidebarContent,
   useAnimatedSidebar,
 } from "@/components/motion/animated-sidebar";
-import { AiChatDialog } from "@/components/ai-chat-dialog";
+import { useChatPanel } from "@/components/ai-chat/chat-panel-state";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { GlobalCommandPalette } from "./global-command-palette";
 import { AddFeedDialog } from "./sidebar/add-feed-dialog";
@@ -36,6 +36,7 @@ export function AppSidebar({
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const { setOpenMobile, isMobile } = useAnimatedSidebar();
+  const chatPanel = useChatPanel();
 
   const activeFeedId = searchParams.get("feedId");
   const activeFolderId = searchParams.get("folderId");
@@ -75,7 +76,6 @@ export function AppSidebar({
 
   // Dialog open/target state
   const [commandOpen, setCommandOpen] = useState(false);
-  const [aiChatOpen, setAiChatOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [settingsTargetId, setSettingsTargetId] = useState<string | null>(null);
   const [folderCreateOpen, setFolderCreateOpen] = useState(false);
@@ -89,6 +89,11 @@ export function AppSidebar({
   const folderRenameTarget = folderRenameTargetId
     ? (folders.find((f) => f.id === folderRenameTargetId) ?? null)
     : null;
+
+  function openAiChat() {
+    setOpenMobile(false);
+    chatPanel.setOpen(true);
+  }
 
   function navigate(params: Record<string, string | null>) {
     const p = new URLSearchParams(searchParams.toString());
@@ -153,7 +158,8 @@ export function AppSidebar({
       panelClassName="static m-0 h-full rounded-none bg-transparent"
     >
       <SidebarHeaderSection
-        onOpenAiChat={() => setAiChatOpen(true)}
+        aiChatOpen={chatPanel.open}
+        onToggleAiChat={() => (chatPanel.open ? chatPanel.setOpen(false) : openAiChat())}
         onOpenAddFeed={() => setAddOpen(true)}
         onOpenCreateFolder={() => setFolderCreateOpen(true)}
         onOpenCommandPalette={() => setCommandOpen(true)}
@@ -184,11 +190,10 @@ export function AppSidebar({
         subs={subs}
         folderGroups={folderGroups}
         totalUnread={totalUnread}
-        onOpenAiChat={() => setAiChatOpen(true)}
+        onOpenAiChat={openAiChat}
         onOpenAddFeed={() => setAddOpen(true)}
         onOpenCreateFolder={() => setFolderCreateOpen(true)}
       />
-      <AiChatDialog open={aiChatOpen} onOpenChange={setAiChatOpen} />
       <AddFeedDialog open={addOpen} onOpenChange={setAddOpen} />
       <FeedSettingsDialog
         open={settingsTarget !== null}

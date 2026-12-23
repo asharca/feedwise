@@ -1,4 +1,5 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { appendTurnTrace } from "@/lib/ai/chat-turns";
 import { createMcpServer } from "@/lib/mcp/server";
 import { oauthOrigin } from "@/lib/oauth/metadata";
 import { accessGrant, getClient } from "@/lib/oauth/store";
@@ -36,7 +37,11 @@ async function handle(request: Request) {
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
   });
-  const server = createMcpServer(grant.userId);
+  const { chatTurn } = grant;
+  const server = createMcpServer(
+    grant.userId,
+    chatTurn ? (trace) => appendTurnTrace(chatTurn, trace) : undefined,
+  );
   try {
     await server.connect(transport);
     return await transport.handleRequest(request);

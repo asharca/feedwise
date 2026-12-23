@@ -106,6 +106,25 @@ export function filterRsshubRoutes(
   return scored.slice(0, limit).map((s) => s.entry);
 }
 
+/** Route search shaped for an AI assistant: enough to build a path, bounded in size. */
+export async function searchRsshubRoutes(
+  query: string,
+  limit: number,
+  loadCatalog: () => Promise<RsshubCatalog> = getRsshubCatalog,
+) {
+  const catalog = await loadCatalog();
+  const routes = filterRsshubRoutes(catalog.routes, query, limit).map((r) => ({
+    path: r.path,
+    name: r.name,
+    namespace: r.namespace,
+    example: r.example,
+    description: r.description?.slice(0, 240),
+    parameters: r.parameters,
+    categories: r.categories,
+  }));
+  return { baseUrl: catalog.baseUrl, totalMatched: routes.length, routes };
+}
+
 /**
  * Turn a raw RSSHub path (e.g. "/github/trending/daily/any" or "github/trending/daily/any")
  * into a full URL against the configured RSSHub instance. Full http(s) URLs pass through.

@@ -17,6 +17,8 @@ export interface Grant {
   userId: string;
   clientId: string;
   resource: string;
+  /** Set on tokens issued for one AI chat turn: where its tool calls are recorded. */
+  chatTurn?: string;
 }
 export interface AuthCode extends Grant {
   redirectUri: string;

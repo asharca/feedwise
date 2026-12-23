@@ -3,6 +3,7 @@ import {
   ACCESS_TTL,
   REFRESH_TTL,
   digest,
+  randomToken,
   type AuthCode,
   type Grant,
   type OAuthClient,
@@ -94,4 +95,19 @@ export async function accessGrant(token: string, resource: string): Promise<Gran
   if (!raw) return null;
   const grant: FamilyGrant = JSON.parse(raw);
   return grant.resource === resource && (await connection().exists(grant.family)) ? grant : null;
+}
+
+/** A short-lived access token without a refresh token, for one AI chat turn. */
+export async function issueTurnToken(
+  grant: Grant & { chatTurn: string },
+  ttlSeconds: number,
+): Promise<string> {
+  const token = randomToken();
+  const family = key("family", token);
+  await connection()
+    .multi()
+    .set(family, "turn", "EX", ttlSeconds)
+    .set(key("access", token), JSON.stringify({ ...grant, family }), "EX", ttlSeconds)
+    .exec();
+  return token;
 }
