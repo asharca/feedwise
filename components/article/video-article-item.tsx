@@ -6,6 +6,7 @@ import { formatDuration, getArticleImages, getFirstVideoMedia } from "@/lib/read
 import { formatArticleTime } from "@/lib/reader/article-time";
 import { cn, htmlToText, proxyImg } from "@/lib/utils";
 import { Highlight, type ArticleCardItem } from "./article-card";
+import { UnreadDot } from "./article-row";
 
 interface Props {
   article: ArticleCardItem;
@@ -109,20 +110,17 @@ export function VideoArticleItem({
             <span className="truncate">{article.feedTitle ?? "未知来源"}</span>
             {relTime && <span className="ml-auto shrink-0">{relTime}</span>}
           </div>
-          <h3
-            className={cn(
-              "line-clamp-2 text-[15px] font-semibold leading-snug",
-              isRead && !active && "text-muted-foreground",
-            )}
-          >
-            {!isRead && (
-              <span
-                aria-label="未读"
-                className="mb-0.5 mr-1.5 inline-block size-1.5 rounded-full bg-primary"
-              />
-            )}
-            <Highlight text={article.title ?? "无标题"} query={searchQuery} />
-          </h3>
+          <div className="relative">
+            {!isRead && <UnreadDot />}
+            <h3
+              className={cn(
+                "line-clamp-2 text-[15px] font-medium leading-snug",
+                isRead && !active && "text-muted-foreground",
+              )}
+            >
+              <Highlight text={article.title ?? "无标题"} query={searchQuery} />
+            </h3>
+          </div>
           {excerpt && (
             <p className="mt-1 line-clamp-1 text-xs leading-relaxed text-muted-foreground">
               <Highlight text={excerpt} query={searchQuery} />

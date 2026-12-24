@@ -267,9 +267,8 @@ struct MacMenuBarView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
-                            .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(MenuRowStyle())
                     }
                 }
                 .padding(4)
@@ -295,13 +294,12 @@ struct MacMenuBarView: View {
                         Spacer()
                         Text("⌘,")
                             .font(.caption2)
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(.secondary)
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MenuRowStyle())
 
                 Divider()
                     .padding(.vertical, 2)
@@ -324,9 +322,28 @@ struct MacMenuBarView: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MenuRowStyle())
+    }
+}
+
+/// Highlights the row under the pointer, as menus do.
+private struct MenuRowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Row(configuration: configuration) }
+
+    private struct Row: View {
+        let configuration: Configuration
+        @State private var isHovered = false
+
+        var body: some View {
+            configuration.label
+                .background(
+                    Color.primary.opacity(configuration.isPressed ? 0.16 : isHovered ? 0.08 : 0),
+                    in: RoundedRectangle(cornerRadius: 6)
+                )
+                .contentShape(Rectangle())
+                .onHover { isHovered = $0 }
+        }
     }
 }
 #endif

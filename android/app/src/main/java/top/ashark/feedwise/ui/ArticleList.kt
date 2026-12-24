@@ -1,6 +1,7 @@
 package top.ashark.feedwise.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -24,6 +25,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Circle
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudOff
@@ -32,6 +35,7 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -61,9 +65,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -74,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import top.ashark.feedwise.data.Article
@@ -253,6 +260,16 @@ private fun SwipeableRow(workspace: ReadingWorkspace, article: Article, isCompac
     val scope = rememberCoroutineScope()
     val offset = remember { Animatable(0f) }
     val threshold = with(LocalDensity.current) { 88.dp.toPx() }
+    val haptics = LocalHapticFeedback.current
+    val isArmed by remember { derivedStateOf { offset.value.absoluteValue >= threshold } }
+    // Felt at the point where letting go acts, in either direction.
+    LaunchedEffect(isArmed) {
+        if (offset.value != 0f) {
+            haptics.performHapticFeedback(
+                if (isArmed) HapticFeedbackType.GestureThresholdActivate else HapticFeedbackType.SegmentTick,
+            )
+        }
+    }
     val drag = rememberDraggableState { delta ->
         scope.launch { offset.snapTo((offset.value + delta).coerceIn(-threshold * 1.5f, threshold * 1.5f)) }
     }
@@ -270,16 +287,31 @@ private fun SwipeableRow(workspace: ReadingWorkspace, article: Article, isCompac
         val isRight by remember { derivedStateOf { offset.value > 0 } }
         val isMoving by remember { derivedStateOf { offset.value != 0f } }
         if (isMoving) {
+            val colors = MaterialTheme.colorScheme
+            val color by animateColorAsState(
+                if (!isArmed) colors.surfaceContainerHighest else if (isRight) colors.primary else Starred,
+            )
             Row(
-                Modifier.matchParentSize().background(if (isRight) MaterialTheme.colorScheme.primary else Starred)
-                    .padding(horizontal = 24.dp),
-                if (isRight) Arrangement.Start else Arrangement.End,
+                Modifier.matchParentSize().background(color).padding(horizontal = 24.dp),
+                Arrangement.spacedBy(8.dp, if (isRight) Alignment.Start else Alignment.End),
                 Alignment.CenterVertically,
             ) {
+                val tint = if (!isArmed) colors.onSurfaceVariant else if (isRight) colors.onPrimary else Color.Black
                 Icon(
-                    if (isRight) Icons.Outlined.Circle else Icons.Outlined.Star,
+                    when {
+                        isRight -> if (article.isRead) Icons.Filled.Circle else Icons.Outlined.Circle
+                        else -> if (article.isStarred) Icons.Outlined.StarOutline else Icons.Filled.Star
+                    },
                     null,
-                    tint = if (isRight) MaterialTheme.colorScheme.onPrimary else Color.White,
+                    tint = tint,
+                )
+                Text(
+                    when {
+                        isRight -> if (article.isRead) "未读" else "已读"
+                        else -> if (article.isStarred) "取消" else "星标"
+                    },
+                    color = tint,
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
         }

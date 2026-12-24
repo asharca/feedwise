@@ -456,8 +456,8 @@ struct MarketHistorySeriesDTO: Decodable, Identifiable {
 }
 
 struct MarketHistoryPointDTO: Decodable, Identifiable {
-    var id: String { t }
-    let t: String
+    var id: Date { t }
+    let t: Date
     let price: Double
     let priceUsd: Double
     let priceCny: Double

@@ -214,7 +214,7 @@ private fun HotRow(item: HotItem, onCreateRule: () -> Unit) {
         ) {
             Text(
                 "${item.rank}", Modifier.width(26.dp),
-                color = if (item.rank <= 3) Starred else colors.onSurfaceVariant,
+                color = if (item.rank <= 3) highlight else colors.onSurfaceVariant,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.End,
             )
@@ -225,7 +225,7 @@ private fun HotRow(item: HotItem, onCreateRule: () -> Unit) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         val style = MaterialTheme.typography.labelMedium
                         if (item.isNew) Text("新", color = colors.primary, style = style)
-                        if (delta > 0) Text("↑$delta", color = Rising, style = style)
+                        if (delta > 0) Text("↑$delta", color = rising, style = style)
                         if (!item.desc.isNullOrBlank()) {
                             Text(item.desc, color = colors.onSurfaceVariant, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }

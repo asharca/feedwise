@@ -35,8 +35,8 @@ function RangeBar({ ticker }: { ticker: TickerOverviewDto }) {
         </span>
         <span>{formatRawAmount(latest.rangeHigh, latest.currency)}</span>
       </div>
-      <div className="relative h-1.5 w-full rounded-full bg-muted">
-        <div className="absolute inset-y-0 left-0 right-0 rounded-full bg-gradient-to-r from-emerald-500/20 via-amber-500/25 to-rose-500/25" />
+      {/* No colors here: green and red already mean up and down on this card. */}
+      <div className="relative h-1 w-full rounded-full bg-muted">
         <div
           className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-background bg-foreground shadow-xs"
           style={{ left: `${pct}%` }}
@@ -114,7 +114,7 @@ export function MarketAssetCard({
               ? ` · MSRP ¥${asset.specs.msrpCny.toLocaleString("zh-CN")}`
               : typeof asset.specs.msrpUsd === "number"
                 ? ` · MSRP $${asset.specs.msrpUsd.toLocaleString("en-US")}`
-                : typeof asset.specs.unit === "string"
+                : typeof asset.specs.unit === "string" && asset.specs.unit !== asset.symbol
                   ? ` · ${asset.specs.unit}`
                   : ""}
           </p>

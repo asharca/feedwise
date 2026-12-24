@@ -142,7 +142,7 @@ export default function MarketPage() {
 
           {/* Filter & Display Toolbar */}
           <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-            <div className="flex flex-wrap items-center gap-2.5 overflow-x-auto pb-0.5">
+            <div className="min-w-0">
               <Segmented
                 value={category}
                 options={categoryOptions}

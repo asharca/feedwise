@@ -90,6 +90,7 @@ struct AIChatView: View {
                         Image(systemName: "arrow.up.circle.fill")
                             .font(.system(size: 30))
                     }
+                    .accessibilityLabel("发送")
                     .buttonStyle(.plain)
                     .foregroundStyle(Color.accentColor)
                     .disabled(isSending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -163,7 +164,7 @@ struct AIChatView: View {
                         ForEach(msg.activities) { act in
                             Label(act.label, systemImage: act.status == "ok" ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
                                 .font(.caption2)
-                                .foregroundStyle(act.status == "ok" ? Color.secondary : Color.orange)
+                                .foregroundStyle(act.status == "ok" ? Color.secondary : Color.fwWarning)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 4)
                                 .background(Color.fwTertiaryFill, in: Capsule())
@@ -172,7 +173,7 @@ struct AIChatView: View {
                 }
             }
 
-            Text(msg.content)
+            Text(isUser ? AttributedString(msg.content) : ChatMarkdown.render(msg.content))
                 .font(.body)
                 .textSelection(.enabled)
                 .foregroundStyle(isUser ? Color.white : Color.primary)

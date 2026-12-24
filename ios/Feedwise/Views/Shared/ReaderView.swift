@@ -98,7 +98,7 @@ struct ReaderView: View {
 
     private func errorBanner(_ message: String) -> some View {
         Banner {
-            Label(message, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange).lineLimit(2)
+            Label(message, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.fwWarning).lineLimit(2)
             Button { reader.dismissError() } label: { Image(systemName: "xmark") }
                 .buttonStyle(.borderless)
                 .accessibilityLabel("关闭提示")

@@ -63,15 +63,46 @@ function paramDefault(info: RouteParam | string | undefined): string {
   return info.default ?? "";
 }
 
-function NamespaceFilterButton({
+/** RSSHub's own categories, in the order they are offered. */
+const CATEGORY_LABELS: Record<string, string> = {
+  "social-media": "社交媒体",
+  "new-media": "新媒体",
+  "traditional-media": "传统媒体",
+  programming: "编程",
+  blog: "博客",
+  finance: "金融",
+  design: "设计",
+  multimedia: "影音",
+  picture: "图片",
+  live: "直播",
+  anime: "二次元",
+  game: "游戏",
+  bbs: "论坛",
+  reading: "阅读",
+  study: "学习",
+  journal: "学术期刊",
+  university: "高校",
+  government: "政务",
+  shopping: "购物",
+  travel: "出行",
+  sport: "体育",
+  forecast: "预警预报",
+  "program-update": "软件更新",
+  other: "其他",
+};
+
+function routeCategories(route: Route): string[] {
+  const known = route.categories?.filter((category) => category in CATEGORY_LABELS) ?? [];
+  return known.length > 0 ? known : ["other"];
+}
+
+function CategoryButton({
   label,
   active,
-  compact = false,
   onClick,
 }: {
   label: string;
   active: boolean;
-  compact?: boolean;
   onClick: () => void;
 }) {
   return (
@@ -80,10 +111,7 @@ function NamespaceFilterButton({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "border font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/60",
-        compact
-          ? "min-h-10 shrink-0 rounded-full px-3 text-xs"
-          : "min-h-10 w-full rounded-lg px-3 py-2 text-left text-sm",
+        "h-8 shrink-0 rounded-full border px-3 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60 max-md:h-10",
         active
           ? "border-primary/40 bg-primary/10 text-foreground"
           : "border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground",
@@ -172,9 +200,9 @@ function RouteCard({ route, baseUrl }: { route: Route; baseUrl: string }) {
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-medium text-foreground">{route.name}</span>
-            <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-              <span>{route.namespace}</span>
-              <code className="max-w-full truncate font-mono text-[11px]">{route.path}</code>
+            <span className="mt-0.5 flex items-center gap-x-2 text-xs text-muted-foreground">
+              <span className="max-w-1/2 shrink-0 truncate">{route.namespace}</span>
+              <code className="min-w-0 truncate font-mono text-[11px]">{route.path}</code>
             </span>
           </span>
           <ChevronDown
@@ -290,7 +318,7 @@ function RouteCard({ route, baseUrl }: { route: Route; baseUrl: string }) {
 
 export default function DiscoverPage() {
   const [search, setSearch] = useState("");
-  const [activeNs, setActiveNs] = useState<string | null>(null);
+  const [category, setCategory] = useState<string | null>(null);
 
   const routesQuery = useQuery({
     queryKey: queryKeys.discover.all,
@@ -307,26 +335,25 @@ export default function DiscoverPage() {
       : "加载 RSSHub 路由失败"
     : "";
 
-  const namespaces = useMemo(() => {
-    const ns = new Set<string>();
-    for (const route of Object.values(routes)) ns.add(route.namespace);
-    return [...ns].sort((a, b) => a.localeCompare(b));
+  const categories = useMemo(() => {
+    const present = new Set(Object.values(routes).flatMap(routeCategories));
+    return Object.keys(CATEGORY_LABELS).filter((key) => present.has(key));
   }, [routes]);
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();
     return Object.values(routes).filter((r) => {
-      const nsMatch = !activeNs || r.namespace === activeNs;
-      if (!nsMatch) return false;
+      if (category && !routeCategories(r).includes(category)) return false;
       if (!q) return true;
       return (
         r.name.toLowerCase().includes(q) ||
+        r.namespace.toLowerCase().includes(q) ||
         r.path.toLowerCase().includes(q) ||
         r.url?.toLowerCase().includes(q) ||
         r.description?.toLowerCase().includes(q)
       );
     });
-  }, [routes, search, activeNs]);
+  }, [routes, search, category]);
 
   return (
     <div className="flex h-full flex-col">
@@ -340,25 +367,6 @@ export default function DiscoverPage() {
       </header>
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <nav
-          aria-label="RSS 源命名空间"
-          className="hidden w-56 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border/60 p-2 scrollbar-thin 2xl:flex"
-        >
-          <NamespaceFilterButton
-            label="全部来源"
-            active={!activeNs}
-            onClick={() => setActiveNs(null)}
-          />
-          {namespaces.map((ns) => (
-            <NamespaceFilterButton
-              key={ns}
-              label={ns}
-              active={activeNs === ns}
-              onClick={() => setActiveNs(ns === activeNs ? null : ns)}
-            />
-          ))}
-        </nav>
-
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <div className="shrink-0 border-b border-border/60 px-4 py-3">
             <div className="mx-auto flex w-full max-w-6xl flex-col gap-2.5">
@@ -376,7 +384,7 @@ export default function DiscoverPage() {
                     classNames={{ input: "text-sm" }}
                   />
                 </div>
-                {!loading && !error && (
+                {(search.trim() || category) && !loading && !error && (
                   <span
                     aria-live="polite"
                     className="hidden shrink-0 text-xs tabular-nums text-muted-foreground sm:block"
@@ -386,26 +394,26 @@ export default function DiscoverPage() {
                 )}
               </div>
 
-              <nav
-                aria-label="按命名空间筛选"
-                className="flex gap-2 overflow-x-auto pb-0.5 scrollbar-thin 2xl:hidden"
-              >
-                <NamespaceFilterButton
-                  compact
-                  label="全部"
-                  active={!activeNs}
-                  onClick={() => setActiveNs(null)}
-                />
-                {namespaces.map((ns) => (
-                  <NamespaceFilterButton
-                    compact
-                    key={ns}
-                    label={ns}
-                    active={activeNs === ns}
-                    onClick={() => setActiveNs(ns === activeNs ? null : ns)}
+              {categories.length > 0 && (
+                <nav
+                  aria-label="按分类筛选"
+                  className="flex gap-1 overflow-x-auto scrollbar-hide md:flex-wrap"
+                >
+                  <CategoryButton
+                    label="全部"
+                    active={!category}
+                    onClick={() => setCategory(null)}
                   />
-                ))}
-              </nav>
+                  {categories.map((key) => (
+                    <CategoryButton
+                      key={key}
+                      label={CATEGORY_LABELS[key]}
+                      active={category === key}
+                      onClick={() => setCategory(key === category ? null : key)}
+                    />
+                  ))}
+                </nav>
+              )}
             </div>
           </div>
 
@@ -433,9 +441,7 @@ export default function DiscoverPage() {
               <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
                 <div>
                   <p className="text-sm font-medium text-foreground">未找到匹配的路由</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    试试其他关键词或切换来源分类。
-                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">试试其他关键词或切换分类。</p>
                 </div>
                 <Button
                   type="button"
@@ -443,7 +449,7 @@ export default function DiscoverPage() {
                   className="h-10 "
                   onClick={() => {
                     setSearch("");
-                    setActiveNs(null);
+                    setCategory(null);
                   }}
                 >
                   清除筛选

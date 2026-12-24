@@ -37,23 +37,20 @@ struct SettingsView: View {
                     if let last = syncEngine.lastSyncedAt {
                         LabeledContent("上次同步", value: last.formatted(date: .abbreviated, time: .shortened))
                     }
-                    LabeledContent("待提交离线操作", value: "\(pendingMutations.count)")
+                    if !pendingMutations.isEmpty {
+                        LabeledContent("待提交的离线操作", value: "\(pendingMutations.count)")
+                    }
                     Button {
                         Task { await syncEngine.sync(fullReset: true) }
                     } label: {
                         Label("全量重新同步", systemImage: "arrow.triangle.2.circlepath")
                     }
                     .disabled(syncEngine.isSyncing)
-                    Button(role: .destructive) {
-                        syncEngine.clearLocalCache()
-                        Task { await syncEngine.sync() }
-                    } label: {
-                        Label("清空本地缓存", systemImage: "trash")
-                    }
-                    .disabled(syncEngine.isSyncing)
+                    ClearCacheButton(syncEngine: syncEngine, pendingCount: pendingMutations.count)
+                        .disabled(syncEngine.isSyncing)
                 }
 
-                Section("热点推送与通知渠道") {
+                Section("通知") {
                     NavigationLink {
                         HotPushRulesView(apiClient: authManager.apiClient)
                     } label: {
@@ -62,7 +59,7 @@ struct SettingsView: View {
                     NavigationLink {
                         NotificationChannelsView(apiClient: authManager.apiClient)
                     } label: {
-                        Label("通知渠道（APNs / Bark / 机器人）", systemImage: "bell.and.waves.left.and.right")
+                        Label("推送与通知渠道", systemImage: "bell.and.waves.left.and.right")
                     }
                 }
 
@@ -85,7 +82,7 @@ struct SettingsView: View {
                                     .font(.subheadline.weight(.medium))
                                 Text("连续失败 \(feed.consecutiveFailures) 次 · \(feed.lastFetchError ?? "未知错误")")
                                     .font(.caption)
-                                    .foregroundStyle(.orange)
+                                    .foregroundStyle(Color.fwWarning)
                             }
                         }
                     }

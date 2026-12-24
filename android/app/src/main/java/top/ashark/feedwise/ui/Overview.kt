@@ -30,7 +30,7 @@ import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -134,7 +134,7 @@ fun OverviewScreen(graph: Graph, showsSelection: Boolean, onOpen: (Page) -> Unit
                 item { PageRow(Page.Reader(FeedDestination.Unread), Icons.Outlined.Inbox, feeds.sumOf { it.unreadCount }) }
                 item { PageRow(Page.Picks, Icons.Outlined.WbSunny) }
                 item { PageRow(Page.Reader(FeedDestination.All), Icons.AutoMirrored.Outlined.List) }
-                item { PageRow(Page.Reader(FeedDestination.Starred), Icons.Outlined.Star) }
+                item { PageRow(Page.Reader(FeedDestination.Starred), Icons.Outlined.StarOutline) }
                 items(mediaViews.filter { it.first in views }) { (view, icon) ->
                     PageRow(Page.Reader(FeedDestination.View(view)), icon)
                 }

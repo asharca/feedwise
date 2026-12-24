@@ -33,6 +33,7 @@ fun SettingsScreen(graph: Graph, onBack: () -> Unit) {
     val feeds by syncEngine.feeds.collectAsState(emptyList())
     val pending by syncEngine.pendingCount.collectAsState(0)
     var confirmsSignOut by remember { mutableStateOf(false) }
+    var confirmsClearing by remember { mutableStateOf(false) }
 
     Screen("设置", onBack) { padding ->
         Centered(Modifier.padding(padding).verticalScroll(rememberScrollState())) {
@@ -53,16 +54,9 @@ fun SettingsScreen(graph: Graph, onBack: () -> Unit) {
             SwitchRow("紧凑列表", graph.preferences.compactList, detail = "不显示摘要和图片") { graph.preferences.compactList = it }
 
             SectionTitle("同步")
-            InfoRow("待提交的离线操作", "$pending")
+            if (pending > 0) InfoRow("待提交的离线操作", "$pending")
             ActionRow("全量重新同步", enabled = !syncEngine.isSyncing) { graph.scope.launch { syncEngine.sync(fullReset = true) } }
-            ActionRow("清空本地缓存", enabled = !syncEngine.isSyncing) {
-                graph.scope.launch {
-                    // Edits not sent yet live in the cache too.
-                    syncEngine.flushMutations()
-                    syncEngine.clearCache()
-                    syncEngine.sync()
-                }
-            }
+            ActionRow("清空本地缓存", enabled = !syncEngine.isSyncing, isDestructive = true) { confirmsClearing = true }
 
             SectionTitle("订阅源健康")
             val failing = feeds.filter { it.consecutiveFailures > 0 }.sortedByDescending { it.consecutiveFailures }
@@ -76,6 +70,30 @@ fun SettingsScreen(graph: Graph, onBack: () -> Unit) {
             }
             ActionRow("退出登录", isDestructive = true) { confirmsSignOut = true }
         }
+    }
+    if (confirmsClearing) {
+        AlertDialog(
+            onDismissRequest = { confirmsClearing = false },
+            title = { Text("清空本地缓存？") },
+            text = {
+                Text(
+                    if (pending > 0) "文章会重新下载。还有 $pending 项离线操作没有提交，连不上服务器时会丢失。"
+                    else "文章会重新下载，已读和星标不受影响。",
+                )
+            },
+            dismissButton = { TextButton({ confirmsClearing = false }) { Text("取消") } },
+            confirmButton = {
+                TextButton({
+                    confirmsClearing = false
+                    graph.scope.launch {
+                        // Edits not sent yet live in the cache too.
+                        syncEngine.flushMutations()
+                        syncEngine.clearCache()
+                        syncEngine.sync()
+                    }
+                }) { Text("清空并重新同步", color = MaterialTheme.colorScheme.error) }
+            },
+        )
     }
     if (confirmsSignOut) {
         AlertDialog(

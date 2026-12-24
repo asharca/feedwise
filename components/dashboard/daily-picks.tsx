@@ -42,9 +42,14 @@ function LeadPick({ pick, onSelect }: { pick: DailyPick; onSelect: (id: string) 
       className="group flex w-full items-center gap-4 rounded-xl border border-border bg-card p-4 text-left transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring sm:p-5"
     >
       <div className="min-w-0 flex-1">
-        <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+        <div className="mb-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
           <span>{pick.feedTitle ?? "未知来源"}</span>
-          {time && <span>· {time}</span>}
+          {time && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums">{time}</span>
+            </>
+          )}
           {progressPct !== null && (
             <span
               aria-label={`阅读进度 ${progressPct}%`}

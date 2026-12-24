@@ -14,52 +14,22 @@ struct MarketView: View {
     private let categories = [("all", "全部"), ("crypto", "加密"), ("gpu", "显卡"), ("ram", "内存")]
     private let regions = [("all", "全部地区"), ("cn", "国内"), ("intl", "国际")]
 
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var isWide: Bool { sizeClass == .regular }
+    #else
+    private let isWide = true
+    #endif
+
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    Picker("类别", selection: $category) {
-                        ForEach(categories, id: \.0) { c in
-                            Text(c.1).tag(c.0)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .onChange(of: category) { _, _ in Task { await loadOverview() } }
-
-                    Picker("地区", selection: $region) {
-                        ForEach(regions, id: \.0) { r in
-                            Text(r.1).tag(r.0)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .onChange(of: region) { _, _ in Task { await loadOverview() } }
-                }
-
-                if let errorMessage {
-                    Section {
-                        Text(errorMessage)
-                            .font(.footnote)
-                            .foregroundStyle(.red)
-                    }
-                }
-
-                if isLoading && assets.isEmpty {
-                    ProgressView("加载行情中…")
-                        .frame(maxWidth: .infinity)
-                }
-
-                ForEach(assets) { asset in
-                    Button {
-                        selectedAsset = asset
-                    } label: {
-                        assetCard(asset)
-                    }
-                    .buttonStyle(.plain)
-                }
+            Group {
+                if isWide { grid } else { list }
             }
-            .fwInsetGroupedListStyle()
             .navigationTitle("行情")
             .refreshable { await loadOverview() }
+            .onChange(of: category) { Task { await loadOverview() } }
+            .onChange(of: region) { Task { await loadOverview() } }
             .sheet(item: $selectedAsset) { asset in
                 MarketHistorySheet(asset: asset, apiClient: apiClient)
                     #if os(macOS)
@@ -71,6 +41,75 @@ struct MarketView: View {
                     await loadOverview()
                 }
             }
+        }
+    }
+
+    private var list: some View {
+        List {
+            Section {
+                categoryPicker
+                regionPicker
+            }
+            status
+            ForEach(assets) { asset in
+                Button { selectedAsset = asset } label: { assetCard(asset) }
+                    .buttonStyle(.plain)
+            }
+        }
+        .fwInsetGroupedListStyle()
+    }
+
+    /// In a single column this wide, a name and its price would sit at opposite ends of the window.
+    private var grid: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 12) {
+                    categoryPicker.fixedSize()
+                    regionPicker.fixedSize()
+                }
+                .labelsHidden()
+                status
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: 300), spacing: 12, alignment: .top)],
+                    alignment: .leading,
+                    spacing: 12
+                ) {
+                    ForEach(assets) { asset in
+                        Button { selectedAsset = asset } label: {
+                            assetCard(asset)
+                                .padding(14)
+                                .background(Color.fwSecondaryBackground, in: RoundedRectangle(cornerRadius: 12))
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .padding(20)
+        }
+    }
+
+    private var categoryPicker: some View {
+        Picker("类别", selection: $category) {
+            ForEach(categories, id: \.0) { Text($0.1).tag($0.0) }
+        }
+        .pickerStyle(.segmented)
+    }
+
+    private var regionPicker: some View {
+        Picker("地区", selection: $region) {
+            ForEach(regions, id: \.0) { Text($0.1).tag($0.0) }
+        }
+        .pickerStyle(.segmented)
+    }
+
+    @ViewBuilder
+    private var status: some View {
+        if let errorMessage {
+            LoadFailure(message: errorMessage) { Task { await loadOverview() } }
+        } else if isLoading && assets.isEmpty {
+            ProgressView("加载行情中…")
+                .frame(maxWidth: .infinity)
         }
     }
 
@@ -91,7 +130,7 @@ struct MarketView: View {
                 if let spread = asset.cnUsSpreadPct {
                     Text(String(format: "价差 %+.1f%%", spread))
                         .font(.caption2.weight(.semibold))
-                        .foregroundStyle(spread >= 0 ? .orange : .green)
+                        .foregroundStyle(.secondary)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
                         .background(Color.fwTertiaryFill, in: Capsule())
@@ -105,7 +144,7 @@ struct MarketView: View {
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                         if let latest = ticker.latest {
-                            Text(formatPrice(latest.price, currency: latest.currency))
+                            Text(MarketPrice.text(latest.price, currency: latest.currency))
                                 .font(.title3.bold().monospacedDigit())
                         } else {
                             Text("暂无报价")
@@ -127,29 +166,27 @@ struct MarketView: View {
                         }
                         .chartXAxis(.hidden)
                         .chartYAxis(.hidden)
+                        // Starting at zero flattens every price into a straight line.
+                        .chartYScale(domain: .automatic(includesZero: false))
+                        .accessibilityHidden(true)
                         .frame(width: 72, height: 30)
                     }
 
                     if let change = ticker.latest?.change24hPct {
                         Text(String(format: "%+.2f%%", change))
                             .font(.caption.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(change >= 0 ? .green : .red)
+                            .foregroundStyle(change >= 0 ? Color.fwRising : Color.fwFalling)
                             .padding(.horizontal, 7)
                             .padding(.vertical, 3)
-                            .background((change >= 0 ? Color.green : Color.red).opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
+                            .background(
+                                (change >= 0 ? Color.fwRising : Color.fwFalling).opacity(0.12),
+                                in: RoundedRectangle(cornerRadius: 6)
+                            )
                     }
                 }
             }
         }
         .padding(.vertical, 4)
-    }
-
-    private func formatPrice(_ value: Double, currency: String) -> String {
-        let symbol = currency.uppercased() == "CNY" ? "¥" : "$"
-        if value >= 1000 {
-            return String(format: "%@%.0f", symbol, value)
-        }
-        return String(format: "%@%.2f", symbol, value)
     }
 
     private func loadOverview() async {
@@ -202,15 +239,32 @@ private struct MarketHistorySheet: View {
                     List {
                         ForEach(series) { s in
                             Section(s.label) {
-                                Chart(Array(s.points.enumerated()), id: \.offset) { idx, pt in
+                                Chart(s.points) { pt in
                                     LineMark(
-                                        x: .value("时间", idx),
+                                        x: .value("时间", pt.t),
                                         y: .value("USD", pt.priceUsd)
                                     )
                                     .foregroundStyle(Color.accentColor)
                                 }
+                                .chartYScale(domain: .automatic(includesZero: false))
+                                .chartYAxis {
+                                    AxisMarks { value in
+                                        AxisGridLine()
+                                        AxisValueLabel {
+                                            if let price = value.as(Double.self) {
+                                                Text(MarketPrice.text(price, currency: "USD"))
+                                            }
+                                        }
+                                    }
+                                }
                                 .frame(height: 180)
                                 .padding(.vertical, 6)
+                                if let low = s.points.map(\.priceUsd).min(), let high = s.points.map(\.priceUsd).max() {
+                                    Text("最低 \(MarketPrice.text(low, currency: "USD")) · 最高 \(MarketPrice.text(high, currency: "USD"))")
+                                        .font(.caption)
+                                        .monospacedDigit()
+                                        .foregroundStyle(.secondary)
+                                }
                             }
                         }
                     }

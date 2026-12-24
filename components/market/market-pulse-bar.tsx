@@ -18,7 +18,7 @@ export function MarketPulseBar({ fxRates, assets, onSelect }: MarketPulseBarProp
   );
 
   return (
-    <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+    <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide">
       {/* Live FX pill */}
       <div className="flex shrink-0 items-center gap-2.5 rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-[11px] tabular-nums">
         <span className="font-semibold text-muted-foreground">汇率</span>
