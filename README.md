@@ -10,7 +10,7 @@
 - RSS 2.0 / Atom / RDF / JSON Feed，OPML 导入导出
 - RSSHub 路由发现页，一键订阅
 - 任意网页：用 CSS 选择器把页面变成订阅源，保存前可预览
-- 热点：汇总国内外 43 个榜单，跨语言归并为事件，提供热度走势、报道时间线与关注推送
+- 热点：汇总国内外 50 个榜单，跨语言归并为事件，提供热度走势、报道时间线与关注推送
 - 抓取讲礼貌：ETag / Last-Modified 条件请求，遵守 `Cache-Control` 与 `Retry-After`，按订阅源发布节奏自适应轮询（15 分钟–24 小时），失败退避，单站点并发限制
 
 **阅读**
@@ -138,8 +138,10 @@ worker 可以水平扩容：订阅调度用 `FOR UPDATE SKIP LOCKED` 认领，�
 热榜独立于 RSS 文章，不写入文章表、不影响未读数。
 
 - 国内榜单上游由 `HOT_API_PROVIDER` 选择：`dailyhot`（默认，[DailyHotApi](https://github.com/imsyy/DailyHotApi)）或 `newsnow`（[newsnow](https://github.com/newsnext/newsnow)），地址为 `HOT_API_URL`；newsnow 未提供的榜单显示明确错误。
-- 海外榜单（BBC、纽约时报、Google 新闻与趋势、Hacker News、Yahoo! Japan、维基百科等 21 个）由 worker 直接抓取，不经过上述上游，运行环境需能访问这些站点。
-- 国内源 20 分钟、海外源 30 分钟刷新（维基百科 3 小时），连续失败按 2、4、8 倍退避；快照和 14 天未出现的条目自动清理。
+- 海外榜单（BBC、纽约时报、Google 新闻与趋势、Hacker News、X、Bluesky、Mastodon、Yahoo! Japan、维基百科等 28 个）由 worker 直接抓取，不经过上述上游，运行环境需能访问这些站点。
+- X 趋势取自第三方站点 [trends24](https://trends24.in)，只有关键词。Reddit 已于 2026 年 11 月关闭 RSS，匿名接口也不可用，因此未收录。
+- 「CVE 热议」按 [CIRCL](https://vulnerability.circl.lu) 统计的近几天社交平台、博客等渠道提及次数排名，另收录 The Hacker News 与 BleepingComputer 两家安全媒体。
+- 国内源 20 分钟、海外源 30 分钟刷新（CVE 热议 1 小时，维基百科 3 小时），连续失败按 2、4、8 倍退避；快照和 14 天未出现的条目自动清理。
 - 某个源暂时不可用时保留最后成功的榜单，其他源照常更新。
 - 「热点事件」把各榜单上报道同一件事的条目归为一个事件，热度按榜内名次、平台数与覆盖地区数计算。事件会跨榜单更新延续，合并时关注关系一并转移，14 天未上榜后清理。关注事件后可选择通知渠道，有新报道跟进时推送，最多每 30 分钟一次。
 - 热点规则（设置 → 规则，范围选「热点」）按事件匹配：任一平台的标题命中即可，热度门槛分不限、较热（默认）、很热。英文关键词按单词匹配，`AI` 不会命中 `said`。只在一个平台上榜的内容不会推送。

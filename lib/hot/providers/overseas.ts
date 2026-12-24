@@ -3,7 +3,8 @@ import { parseFeed } from "@/lib/feeds/parser";
 import { htmlToText } from "@/lib/utils";
 import type { ProviderEntry } from "./dailyhot";
 
-type Adapter = (load: (url: string) => Promise<Response>, now: Date) => Promise<ProviderEntry[]>;
+type Load = (url: string, init?: { method: string; body: string }) => Promise<Response>;
+type Adapter = (load: Load, now: Date) => Promise<ProviderEntry[]>;
 
 const LIMIT = 30;
 const USER_AGENT = "Mozilla/5.0 (compatible; Feedwise/1.0)";
@@ -142,6 +143,119 @@ const wikipedia: Adapter = async (load, now) => {
   return [];
 };
 
+/** X has no public trends API; trends24 lists them hourly, the latest hour first. */
+function xTrends(page: string): Adapter {
+  return async (load) => {
+    const { document } = parseHTML(await (await load(`https://trends24.in/${page}/`)).text());
+    const latest = document.querySelector(".trend-card__list");
+    return Array.from(latest?.querySelectorAll("li") ?? [])
+      .slice(0, LIMIT)
+      .flatMap((item) => {
+        const title = text(item.querySelector(".trend-link")?.textContent);
+        if (!title) return [];
+        const posts = Number(item.querySelector(".tweet-count")?.getAttribute("data-count"));
+        return [
+          { title, url: `https://x.com/search?q=${encodeURIComponent(title)}`, hot: posts || null },
+        ];
+      });
+  };
+}
+
+interface BlueskyTrends {
+  trends: Array<{ displayName: string; description?: string; link: string; postCount: number }>;
+}
+
+const bluesky: Adapter = async (load) => {
+  const response = await load(
+    "https://public.api.bsky.app/xrpc/app.bsky.unspecced.getTrends?limit=25",
+  );
+  const { trends } = (await response.json()) as BlueskyTrends;
+  return trends.map((trend) => ({
+    title: trend.displayName,
+    url: new URL(trend.link, "https://bsky.app").toString(),
+    desc: text(trend.description),
+    hot: trend.postCount,
+  }));
+};
+
+interface MastodonLink {
+  url: string;
+  title: string;
+  description: string;
+  language: string | null;
+  image: string | null;
+  /** One entry per day, today first. */
+  history: Array<{ accounts: string }>;
+}
+
+const mastodon: Adapter = async (load) => {
+  const response = await load("https://mastodon.social/api/v1/trends/links?limit=20");
+  const links = (await response.json()) as MastodonLink[];
+  // The board is declared English, which event clustering relies on.
+  return links.flatMap((link) => {
+    const title = text(link.title);
+    if (!title || !link.language?.startsWith("en")) return [];
+    return [
+      {
+        title,
+        url: link.url,
+        cover: link.image,
+        desc: text(link.description),
+        // Today's count alone would drop to zero at midnight UTC.
+        hot: link.history.slice(0, 2).reduce((sum, day) => sum + Number(day.accounts), 0),
+      },
+    ];
+  });
+};
+
+interface CveRecord {
+  containers?: {
+    cna?: {
+      title?: string;
+      affected?: Array<{ vendor?: string }>;
+      descriptions?: Array<{ lang: string; value: string }>;
+    };
+  };
+}
+
+/** Sightings older than this no longer count, or decade-old router bugs would lead forever. */
+const CVE_WINDOW_DAYS = 2;
+
+/** Vulnerabilities by how often CIRCL sees them mentioned on social networks, blogs and feeds. */
+const cve: Adapter = async (load, now) => {
+  const api = "https://vulnerability.circl.lu/api";
+  const from = new Date(now.getTime() - CVE_WINDOW_DAYS * 24 * 60 * 60_000)
+    .toISOString()
+    .slice(0, 10);
+  const ranking = (await (
+    await load(`${api}/stats/vulnerability/most_sighted?date_from=${from}&limit=${LIMIT}`)
+  ).json()) as Array<{ vulnerability: string; count: number }>;
+  if (!ranking.length) return [];
+  const details = (await (
+    await load(`${api}/vulnerability/bulk`, {
+      method: "POST",
+      body: JSON.stringify({ ids: ranking.map((entry) => entry.vulnerability) }),
+    })
+  ).json()) as { data: Array<{ id: string; vulnerability: CveRecord | null }> };
+  const records = new Map(details.data.map((entry) => [entry.id, entry.vulnerability]));
+  return ranking.map(({ vulnerability, count }) => {
+    const id = vulnerability.toUpperCase();
+    const cna = records.get(vulnerability)?.containers?.cna;
+    const desc = text(cna?.descriptions?.find((entry) => entry.lang.startsWith("en"))?.value);
+    const vendor = cna?.affected?.[0]?.vendor;
+    // Some vendors, Apple among them, publish without a title.
+    const untitled = [vendor === "n/a" ? null : vendor, desc?.split(". ")[0]]
+      .filter(Boolean)
+      .join(": ");
+    return {
+      title: `${id} ${text(cna?.title) ?? untitled}`.trim(),
+      url: `https://vulnerability.circl.lu/vuln/${id}`,
+      desc,
+      hot: count,
+    };
+  });
+};
+
 const ADAPTERS: Record<string, Adapter> = {
   bbc: feed("https://feeds.bbci.co.uk/news/world/rss.xml"),
   nytimes: feed("https://rss.nytimes.com/services/xml/rss/nyt/MostViewed.xml"),
@@ -159,6 +273,13 @@ const ADAPTERS: Record<string, Adapter> = {
   lobsters,
   producthunt: feed("https://www.producthunt.com/feed"),
   hatena: feed("https://b.hatena.ne.jp/hotentry.rss"),
+  cve,
+  thehackernews: feed("https://feeds.feedburner.com/TheHackersNews"),
+  bleepingcomputer: feed("https://www.bleepingcomputer.com/feed/"),
+  "x-us": xTrends("united-states"),
+  "x-jp": xTrends("japan"),
+  bluesky,
+  mastodon,
   "google-trends-us": googleTrends("US"),
   "google-trends-gb": googleTrends("GB"),
   "google-trends-jp": googleTrends("JP"),
@@ -177,9 +298,13 @@ export function fetchOverseasHotSource(
   now = new Date(),
 ): Promise<ProviderEntry[]> {
   const signal = AbortSignal.timeout(timeoutMs);
-  return ADAPTERS[key](async (url) => {
+  return ADAPTERS[key](async (url, init) => {
     const response = await fetchImpl(url, {
-      headers: { "User-Agent": USER_AGENT },
+      ...init,
+      headers: {
+        "User-Agent": USER_AGENT,
+        ...(init && { "Content-Type": "application/json" }),
+      },
       signal,
       cache: "no-store",
     });

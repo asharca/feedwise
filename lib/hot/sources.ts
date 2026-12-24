@@ -60,6 +60,18 @@ function googleTrends(geo: string, country: string, region: HotRegion, lang: Hot
   );
 }
 
+function xTrends(country: string, region: HotRegion, lang: HotLang, page: string) {
+  return overseas(
+    `x-${region}`,
+    `X 趋势 ${country}`,
+    "community",
+    region,
+    lang,
+    `https://trends24.in/${page}/`,
+    { identity: "title", keywords: true },
+  );
+}
+
 // Display order is intentional. Temporarily unavailable upstreams stay visible.
 export const HOT_SOURCES: readonly HotSource[] = [
   source("thepaper", "澎湃新闻", "news", "https://www.thepaper.cn"),
@@ -102,6 +114,32 @@ export const HOT_SOURCES: readonly HotSource[] = [
   overseas("hackernews", "Hacker News", "tech", "us", "en", "https://news.ycombinator.com"),
   overseas("lobsters", "Lobsters", "tech", "us", "en", "https://lobste.rs"),
   overseas("producthunt", "Product Hunt", "tech", "us", "en", "https://www.producthunt.com"),
+  overseas("cve", "CVE 热议", "tech", "global", "en", "https://vulnerability.circl.lu", {
+    intervalMinutes: 60,
+  }),
+  overseas("thehackernews", "The Hacker News", "tech", "us", "en", "https://thehackernews.com", {
+    chronological: true,
+  }),
+  overseas(
+    "bleepingcomputer",
+    "BleepingComputer",
+    "tech",
+    "us",
+    "en",
+    "https://www.bleepingcomputer.com",
+    { chronological: true },
+  ),
+  xTrends("美国", "us", "en", "united-states"),
+  xTrends("日本", "jp", "ja", "japan"),
+  overseas("bluesky", "Bluesky 热议", "community", "global", "en", "https://bsky.app"),
+  overseas(
+    "mastodon",
+    "Mastodon 热链",
+    "community",
+    "global",
+    "en",
+    "https://mastodon.social/explore/links",
+  ),
   overseas("hatena", "Hatena 热门", "community", "jp", "ja", "https://b.hatena.ne.jp/hotentry/all"),
   googleTrends("US", "美国", "us", "en"),
   googleTrends("GB", "英国", "gb", "en"),

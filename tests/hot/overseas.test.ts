@@ -90,6 +90,78 @@ describe("overseas hot sources", () => {
     ]);
   });
 
+  it("ranks recently discussed CVEs and names those published without a title", async () => {
+    const api = "https://vulnerability.circl.lu/api";
+    const fetcher = upstream({
+      [`${api}/stats/vulnerability/most_sighted?date_from=2026-12-20&limit=30`]: [
+        { vulnerability: "cve-2026-114015", count: 33 },
+        { vulnerability: "cve-2026-2", count: 20 },
+        { vulnerability: "cve-2026-3", count: 10 },
+      ],
+      [`${api}/vulnerability/bulk`]: {
+        data: [
+          { id: "cve-2026-3", vulnerability: null },
+          {
+            id: "cve-2026-114015",
+            vulnerability: {
+              containers: {
+                cna: {
+                  affected: [{ vendor: "Apple" }],
+                  descriptions: [{ lang: "en", value: "A certificate issue. Fixed in 27.3.1." }],
+                },
+              },
+            },
+          },
+          {
+            id: "cve-2026-2",
+            vulnerability: { containers: { cna: { title: "Sandbox escape" } } },
+          },
+        ],
+      },
+    });
+    const entries = await fetchOverseasHotSource("cve", fetcher, 5000, now);
+    expect(entries.map((entry) => [entry.title, entry.hot])).toEqual([
+      ["CVE-2026-114015 Apple: A certificate issue", 33],
+      ["CVE-2026-2 Sandbox escape", 20],
+      ["CVE-2026-3", 10],
+    ]);
+    expect(entries[0].url).toBe("https://vulnerability.circl.lu/vuln/CVE-2026-114015");
+    expect(JSON.parse(String(fetcher.mock.calls[1][1]?.body)).ids).toHaveLength(3);
+  });
+
+  it("takes only the latest hour of X trends, with or without a post count", async () => {
+    const list = (...items: string[]) => `<ol class=trend-card__list>${items.join("")}</ol>`;
+    const trend = (name: string, count: string) =>
+      `<li><span class=trend-name><a href="https://twitter.com/search?q=x" class=trend-link>${name}</a><span class=tweet-count data-count=${count}></span></span></li>`;
+    const fetcher = upstream({
+      "https://trends24.in/united-states/": `<!DOCTYPE html><html><body>
+        ${list(trend("#AEW &amp; more", "18228"), trend("Knicks", '""'))}${list(trend("Old", "9"))}</body></html>`,
+    });
+    expect(await fetchOverseasHotSource("x-us", fetcher, 5000, now)).toEqual([
+      { title: "#AEW & more", url: "https://x.com/search?q=%23AEW%20%26%20more", hot: 18228 },
+      { title: "Knicks", url: "https://x.com/search?q=Knicks", hot: null },
+    ]);
+  });
+
+  it("keeps Mastodon's English links and counts sharers across midnight", async () => {
+    const link = (title: string, language: string) => ({
+      title,
+      language,
+      url: `https://example.com/${title}`,
+      description: "",
+      image: null,
+      history: [{ accounts: "1" }, { accounts: "40" }, { accounts: "500" }],
+    });
+    const fetcher = upstream({
+      "https://mastodon.social/api/v1/trends/links?limit=20": [
+        link("Nachricht", "de"),
+        link("News", "en"),
+      ],
+    });
+    const entries = await fetchOverseasHotSource("mastodon", fetcher, 5000, now);
+    expect(entries.map((entry) => [entry.title, entry.hot])).toEqual([["News", 41]]);
+  });
+
   it("reports HTTP errors and empty boards as failures, without the domestic upstream", async () => {
     const deps = { baseUrl: "http://hot" };
     await expect(fetchHotSource("bbc", { ...deps, fetch: upstream({}) })).rejects.toThrow(
