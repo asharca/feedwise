@@ -12,6 +12,8 @@ export interface HotSource extends HotSourceInfo {
   keywords: boolean;
   /** Listed newest first, so moving up the list says nothing about popularity. */
   chronological: boolean;
+  /** Rules that name this board also alert on entries no other board has. */
+  standalone: boolean;
 }
 
 function source(
@@ -32,6 +34,7 @@ function source(
     identity: "url",
     keywords: false,
     chronological: false,
+    standalone: false,
     ...options,
   };
 }
@@ -116,6 +119,7 @@ export const HOT_SOURCES: readonly HotSource[] = [
   overseas("producthunt", "Product Hunt", "tech", "us", "en", "https://www.producthunt.com"),
   overseas("cve", "CVE 热议", "tech", "global", "en", "https://vulnerability.circl.lu", {
     intervalMinutes: 60,
+    standalone: true,
   }),
   overseas("thehackernews", "The Hacker News", "tech", "us", "en", "https://thehackernews.com", {
     chronological: true,

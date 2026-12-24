@@ -1,6 +1,11 @@
-import { previewArticles, readHotEventSubjects } from "@/lib/db/queries/rules";
+import {
+  previewArticles,
+  readHotEventSubjects,
+  readStandaloneSubjects,
+} from "@/lib/db/queries/rules";
 import { eventSummary } from "@/lib/hot/event-message";
-import { compileEventRule, compileRule, type RuleSubject } from "./evaluate";
+import { compileRule, type RuleSubject } from "./evaluate";
+import { compileHotRule, standaloneSources } from "./hot";
 import type { RuleInput } from "./validation";
 
 export async function previewRule(
@@ -16,14 +21,18 @@ export async function previewRule(
   }> = [];
   if (!input.conditions.length) return { matches };
   if (input.scope === "hot") {
-    const test = compileEventRule(input.conditions, input.matchMode);
-    for (const event of await readHotEventSubjects()) {
-      if (event.score < input.minHeat || !test(event.reports)) continue;
+    const test = compileHotRule(input);
+    const [events, entries] = await Promise.all([
+      readHotEventSubjects(),
+      readStandaloneSubjects(standaloneSources(input.conditions)),
+    ]);
+    for (const event of [...events, ...entries]) {
+      if (!test(event)) continue;
       matches.push({
         id: event.id,
         title: event.title,
         source: eventSummary(event),
-        url: `/hot/events/${event.id}`,
+        url: "entry" in event ? event.entry.url : `/hot/events/${event.id}`,
         at: event.lastSeenAt.toISOString(),
       });
       if (matches.length === 20) break;

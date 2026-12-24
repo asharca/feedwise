@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   articles,
@@ -6,6 +6,8 @@ import {
   hotEventItems,
   hotEvents,
   hotItems,
+  hotRanks,
+  hotSnapshots,
   notificationChannels,
   ruleHotHits,
   rules,
@@ -17,6 +19,7 @@ import {
 import type { RuleAction } from "@/lib/db/schema-types";
 import type { ArticleState, TagAssignment } from "@/lib/rules/plan";
 import type { RuleInput } from "@/lib/rules/validation";
+import { latestHotSnapshots } from "./hot";
 
 type RuleRow = typeof rules.$inferSelect;
 /** The user's own rules; the automatic one is managed through auto_rules. */
@@ -183,6 +186,58 @@ export async function readHotEventSubjects() {
     }
   }
   return [...events.values()];
+}
+
+/** What these boards list right now that is not part of a current event, best ranked first. */
+export async function readStandaloneSubjects(sourceKeys: string[]) {
+  if (!sourceKeys.length) return [];
+  const snapshots = await latestHotSnapshots(sourceKeys);
+  if (!snapshots.length) return [];
+  const rows = await db
+    .select({
+      id: hotItems.id,
+      title: hotItems.title,
+      url: hotItems.url,
+      content: hotItems.desc,
+      hotSource: hotItems.sourceKey,
+      rank: hotRanks.rank,
+      lastSeenAt: hotSnapshots.capturedAt,
+    })
+    .from(hotRanks)
+    .innerJoin(hotSnapshots, eq(hotSnapshots.id, hotRanks.snapshotId))
+    .innerJoin(hotItems, eq(hotItems.id, hotRanks.itemId))
+    .leftJoin(
+      hotEventItems,
+      and(eq(hotEventItems.itemId, hotItems.id), isNotNull(hotEventItems.rank)),
+    )
+    .where(
+      and(
+        inArray(
+          hotRanks.snapshotId,
+          snapshots.map((snapshot) => snapshot.id),
+        ),
+        isNull(hotEventItems.itemId),
+      ),
+    )
+    .orderBy(asc(hotRanks.rank), asc(hotItems.sourceKey));
+  return rows.map(({ id, rank, lastSeenAt, ...report }) => ({
+    id,
+    title: report.title,
+    score: 0,
+    lastSeenAt,
+    reports: [report],
+    entry: { rank, url: report.url, desc: report.content },
+  }));
+}
+
+/** Like claimHotEvents, for entries outside events; shares its record of what was alerted. */
+export async function claimHotItems(ruleId: string, itemIds: string[]) {
+  const claimed = await db
+    .insert(ruleHotHits)
+    .values(itemIds.map((itemId) => ({ ruleId, itemId })))
+    .onConflictDoNothing()
+    .returning({ itemId: ruleHotHits.itemId });
+  return claimed.map((row) => row.itemId);
 }
 
 /** Record the events this rule has not alerted on yet and return their IDs. */

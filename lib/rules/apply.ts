@@ -1,15 +1,17 @@
 import {
   claimHotEvents,
+  claimHotItems,
   enabledHotRules,
   newArticleSubjects,
   readHotEventSubjects,
+  readStandaloneSubjects,
   subscriberRules,
   writeArticleActions,
 } from "@/lib/db/queries/rules";
 import { enqueueFullText } from "@/lib/jobs/queues/fulltext";
 import { enqueueNotification } from "@/lib/jobs/queues/notify";
 import { ruleEventsMessage } from "@/lib/hot/event-message";
-import { compileEventRule } from "./evaluate";
+import { compileHotRule, standaloneSources } from "./hot";
 import { notifyChannels, planArticles } from "./plan";
 
 function readerUrl() {
@@ -37,26 +39,29 @@ export async function applyRulesToNewArticles(feedId: string, articleIds: string
   }
 }
 
-/** Alert on events that match a rule and are hot enough, once per rule and event. */
+/**
+ * Alert on events that match a rule and are hot enough, and on single entries of
+ * the standalone boards it names, once per rule and event or entry.
+ */
 export async function applyRulesToHotEvents(): Promise<void> {
   try {
     const rules = await enabledHotRules();
     if (!rules.length) return;
-    const events = await readHotEventSubjects();
+    const sources = new Set(rules.flatMap((rule) => standaloneSources(rule.conditions)));
+    const [events, entries] = await Promise.all([
+      readHotEventSubjects(),
+      readStandaloneSubjects([...sources]),
+    ]);
     for (const rule of rules) {
       try {
-        const matches = compileEventRule(rule.conditions, rule.matchMode);
-        const hits = events.filter(
-          (event) => event.score >= rule.minHeat && matches(event.reports),
-        );
-        if (!hits.length) continue;
-        const claimed = new Set(
-          await claimHotEvents(
-            rule.id,
-            hits.map((event) => event.id),
-          ),
-        );
-        const fresh = hits.filter((event) => claimed.has(event.id));
+        const matches = compileHotRule(rule);
+        const eventIds = events.filter(matches).map((event) => event.id);
+        const entryIds = entries.filter(matches).map((entry) => entry.id);
+        const claimed = new Set([
+          ...(eventIds.length ? await claimHotEvents(rule.id, eventIds) : []),
+          ...(entryIds.length ? await claimHotItems(rule.id, entryIds) : []),
+        ]);
+        const fresh = [...events, ...entries].filter(({ id }) => claimed.has(id));
         if (!fresh.length) continue;
         const message = ruleEventsMessage(rule.name, fresh);
         await Promise.all(

@@ -13,6 +13,8 @@ vi.mock("@/lib/db/queries/rules", () => ({
   enabledHotRules: vi.fn(),
   readHotEventSubjects: vi.fn(),
   claimHotEvents: vi.fn(),
+  readStandaloneSubjects: vi.fn(),
+  claimHotItems: vi.fn(),
 }));
 vi.mock("@/lib/jobs/queues/fulltext", () => ({ enqueueFullText: vi.fn() }));
 vi.mock("@/lib/jobs/queues/notify", () => ({ enqueueNotification: vi.fn() }));
@@ -49,7 +51,18 @@ const event = (id: string, score: number, title: string) => ({
     },
   ],
 });
-beforeEach(() => vi.resetAllMocks());
+const cveEntry = (id: string, title: string) => ({
+  id,
+  title,
+  score: 0,
+  lastSeenAt: new Date(),
+  reports: [{ title, url: `https://cve.example/${id}`, content: "Details", hotSource: "cve" }],
+  entry: { rank: 6, url: `https://cve.example/${id}`, desc: "Details" },
+});
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(queries.readStandaloneSubjects).mockResolvedValue([]);
+});
 afterEach(() => vi.restoreAllMocks());
 
 describe("ingest integration", () => {
@@ -92,6 +105,54 @@ describe("ingest integration", () => {
     expect(vi.mocked(enqueueNotification).mock.calls[0][0].message.title).toBe(
       "「today」有 2 个热点",
     );
+  });
+
+  it("pushes entries only the CVE board has, but only for rules that name the board", async () => {
+    const named: typeof rule = {
+      ...rule,
+      id: "cve-rule",
+      conditions: [
+        { field: "hotSource", op: "equals", value: "cve" },
+        { field: "title", op: "contains", value: "Apple" },
+      ],
+    };
+    const keywordOnly: typeof rule = {
+      ...rule,
+      id: "keyword",
+      minHeat: 0,
+      conditions: [{ field: "title", op: "contains", value: "Apple" }],
+    };
+    vi.mocked(queries.enabledHotRules).mockResolvedValue([named, keywordOnly]);
+    vi.mocked(queries.readHotEventSubjects).mockResolvedValue([]);
+    vi.mocked(queries.readStandaloneSubjects).mockResolvedValue([
+      cveEntry("a", "CVE-2026-114015 Apple: TLS"),
+      cveEntry("b", "CVE-2026-2 Samba"),
+    ]);
+    vi.mocked(queries.claimHotItems).mockResolvedValueOnce(["a"]).mockResolvedValueOnce([]);
+    await applyRulesToHotEvents();
+    await applyRulesToHotEvents();
+    expect(queries.readStandaloneSubjects).toHaveBeenCalledWith(["cve"]);
+    expect(vi.mocked(queries.claimHotItems).mock.calls).toEqual([
+      ["cve-rule", ["a"]],
+      ["cve-rule", ["a"]],
+    ]);
+    expect(enqueueNotification).toHaveBeenCalledOnce();
+    expect(vi.mocked(enqueueNotification).mock.calls[0][0].message).toMatchObject({
+      title: "CVE-2026-114015 Apple: TLS",
+      body: "CVE 热议第 6 位\nDetails",
+      url: "https://cve.example/a",
+    });
+  });
+
+  it("ignores the heat threshold for an event the named CVE board reports", async () => {
+    const conditions = [{ field: "hotSource" as const, op: "equals" as const, value: "cve" }];
+    vi.mocked(queries.enabledHotRules).mockResolvedValue([{ ...rule, minHeat: 40, conditions }]);
+    const cold = event("cold", 12, "CVE-2026-1");
+    cold.reports[0].hotSource = "cve";
+    vi.mocked(queries.readHotEventSubjects).mockResolvedValue([cold]);
+    vi.mocked(queries.claimHotEvents).mockResolvedValue(["cold"]);
+    await applyRulesToHotEvents();
+    expect(enqueueNotification).toHaveBeenCalledOnce();
   });
 
   it("passes matching persisted IDs to the article state writer and full-text queue", async () => {

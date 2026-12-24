@@ -43,6 +43,7 @@ import type { HotBoard } from "@/lib/hot/types";
 import { apiFetch } from "@/lib/query/api";
 import { queryKeys } from "@/lib/query/keys";
 import { DEFAULT_MIN_HEAT, HEAT_LEVELS } from "@/lib/rules/heat";
+import { standaloneSources } from "@/lib/rules/hot";
 import { cn } from "@/lib/utils";
 import { SelectField } from "@/components/ui/select";
 
@@ -325,6 +326,11 @@ function RuleEditorForm({ rule, onClose }: RuleEditorFormProps) {
                 `热度达到 ${minHeat} 才推送`}
               。每个事件只推送一次。
             </p>
+            {standaloneSources(conditions).length > 0 && (
+              <p className="text-[11px] text-muted-foreground">
+                「CVE 热议」的条目不受门槛限制，只在该榜出现也会推送。
+              </p>
+            )}
           </div>
         )}
 
