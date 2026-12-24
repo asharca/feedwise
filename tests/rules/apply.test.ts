@@ -51,13 +51,13 @@ const event = (id: string, score: number, title: string) => ({
     },
   ],
 });
-const cveEntry = (id: string, title: string) => ({
+const cveEntry = (id: string, title: string, rank = 6) => ({
   id,
   title,
   score: 0,
   lastSeenAt: new Date(),
   reports: [{ title, url: `https://cve.example/${id}`, content: "Details", hotSource: "cve" }],
-  entry: { rank: 6, url: `https://cve.example/${id}`, desc: "Details" },
+  entry: { rank, url: `https://cve.example/${id}`, desc: "Details" },
 });
 beforeEach(() => {
   vi.resetAllMocks();
@@ -142,6 +142,28 @@ describe("ingest integration", () => {
       body: "CVE 热议第 6 位\nDetails",
       url: "https://cve.example/a",
     });
+  });
+
+  it("limits automatic rules to the board's top ten and entries about the user's interests", async () => {
+    const auto: typeof rule = {
+      ...rule,
+      auto: true,
+      matchMode: "any",
+      conditions: [
+        { field: "title", op: "contains", value: "Grafana" },
+        { field: "hotSource", op: "equals", value: "cve" },
+      ],
+    };
+    vi.mocked(queries.enabledHotRules).mockResolvedValue([auto]);
+    vi.mocked(queries.readHotEventSubjects).mockResolvedValue([]);
+    vi.mocked(queries.readStandaloneSubjects).mockResolvedValue([
+      cveEntry("tenth", "CVE-2026-1 Samba", 10),
+      cveEntry("eleventh", "CVE-2026-2 Router", 11),
+      cveEntry("interest", "CVE-2026-3 Grafana", 25),
+    ]);
+    vi.mocked(queries.claimHotItems).mockResolvedValue([]);
+    await applyRulesToHotEvents();
+    expect(queries.claimHotItems).toHaveBeenCalledExactlyOnceWith("r", ["tenth", "interest"]);
   });
 
   it("ignores the heat threshold for an event the named CVE board reports", async () => {

@@ -11,6 +11,7 @@ import {
   usersWithStaleAutoRules,
 } from "@/lib/db/queries/interests";
 import type { AutoRuleKind } from "@/lib/db/schema-types";
+import { HOT_SOURCES } from "@/lib/hot/sources";
 import { matchAssets, unusualMovePct } from "./assets";
 import { extractKeywords } from "./keywords";
 
@@ -19,6 +20,8 @@ const DAY = 24 * HOUR;
 /** Interests drift; older reading no longer counts. */
 const HISTORY = 90 * DAY;
 const HEADLINES = 10_000;
+/** Boards whose entries matter without a second platform; included until removed. */
+const BOARDS = HOT_SOURCES.filter((source) => source.standalone);
 
 /** Derive the user's interests again and rewrite the rules built on them. */
 export async function refreshAutoRules(userId: string, kinds: AutoRuleKind[] = ["hot", "market"]) {
@@ -30,7 +33,20 @@ export async function refreshAutoRules(userId: string, kinds: AutoRuleKind[] = [
       return saveInterests(
         userId,
         "hot",
-        (excluded) => extractKeywords(reads, headlines, excluded),
+        (excluded) => [
+          // As a keyword, "CVE" would match every entry of the board and not just its top.
+          ...extractKeywords(
+            reads,
+            headlines,
+            new Set([...excluded, ...BOARDS.map(({ key }) => key)]),
+          ),
+          ...BOARDS.filter(({ key }) => !excluded.has(key)).map(({ key, name }) => ({
+            value: key,
+            label: name,
+            reads: 0,
+            board: true as const,
+          })),
+        ],
         new Map(),
       );
     },

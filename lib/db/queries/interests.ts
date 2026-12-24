@@ -169,11 +169,11 @@ async function writeHotRule(tx: Tx, row: AutoRule) {
     name: "兴趣推送",
     enabled: row.enabled && row.channelIds.length > 0 && row.interests.length > 0,
     minHeat: row.minHeat,
-    conditions: row.interests.map(({ value }) => ({
-      field: "title" as const,
-      op: "contains" as const,
-      value,
-    })),
+    conditions: row.interests.map(({ value, board }) =>
+      board
+        ? { field: "hotSource" as const, op: "equals" as const, value }
+        : { field: "title" as const, op: "contains" as const, value },
+    ),
     actions: [{ type: "notify" as const, channelIds: row.channelIds }],
     updatedAt: new Date(),
   };

@@ -19,13 +19,14 @@ import type { AutoRuleDto } from "@/lib/interests/dto";
 import { apiFetch } from "@/lib/query/api";
 import { queryKeys } from "@/lib/query/keys";
 import { HEAT_LEVELS } from "@/lib/rules/heat";
+import { AUTO_BOARD_RANKS } from "@/lib/rules/hot";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 const KINDS: Record<AutoRuleKind, { title: string; description: string; empty: string }> = {
   hot: {
     title: "热点",
-    description: "事件标题命中下面任一关键词、并且够热时推送，每个事件只推一次",
+    description: `事件标题命中下面任一关键词、并且够热时推送；CVE 热议前 ${AUTO_BOARD_RANKS} 位或命中关键词的漏洞直接推送。每个事件只推一次`,
     empty: "阅读记录还不够。同一话题读过 3 篇以上才会出现在这里。",
   },
   market: {
@@ -35,7 +36,8 @@ const KINDS: Record<AutoRuleKind, { title: string; description: string; empty: s
   },
 };
 
-function evidence({ reads, visits }: AutoRuleInterest) {
+function evidence({ reads, visits, board }: AutoRuleInterest) {
+  if (board) return `前 ${AUTO_BOARD_RANKS} 位`;
   return [reads > 0 && `读过 ${reads} 篇`, visits && `看过 ${visits} 次`]
     .filter(Boolean)
     .join("，");
@@ -113,9 +115,10 @@ export function AutoRulesSection() {
                 />
               </div>
 
-              {rule.interests.length === 0 ? (
+              {rule.interests.every((interest) => interest.board) && (
                 <p className="text-xs text-muted-foreground">{empty}</p>
-              ) : (
+              )}
+              {rule.interests.length > 0 && (
                 <ul className="flex flex-wrap gap-1.5">
                   {rule.interests.map((interest) => (
                     <li
