@@ -6,16 +6,36 @@ import Observation
 final class DeepLinkRouter {
     static let shared = DeepLinkRouter()
 
-    var pendingHotSourceKey: String?
-    var pendingHotURL: URL?
-    var showHotPushRules: Bool = false
+    enum HotDestination: Equatable {
+        case boards(source: String?, url: URL?, rules: Bool)
+        case radar(UUID?)
+    }
 
-    /// Set by the workspace, which does the navigating. Hot links also leave a pending value for their page.
-    @ObservationIgnored var linkHandler: ((FeedwiseDeepLink) -> Void)?
+    var hotDestination: HotDestination = .boards(source: nil, url: nil, rules: false) {
+        didSet { presentationID = UUID() }
+    }
+    private(set) var presentationID = UUID()
+    @ObservationIgnored private var consumedID: UUID?
+
+    func consumePresentation() -> Bool {
+        guard consumedID != presentationID else { return false }
+        consumedID = presentationID
+        return true
+    }
+
+    @ObservationIgnored private var pending: FeedwiseDeepLink?
+    @ObservationIgnored var linkHandler: ((FeedwiseDeepLink) -> Void)? {
+        didSet {
+            if let linkHandler, let pending {
+                self.pending = nil
+                linkHandler(pending)
+            }
+        }
+    }
 
     func handle(_ url: URL) {
         guard let link = FeedwiseDeepLink.parse(url) else { return }
-        linkHandler?(link)
+        if let linkHandler { linkHandler(link) } else { pending = link }
     }
 
     func handleNotificationUserInfo(_ userInfo: [AnyHashable: Any]) {
@@ -25,7 +45,7 @@ final class DeepLinkRouter {
                 return
             }
             if let urlStr = feedwise["url"] as? String, let url = URL(string: urlStr) {
-                linkHandler?(.hot(sourceKey: nil, url: url))
+                handle(FeedwiseDeepLink.hot(sourceKey: nil, url: url).url)
                 return
             }
         }

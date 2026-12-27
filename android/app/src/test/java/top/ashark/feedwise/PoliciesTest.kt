@@ -15,7 +15,6 @@ import top.ashark.feedwise.reading.ReadProgress
 import top.ashark.feedwise.reading.ReaderColors
 import top.ashark.feedwise.reading.ReaderDocument
 import top.ashark.feedwise.reading.ReaderHtml
-import top.ashark.feedwise.system.Keyword
 import top.ashark.feedwise.system.SpeechPlayer
 
 @RunWith(RobolectricTestRunner::class)
@@ -46,13 +45,13 @@ class PoliciesTest {
     }
 
     @Test
-    fun `short Latin keywords match whole words only`() {
-        for (text in listOf("AI 大模型", "谈谈AI的未来", "two AIs met", "Open AI!")) assertTrue(text, Keyword("ai").isIn(text))
-        for (text in listOf("he said so", "Ukraine", "Eastwood")) assertFalse(text, Keyword("AI").isIn(text))
-        assertTrue(Keyword("RTX").isIn("RTX5090 发布"))
-        assertTrue(Keyword("open").isIn("OpenAI"))
-        assertTrue(Keyword("模型").isIn("大模型"))
-        assertTrue(Keyword("C++").isIn("学习 c++ 26"))
+    fun `radar notifications require a complete batch and preserve event URLs`() {
+        val link = DeepLink.Radar("12345678-1234-4321-a321-123456789abc")
+        assertEquals(link, DeepLink.parse(link.toUri()))
+        assertNull(DeepLink.parse("feedwise://radar/1-2-3-4-5".toUri()))
+        assertNull(DeepLink.parse("${link.toUri()}/extra".toUri()))
+        val event = DeepLink.Hot(null, "https://example.com/hot/events/1?q=a+b&n=2")
+        assertEquals(event, DeepLink.parse(event.toUri()))
     }
 
     @Test

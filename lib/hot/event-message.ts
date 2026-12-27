@@ -36,7 +36,7 @@ export function followMessage(
     title: `${event.title}：新增 ${reports.length} 条报道`,
     body: listLines(reports.map(reportLine)),
     url: pageUrl(`/hot/events/${event.id}`),
-    deepLink: "feedwise://hot",
+    deepLink: `feedwise://hot?url=${encodeURIComponent(pageUrl(`/hot/events/${event.id}`))}`,
     source: "关注的热点",
   };
 }
@@ -71,5 +71,9 @@ export function ruleEventsMessage(ruleName: string, events: NotifiedEvent[]): No
           body: listLines(events.map((item) => `${item.title}（${eventSummary(item)}）`)),
           url: pageUrl("/hot"),
         };
-  return { ...content, deepLink: "feedwise://hot", source: ruleName };
+  const deepLink =
+    events.length === 1
+      ? `feedwise://hot?url=${encodeURIComponent(content.url)}`
+      : "feedwise://hot";
+  return { ...content, deepLink, source: ruleName };
 }

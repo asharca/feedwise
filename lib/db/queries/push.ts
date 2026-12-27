@@ -4,7 +4,7 @@ import { pushSubscriptions as push } from "@/lib/db/schema";
 
 export function subscriptionsForUser(userId: string) {
   return db
-    .select({ endpoint: push.endpoint, keys: { p256dh: push.p256dh, auth: push.auth } })
+    .select({ id: push.id, endpoint: push.endpoint, keys: { p256dh: push.p256dh, auth: push.auth } })
     .from(push)
     .where(eq(push.userId, userId));
 }

@@ -27,7 +27,7 @@ it("uses encrypted aes128gcm and VAPID through safeFetch for every subscription,
     auth: randomBytes(16).toString("base64url"),
   };
   const statuses = [201, 404, 410, 503];
-  const subs = statuses.map((status) => ({ endpoint: `https://push.example/${status}`, keys }));
+  const subs = statuses.map((status) => ({ id: String(status), endpoint: `https://push.example/${status}`, keys }));
   vi.mocked(subscriptionsForUser).mockResolvedValue(subs);
   const fetch = vi.fn<typeof safeFetch>(
     async (address) => new Response(null, { status: Number(new URL(address).pathname.slice(1)) }),

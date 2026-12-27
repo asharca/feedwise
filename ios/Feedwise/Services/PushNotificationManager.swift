@@ -143,9 +143,9 @@ final class PushNotificationManager {
         #endif
         let bundleId = Bundle.main.bundleIdentifier ?? "top.ashark.feedwise"
         #if os(iOS)
-        let deviceName = UIDevice.current.name
+        let deviceName = "iOS · " + UIDevice.current.name
         #elseif os(macOS)
-        let deviceName = Host.current().localizedName ?? "Mac"
+        let deviceName = "Mac · " + (Host.current().localizedName ?? "Mac")
         #else
         let deviceName = "Apple Device"
         #endif
@@ -171,15 +171,14 @@ final class PushNotificationManager {
         try? await apiClient.unregisterMobileDevice(token: token)
     }
 
-    func scheduleLocalHotNotification(id: String, title: String, body: String, deepLink: URL) {
+    func scheduleLocalHotNotification(id: String, title: String, body: String, deepLink: URL) async throws {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
         content.sound = .default
         content.userInfo = ["deepLink": deepLink.absoluteString]
 
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)
-        let request = UNNotificationRequest(identifier: "feedwise-hot-\(id)", content: content, trigger: trigger)
-        UNUserNotificationCenter.current().add(request)
+        let request = UNNotificationRequest(identifier: "feedwise-hot-\(id)", content: content, trigger: nil)
+        try await UNUserNotificationCenter.current().add(request)
     }
 }

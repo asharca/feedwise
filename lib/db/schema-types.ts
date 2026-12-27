@@ -102,10 +102,8 @@ export type AutoRuleKind = "hot" | "market";
 export type BrowseKind = "hotEvent" | "marketAsset";
 
 export interface AutoRuleInterest {
-  /** Keyword, asset slug, or board key. */
+  /** Keyword or asset slug. */
   value: string;
-  /** Hot only: a board followed by default rather than something read about. */
-  board?: true;
   label: string;
   reads: number;
   /** Market only: times the asset was opened, and the daily move that alerts. */

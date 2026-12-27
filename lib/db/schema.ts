@@ -22,6 +22,8 @@ import {
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import type { ChatTrace } from "@/lib/ai/chat-trace";
+import type { RadarSettings } from "@/lib/radar/types";
+import type { RadarState } from "@/lib/radar/state";
 import type {
   AiMessageStatus,
   ArticleMedia,
@@ -554,7 +556,7 @@ export const rules = pgTable(
     /** Hot scope only: heat an event needs before it alerts. See eventScore. */
     minHeat: integer("min_heat").notNull().default(20),
     position: integer("position").notNull().default(0),
-    /** Written from auto_rules, and hidden from the user's own rules. */
+    /** Legacy generated rules are retained only for their delivery history. */
     auto: boolean("auto").notNull().default(false),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
@@ -584,6 +586,16 @@ export const autoRules = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.kind] })],
 );
+
+/** The worker publishes a bounded snapshot, never overwriting concurrent user feedback. */
+export const radar = pgTable("radar", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  settings: jsonb("settings").$type<RadarSettings>(),
+  state: jsonb("state").$type<RadarState>(),
+  revision: integer("revision").notNull().default(0),
+});
 
 /** Hot events and market assets the user opened; articles have user_articles. */
 export const browseHistory = pgTable(

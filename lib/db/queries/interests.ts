@@ -9,7 +9,6 @@ import {
   marketAlerts,
   marketAssets,
   marketTickers,
-  rules,
 } from "@/lib/db/schema";
 import type {
   AutoRuleInterest,
@@ -158,30 +157,9 @@ export function saveInterests(
       .set({ interests, refreshedAt: new Date() })
       .where(where)
       .returning();
-    if (kind === "hot") await writeHotRule(tx, row);
-    else await writeMarketAlerts(tx, row, assets);
+    if (kind === "market") await writeMarketAlerts(tx, row, assets);
     return row;
   });
-}
-
-async function writeHotRule(tx: Tx, row: AutoRule) {
-  const values = {
-    name: "兴趣推送",
-    enabled: row.enabled && row.channelIds.length > 0 && row.interests.length > 0,
-    minHeat: row.minHeat,
-    conditions: row.interests.map(({ value, board }) =>
-      board
-        ? { field: "hotSource" as const, op: "equals" as const, value }
-        : { field: "title" as const, op: "contains" as const, value },
-    ),
-    actions: [{ type: "notify" as const, channelIds: row.channelIds }],
-    updatedAt: new Date(),
-  };
-  // Disabled rather than deleted: the rule remembers which events it alerted on.
-  await tx
-    .insert(rules)
-    .values({ userId: row.userId, auto: true, scope: "hot", matchMode: "any", ...values })
-    .onConflictDoUpdate({ target: rules.userId, targetWhere: sql`auto`, set: values });
 }
 
 async function writeMarketAlerts(

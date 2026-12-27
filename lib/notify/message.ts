@@ -3,10 +3,12 @@ export interface NotifyMessage {
   body: string;
   url?: string;
   deepLink?: string;
+  radarSlot?: "instant" | "morning" | "evening";
   source?: string;
 }
 
 export interface NotifyJob {
+  radarBatch?: string;
   userId: string;
   channelId: string;
   message: NotifyMessage;

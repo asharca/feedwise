@@ -141,6 +141,7 @@ fun HotScreen(workspace: ReadingWorkspace, model: HotModel) {
         PullToRefreshBox(model.isLoading, model::load, Modifier.fillMaxSize().padding(padding)) {
             val board = model.board
             LazyColumn(Modifier.fillMaxSize()) {
+                item { ActionRow("个性化热点") { workspace.overlays += Overlay.Radar() } }
                 if (model.clusters.isNotEmpty()) {
                     item { SectionTitle("跨平台热点") }
                     item {

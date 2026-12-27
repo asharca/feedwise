@@ -5,6 +5,7 @@ import androidx.core.net.toUri
 
 sealed interface DeepLink {
     data class Article(val id: String) : DeepLink
+    data class Radar(val batch: String) : DeepLink
     data class Hot(val sourceKey: String?, val url: String?) : DeepLink
     data class Subscribe(val url: String) : DeepLink
     data object Reader : DeepLink
@@ -13,6 +14,7 @@ sealed interface DeepLink {
 
     fun toUri(): Uri = when (this) {
         is Article -> Uri.Builder().scheme(SCHEME).authority("article").appendPath(id).build()
+        is Radar -> Uri.Builder().scheme(SCHEME).authority("radar").appendPath(batch).build()
         is Hot -> Uri.Builder().scheme(SCHEME).authority("hot").apply {
             if (sourceKey != null) appendPath(sourceKey)
             if (url != null) appendQueryParameter("url", url)
@@ -31,6 +33,9 @@ sealed interface DeepLink {
             val first = uri.pathSegments.firstOrNull()?.ifEmpty { null }
             return when (uri.host?.lowercase()) {
                 "article" -> first?.let(::Article)
+                "radar" -> first?.takeIf {
+                    uri.encodedPath == "/$it" && runCatching { java.util.UUID.fromString(it).toString() == it.lowercase() }.getOrDefault(false)
+                }?.let(::Radar)
                 "hot" -> Hot(first?.takeIf { it != "all" }, webUrl(uri.getQueryParameter("url")))
                 "subscribe" -> webUrl(uri.getQueryParameter("url"))?.let(::Subscribe)
                 "reader" -> Reader

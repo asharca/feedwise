@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -53,6 +54,10 @@ fun App(graph: Graph) = FeedwiseTheme {
         return@FeedwiseTheme
     }
     val workspace = graph.workspace
+    LaunchedEffect(user.id) {
+        graph.pendingLink?.let(workspace::open)
+        graph.pendingLink = null
+    }
     val hot = remember(user.id) { HotModel(graph) }
     val market = remember(user.id) { MarketModel(graph) }
 
@@ -99,6 +104,7 @@ private fun OverlayScreen(graph: Graph, overlay: Overlay) {
     val close = { graph.workspace.overlays.remove(overlay); Unit }
     when (overlay) {
         Overlay.Settings -> SettingsScreen(graph, onBack = close)
+        is Overlay.Radar -> RadarScreen(graph, overlay.batch, close)
         Overlay.HotRules -> HotRulesScreen(graph, close)
         Overlay.Channels -> ChannelsScreen(graph, close)
         is Overlay.RuleEditor -> RuleEditorScreen(graph, overlay, close)

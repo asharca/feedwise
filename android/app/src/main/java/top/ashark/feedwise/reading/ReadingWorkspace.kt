@@ -43,6 +43,7 @@ data class RuleSeed(val name: String, val keyword: String, val sourceKey: String
 
 /** A full screen on top of whatever page is showing. */
 sealed interface Overlay {
+    class Radar(val batch: String? = null) : Overlay
     data object Settings : Overlay
     data object HotRules : Overlay
     data object Channels : Overlay
@@ -143,6 +144,7 @@ class ReadingWorkspace(
         syncEngine.clearCache()
         overlays.clear()
         subscribeDraft = null
+        pendingHot = null
         select(Page.Reader(FeedDestination.Unread))
         showReadingPage(Page.Reader(FeedDestination.Unread))
         isListOpen = false
@@ -228,6 +230,11 @@ class ReadingWorkspace(
     fun open(link: DeepLink) {
         when (link) {
             is DeepLink.Article -> openArticle(link.id)
+            is DeepLink.Radar -> {
+                pendingHot = null
+                select(Page.Hot)
+                overlays += Overlay.Radar(link.batch)
+            }
             is DeepLink.Hot -> {
                 pendingHot = link
                 select(Page.Hot)

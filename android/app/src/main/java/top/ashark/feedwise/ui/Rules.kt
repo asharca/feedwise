@@ -15,11 +15,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Icon
-import androidx.compose.material3.InputChip
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SuggestionChip
@@ -141,15 +138,9 @@ private fun LocalMonitor(graph: Graph) {
     val context = LocalContext.current
     val preferences = graph.preferences
     var isEnabled by remember { mutableStateOf(preferences.localHotEnabled) }
-    var keywords by remember { mutableStateOf(preferences.localHotKeywords) }
-    var draft by remember { mutableStateOf("") }
     var isChecking by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
 
-    fun update(value: List<String>) {
-        keywords = value
-        preferences.localHotKeywords = value
-    }
     val enable = rememberNotificationPermission {
         isEnabled = true
         preferences.localHotEnabled = true
@@ -159,11 +150,10 @@ private fun LocalMonitor(graph: Graph) {
         isChecking = true
         graph.scope.launch {
             result = try {
-                val count = graph.hotMonitor.check()
                 when {
-                    count == 0 -> "没有新的命中热点"
-                    Notifications.areEnabled(context) -> "命中 $count 条新热点，已发送通知"
-                    else -> "命中 $count 条新热点，但系统没有允许 Feedwise 发送通知"
+                    !Notifications.areEnabled(context) -> "请先允许 Feedwise 发送通知"
+                    graph.hotMonitor.check() -> "已发送热点提醒"
+                    else -> "暂无新的个性化热点提醒"
                 }
             } catch (e: ApiException) {
                 e.message
@@ -173,7 +163,7 @@ private fun LocalMonitor(graph: Graph) {
     }
 
     SectionTitle("本机热点提醒")
-    SwitchRow("在后台检查热榜", isEnabled, detail = "没有推送服务时使用，约每 15 分钟一次，系统省电时会推迟") {
+    SwitchRow("本机兜底提醒", isEnabled, detail = "约每 15 分钟检查个性化热点，遵循网页设置的时间和推送偏好，系统省电时会推迟") {
         if (it) {
             enable()
         } else {
@@ -182,28 +172,8 @@ private fun LocalMonitor(graph: Graph) {
             BackgroundWork.schedule(context, monitorsHot = false)
         }
     }
-    Row(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        OutlinedTextField(draft, { draft = it }, Modifier.weight(1f), label = { Text("关键词，用逗号分隔") }, singleLine = true)
-        TextButton(
-            {
-                update((keywords + splitKeywords(draft)).distinct())
-                draft = ""
-            },
-            enabled = splitKeywords(draft).isNotEmpty(),
-        ) { Text("添加") }
-    }
-    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
-        for (keyword in keywords) {
-            InputChip(
-                selected = false,
-                onClick = { update(keywords - keyword) },
-                label = { Text(keyword) },
-                trailingIcon = { Icon(Icons.Outlined.Close, "删除") },
-            )
-        }
-    }
-    Note("也会匹配上面已启用规则的关键词。")
-    ActionRow(if (isChecking) "正在检查…" else "立即检查", enabled = !isChecking, onClick = check)
+    ActionRow("在网页管理兴趣和设备偏好") { context.openWeb("${preferences.serverUrl}/settings") }
+    ActionRow(if (isChecking) "正在检查…" else "立即检查", enabled = isEnabled && !isChecking, onClick = check)
     result?.let { Note(it) }
 }
 

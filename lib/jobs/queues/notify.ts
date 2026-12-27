@@ -8,7 +8,8 @@ export async function enqueueNotification(job: NotifyJob): Promise<void> {
   await getJobQueue(NOTIFY_QUEUE).add("send", job, {
     attempts: 3,
     backoff: { type: "exponential", delay: 1000 },
-    removeOnComplete: true,
+    ...(job.radarBatch ? { jobId: `${job.radarBatch}-${job.channelId}` } : {}),
+    removeOnComplete: job.radarBatch ? { age: 3600 } : true,
     removeOnFail: 100,
   });
 }

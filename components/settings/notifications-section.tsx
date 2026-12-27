@@ -39,6 +39,7 @@ import {
 } from "@/lib/push/client";
 import { ApiError, apiFetch } from "@/lib/query/api";
 import { queryKeys } from "@/lib/query/keys";
+import { RadarDevices, radarDevicesKey } from "./radar-devices";
 
 const BROWSER_PUSH_KEY = ["push", "browser-subscription"] as const;
 const emptySubscribe = () => () => {};
@@ -149,6 +150,7 @@ export function NotificationsSection() {
     onSuccess: (subscription) => {
       setVapidMissingHelp(false);
       queryClient.setQueryData(BROWSER_PUSH_KEY, subscription);
+      void queryClient.invalidateQueries({ queryKey: radarDevicesKey });
       toast.success("已在此设备启用浏览器推送");
     },
     onError: (err) => {
@@ -173,6 +175,7 @@ export function NotificationsSection() {
     },
     onSuccess: () => {
       queryClient.setQueryData(BROWSER_PUSH_KEY, null);
+      void queryClient.invalidateQueries({ queryKey: radarDevicesKey });
       toast.success("已停用此设备的浏览器推送");
     },
     onError: (err) => {
@@ -314,6 +317,8 @@ export function NotificationsSection() {
           )}
         </CardContent>
       </Card>
+
+      <RadarDevices />
 
       {/* Channel list */}
       <Card>

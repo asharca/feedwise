@@ -6,6 +6,7 @@ import { pruneHotHistory } from "@/lib/db/queries/hot";
 import { startFullTextWorker } from "@/lib/jobs/workers/fulltext-worker";
 import { startNotifyWorker } from "@/lib/jobs/workers/notify-worker";
 import { startFeedWorker } from "./workers/feed-worker";
+import { scheduleRadar, startRadarWorker } from "./workers/radar-worker";
 import { scheduleFeedRefreshes } from "./scheduler";
 import { processDailyDigests } from "./workers/digest-worker";
 import { runAutoTagging, runAutoSummarizing } from "./workers/enrichment-worker";
@@ -24,6 +25,7 @@ const tasks = new Map<string, { every: number; run: () => Promise<unknown> }>([
   ["market-schedule", { every: minute, run: scheduleMarketRefreshes }],
   ["market-fx", { every: 12 * 60 * minute, run: refreshFxRates }],
   ["auto-rules", { every: 60 * minute, run: refreshStaleAutoRules }],
+  ["radar", { every: 5 * minute, run: scheduleRadar }],
   ["unread-expiry", { every: 60 * minute, run: expireAllUnread }],
   ["digest", { every: minute, run: processDailyDigests }],
   ["auto-tag", { every: 5 * minute, run: runAutoTagging }],
@@ -62,6 +64,7 @@ async function start() {
     startFeedWorker,
     startHotWorker,
     startHotTrendsWorker,
+    startRadarWorker,
     startMarketWorker,
     startFullTextWorker,
     startNotifyWorker,

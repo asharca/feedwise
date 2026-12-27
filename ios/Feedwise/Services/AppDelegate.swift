@@ -47,8 +47,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let userInfo = response.notification.request.content.userInfo
         Task { @MainActor in
             DeepLinkRouter.shared.handleNotificationUserInfo(userInfo)
+            completionHandler()
         }
-        completionHandler()
     }
 }
 #elseif os(macOS)
@@ -115,8 +115,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         Task { @MainActor in
             MacStatusBarController.shared.openMainWindow()
             DeepLinkRouter.shared.handleNotificationUserInfo(userInfo)
+            completionHandler()
         }
-        completionHandler()
     }
 }
 #endif

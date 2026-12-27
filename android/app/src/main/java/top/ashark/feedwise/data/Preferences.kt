@@ -88,13 +88,14 @@ class Preferences(context: Context) {
         get() = store.getBoolean("localHotEnabled", false)
         set(value) = store.edit { putBoolean("localHotEnabled", value) }
 
-    var localHotKeywords: List<String>
-        get() = decode("localHotKeywords") ?: emptyList()
-        set(value) = encode("localHotKeywords", value)
-
-    var seenHotIds: List<String>
-        get() = decode("seenHotIds") ?: emptyList()
-        set(value) = encode("seenHotIds", value.takeLast(300))
+    @Synchronized
+    fun recordRadarNotification(account: String, id: String): Boolean {
+        val key = "radarNotifications:$account"
+        val seen = decode<List<String>>(key).orEmpty()
+        if (id in seen) return false
+        encode(key, seen.takeLast(299) + id)
+        return true
+    }
 
     var widgetHotItems: List<WidgetHotItem>
         get() = decode("widgetHotItems") ?: emptyList()

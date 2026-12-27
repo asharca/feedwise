@@ -143,6 +143,10 @@ class FeedwisePushService : PushService() {
         }.getOrNull() ?: return
         val link = payload.deepLink?.toUri()?.let(DeepLink::parse)
             ?: DeepLink.webUrl(payload.url)?.let { DeepLink.Hot(null, it) }
+        if (link is DeepLink.Radar) {
+            val user = graph.auth.user ?: return
+            if (!graph.preferences.recordRadarNotification("${graph.preferences.serverUrl}|${user.id}", link.batch)) return
+        }
         Notifications.show(
             this,
             Notifications.Channel.Push,

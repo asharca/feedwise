@@ -36,8 +36,10 @@ class MainActivity : ComponentActivity() {
         val uri = intent.data ?: return
         if (uri.toString().startsWith(ApiClient.LOGIN_CALLBACK)) {
             graph.scope.launch { graph.auth.finishBrowserSignIn(uri) }
-        } else if (graph.auth.user != null) {
-            DeepLink.parse(uri)?.let(graph.workspace::open)
+        } else {
+            val link = DeepLink.parse(uri) ?: return
+            if (graph.auth.user != null) graph.workspace.open(link)
+            else if (link is DeepLink.Radar || link is DeepLink.Hot) graph.pendingLink = link
         }
     }
 }

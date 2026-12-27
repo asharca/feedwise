@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { accounts, users } from "@/lib/db/schema";
 
@@ -79,8 +79,10 @@ export async function patchUserSettings(
   userId: string,
   patch: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const current = await getUserSettings(userId);
-  const merged = { ...current, ...patch };
-  await db.update(users).set({ settings: merged }).where(eq(users.id, userId));
-  return merged;
+  const [updated] = await db
+    .update(users)
+    .set({ settings: sql`coalesce(${users.settings}, '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb` })
+    .where(eq(users.id, userId))
+    .returning({ settings: users.settings });
+  return updated?.settings ?? {};
 }

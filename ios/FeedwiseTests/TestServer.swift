@@ -150,7 +150,7 @@ final class TestServer {
     }
 }
 
-private extension URLRequest {
+extension URLRequest {
     /// URLSession hands protocols the body as a stream.
     var bodyData: Data {
         if let httpBody { return httpBody }

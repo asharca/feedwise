@@ -59,6 +59,15 @@ final class APIClient {
         body: Data? = nil,
         authenticated: Bool = true
     ) async throws -> T {
+        guard let result: T = try await requestOptional(method: method, path: path, query: query, body: body, authenticated: authenticated) else {
+            throw APIError.server(status: 200, message: "响应缺少 data 字段")
+        }
+        return result
+    }
+
+    private func requestOptional<T: Decodable>(
+        method: String, path: String, query: [URLQueryItem] = [], body: Data?, authenticated: Bool = true
+    ) async throws -> T? {
         let url = try makeURL(path: path, query: query)
         var req = URLRequest(url: url)
         req.httpMethod = method
@@ -100,7 +109,7 @@ final class APIClient {
             if let empty = EmptyData() as? T {
                 return empty
             }
-            throw APIError.server(status: http.statusCode, message: "响应缺少 data 字段")
+            return nil
         }
 
         if http.statusCode >= 400 {
@@ -273,6 +282,26 @@ final class APIClient {
     private func patchFeed(subscriptionId: String, _ fields: [String: Any]) async throws {
         let body = try JSONSerialization.data(withJSONObject: fields)
         let _: EmptyData = try await request(method: "PATCH", path: "/api/feeds/\(subscriptionId)", body: body)
+    }
+
+    func fetchRadar(batch: UUID?) async throws -> RadarFeedDTO {
+        let query = batch.map { [URLQueryItem(name: "batch", value: $0.uuidString.lowercased())] } ?? []
+        return try await request(path: "/api/radar", query: query)
+    }
+
+    func sendRadarFeedback(key: String, action: RadarAction) async throws {
+        let body = try JSONEncoder().encode(["key": key, "action": action.rawValue])
+        let _: Bool = try await request(method: "POST", path: "/api/radar", body: body)
+    }
+
+    func claimRadarFallback() async throws -> RadarFallbackDTO? {
+        #if os(macOS)
+        let platform = "mac"
+        #else
+        let platform = "ios"
+        #endif
+        let body = try JSONEncoder().encode(["platform": platform])
+        return try await requestOptional(method: "POST", path: "/api/radar/fallback", body: body)
     }
 
     // MARK: - Hot Lists

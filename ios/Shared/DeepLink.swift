@@ -3,6 +3,7 @@ import Foundation
 enum FeedwiseDeepLink: Equatable {
     case article(id: String)
     case hot(sourceKey: String?, url: URL?)
+    case radar(UUID)
     case reader
     case subscribe(url: String)
     case ai
@@ -25,13 +26,17 @@ enum FeedwiseDeepLink: Equatable {
             }
             return .article(id: id)
 
+        case "radar":
+            guard pathParts.count == 1, let batch = UUID(uuidString: pathParts[0]) else { return nil }
+            return .radar(batch)
+
         case "hot":
             let sourceKey = pathParts.first?.removingPercentEncoding
             let cleanedSource = (sourceKey?.isEmpty == false && sourceKey != "all") ? sourceKey : nil
             let targetURL = queryValue("url").flatMap { raw -> URL? in
                 guard let parsed = URL(string: raw),
                       let scheme = parsed.scheme?.lowercased(),
-                      scheme == "http" || scheme == "https"
+                      parsed.host?.isEmpty == false, scheme == "http" || scheme == "https"
                 else { return nil }
                 return parsed
             }
@@ -75,6 +80,8 @@ enum FeedwiseDeepLink: Equatable {
                 components.queryItems = [URLQueryItem(name: "url", value: targetURL.absoluteString)]
             }
             return components.url ?? URL(string: "feedwise://hot")!
+        case .radar(let batch):
+            return URL(string: "feedwise://radar/\(batch.uuidString.lowercased())")!
         case .reader:
             return URL(string: "feedwise://reader")!
         case .subscribe(let rawURL):

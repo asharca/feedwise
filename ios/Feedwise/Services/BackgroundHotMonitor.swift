@@ -18,7 +18,10 @@ enum BackgroundHotMonitor {
     }
 
     static func scheduleNextRefresh() {
-        guard AppPreferences.localHotPushEnabled else { return }
+        guard AppPreferences.localHotPushEnabled else {
+            BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: taskIdentifier)
+            return
+        }
         let request = BGAppRefreshTaskRequest(identifier: taskIdentifier)
         request.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
         try? BGTaskScheduler.shared.submit(request)
@@ -29,7 +32,7 @@ enum BackgroundHotMonitor {
 
         let work = Task {
             let apiClient = APIClient()
-            let count = await checkForMatchingHotItems(apiClient: apiClient)
+            let count = await checkRadarFallback(apiClient: apiClient)
             task.setTaskCompleted(success: count >= 0)
         }
 
@@ -61,7 +64,7 @@ enum BackgroundHotMonitor {
         let sleepNs = UInt64(max(60, intervalSeconds) * 1_000_000_000)
         pollingTask = Task {
             while !Task.isCancelled {
-                _ = await checkForMatchingHotItems(apiClient: apiClient)
+                _ = await checkRadarFallback(apiClient: apiClient)
                 try? await Task.sleep(nanoseconds: sleepNs)
             }
         }
@@ -73,72 +76,51 @@ enum BackgroundHotMonitor {
     }
     #endif
 
-    @discardableResult
-    static func checkForMatchingHotItems(apiClient: APIClient) async -> Int {
-        guard AppPreferences.localHotPushEnabled || !AppPreferences.localHotKeywords.isEmpty else {
-            return 0
-        }
-        guard KeychainStore.loadToken() != nil else { return 0 }
+    @MainActor private static var checking = false
 
-        var keywords = Set(AppPreferences.localHotKeywords.map { $0.lowercased() })
-        if let rules = try? await apiClient.fetchRules() {
-            for rule in rules where rule.enabled && rule.scope == "hot" {
-                for cond in rule.conditions where cond.field == "title" && cond.op == "contains" {
-                    let kw = cond.value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-                    if !kw.isEmpty { keywords.insert(kw) }
-                }
-            }
+    @MainActor
+    static func checkRadarFallback(apiClient: APIClient) async -> Int {
+        guard !checking, AppPreferences.localHotPushEnabled,
+              let account = AppPreferences.currentUser?.id,
+              let token = KeychainStore.loadToken(), !token.isEmpty else { return 0 }
+        let server = AppPreferences.serverURL
+        checking = true
+        defer { checking = false }
+        let manager = PushNotificationManager.shared
+        await manager.refreshStatus()
+        guard manager.isAuthorized else { return -1 }
+        func stillEnabled() -> Bool {
+            !Task.isCancelled && AppPreferences.localHotPushEnabled && AppPreferences.currentUser?.id == account
+                && AppPreferences.serverURL == server && KeychainStore.loadToken() == token
         }
-        guard !keywords.isEmpty else { return 0 }
-
-        guard let boardsResponse = try? await apiClient.fetchHotBoards(category: "all") else {
+        do {
+            guard stillEnabled(), let alert = try await apiClient.claimRadarFallback(), stillEnabled(),
+                  let url = URL(string: alert.deepLink), case .radar? = FeedwiseDeepLink.parse(url) else { return 0 }
+            let history = RadarDeliveryHistory(server: server, account: account)
+            guard !history.contains(alert.id) else { return 0 }
+            try await manager.scheduleLocalHotNotification(id: alert.id, title: alert.title, body: alert.body, deepLink: url)
+            history.record(alert.id)
+            return 1
+        } catch {
             return -1
         }
+    }
+}
 
-        var seen = Set(AppPreferences.seenLocalHotIds)
-        var newMatches: [(board: HotSourceDTO, item: HotItemDTO)] = []
+struct RadarDeliveryHistory {
+    private let key: String
+    private let defaults: UserDefaults
 
-        for board in boardsResponse.boards {
-            for item in board.items {
-                if seen.contains(item.id) { continue }
-                let hay = "\(item.title) \(item.desc ?? "")".lowercased()
-                if keywords.contains(where: { hay.contains($0) }) {
-                    newMatches.append((board: board.source, item: item))
-                    seen.insert(item.id)
-                }
-            }
-        }
+    init(server: String, account: String, defaults: UserDefaults = .standard) {
+        key = "feedwise.radar.\(server.utf8.count).\(server).\(account)"
+        self.defaults = defaults
+    }
 
-        guard !newMatches.isEmpty else { return 0 }
+    func contains(_ id: String) -> Bool { defaults.stringArray(forKey: key)?.contains(id) == true }
 
-        let updatedSeen = AppPreferences.seenLocalHotIds + newMatches.map(\.item.id)
-        AppPreferences.seenLocalHotIds = updatedSeen
-
-        await MainActor.run {
-            let manager = PushNotificationManager.shared
-            if newMatches.count <= 3 {
-                for match in newMatches {
-                    let deepLink = FeedwiseDeepLink.hot(
-                        sourceKey: match.board.key,
-                        url: URL(string: match.item.url)
-                    ).url
-                    manager.scheduleLocalHotNotification(
-                        id: match.item.id,
-                        title: "热点提醒 · \(match.board.name)",
-                        body: match.item.title,
-                        deepLink: deepLink
-                    )
-                }
-            } else {
-                let preview = newMatches.prefix(3).map(\.item.title).joined(separator: "\n")
-                manager.scheduleLocalHotNotification(
-                    id: UUID().uuidString,
-                    title: "命中 \(newMatches.count) 条热点",
-                    body: preview,
-                    deepLink: FeedwiseDeepLink.hot(sourceKey: nil, url: nil).url
-                )
-            }
-        }
-        return newMatches.count
+    func record(_ id: String) {
+        var ids = defaults.stringArray(forKey: key) ?? []
+        ids.append(id)
+        defaults.set(Array(ids.suffix(300)), forKey: key)
     }
 }

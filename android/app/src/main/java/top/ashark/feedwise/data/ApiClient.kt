@@ -73,9 +73,13 @@ class ApiClient(
             .method(method, payload)
             .header("Accept", "application/json")
         if (authenticated) token()?.let { request.header("Authorization", "Bearer $it") }
+        if (path == "/api/push/subscriptions") request.header("User-Agent", "Feedwise/Android")
 
         val reply = execute(client, request.build())
         if (reply.status == 401) throw UnauthorizedException()
+        if (reply.status == 404 && path == "/api/radar" && query.any { it.first == "batch" && it.second != null }) {
+            throw ApiException("这批热点已过期或不可用，请查看最新热点")
+        }
         val succeeded = (reply.json?.get("success") as? JsonPrimitive)?.booleanOrNull
         if (reply.status >= 400 || succeeded == false) {
             throw ApiException(reply.text("error") ?: "请求失败（HTTP ${reply.status}）")
@@ -202,6 +206,15 @@ class ApiClient(
     }
 
     // Hot lists and market
+
+    suspend fun radar(batch: String? = null): RadarFeed = call("GET", "/api/radar", "batch" to batch).decode()
+
+    suspend fun radarAction(key: String, action: String) {
+        call("POST", "/api/radar", body = buildJsonObject { put("key", key); put("action", action) })
+    }
+
+    suspend fun claimRadar(): RadarNotification? =
+        call("POST", "/api/radar/fallback", body = buildJsonObject { put("platform", "android") }).decode()
 
     suspend fun hotBoards(category: String = "all"): HotBoardsResponse =
         call("GET", "/api/hot", "category" to category).decode()

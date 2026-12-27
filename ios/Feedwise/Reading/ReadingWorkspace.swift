@@ -94,7 +94,6 @@ final class ReadingWorkspace {
                 selectedArticleId = nil
             }
         }
-        DeepLinkRouter.shared.linkHandler = { [weak self] link in self?.open(link) }
     }
 
     // MARK: - Lifecycle
@@ -102,6 +101,7 @@ final class ReadingWorkspace {
     /// Runs until sign-out, independent of any window: the Mac menu bar count must stay current.
     func start() {
         guard syncTask == nil else { return }
+        DeepLinkRouter.shared.linkHandler = { [weak self] link in self?.open(link) }
         PushNotificationManager.shared.bindAPIClient(apiClient)
         #if os(macOS)
         BackgroundHotMonitor.startMacPolling(apiClient: apiClient)
@@ -120,6 +120,8 @@ final class ReadingWorkspace {
     }
 
     func stop() {
+        DeepLinkRouter.shared.linkHandler = nil
+        DeepLinkRouter.shared.hotDestination = .boards(source: nil, url: nil, rules: false)
         syncTask?.cancel()
         syncTask = nil
         #if os(macOS)
@@ -243,12 +245,16 @@ final class ReadingWorkspace {
         switch link {
         case .article(let id):
             openArticle(id: id)
+        case .radar(let batch):
+            subscribeDraft = nil
+            router.hotDestination = .radar(batch)
+            select(.hot)
         case .hot(let sourceKey, let url):
-            router.pendingHotSourceKey = sourceKey
-            router.pendingHotURL = url
+            subscribeDraft = nil
+            router.hotDestination = .boards(source: sourceKey, url: url, rules: false)
             select(.hot)
         case .hotPush:
-            router.showHotPushRules = true
+            router.hotDestination = .boards(source: nil, url: nil, rules: true)
             select(.hot)
         case .reader:
             select(.reader(.unread))

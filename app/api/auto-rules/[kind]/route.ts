@@ -4,6 +4,7 @@ import { patchAutoRule } from "@/lib/db/queries/interests";
 import { ownsNotificationChannels } from "@/lib/db/queries/market";
 import { autoRuleDto } from "@/lib/interests/dto";
 import { refreshAutoRules } from "@/lib/interests/refresh";
+import { changeRadar } from "@/lib/db/queries/radar";
 
 const kindSchema = z.enum(["hot", "market"]);
 const patchSchema = z
@@ -23,5 +24,16 @@ export const PATCH = withAuth(async (req, { user }, ctx) => {
     return Response.json({ success: false, error: "通知渠道不存在" }, { status: 400 });
   await patchAutoRule(user.id, kind, patch);
   const [row] = await refreshAutoRules(user.id, [kind]);
+  if (kind === "hot") {
+    await changeRadar(user.id, (state) => {
+      if (patch.excluded || patch.minHeat !== undefined || patch.enabled === false)
+        state.stories = [];
+      if (patch.enabled === false) {
+        delete state.discovery;
+        delete state.profile;
+      }
+      return true;
+    });
+  }
   return Response.json({ success: true, data: autoRuleDto(row) });
 });

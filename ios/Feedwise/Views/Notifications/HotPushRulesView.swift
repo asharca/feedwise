@@ -23,8 +23,6 @@ struct HotPushRulesView: View {
     @State private var pendingSeed: HotRuleDraftSeed?
 
     @State private var localEnabled: Bool = AppPreferences.localHotPushEnabled
-    @State private var localKeywordText: String = ""
-    @State private var localKeywords: [String] = AppPreferences.localHotKeywords
     @State private var isCheckingLocal = false
 
     private var hotRules: [RuleDTO] {
@@ -107,52 +105,20 @@ struct HotPushRulesView: View {
                 Toggle("开启本机后台热点提醒", isOn: $localEnabled)
                     .onChange(of: localEnabled) { _, newValue in
                         AppPreferences.localHotPushEnabled = newValue
-                        if newValue {
-                            BackgroundHotMonitor.scheduleNextRefresh()
-                            Task {
+                        Task {
+                            if newValue {
                                 await PushNotificationManager.shared.requestAuthorizationAndRegister(apiClient: apiClient)
                             }
+                            BackgroundHotMonitor.scheduleNextRefresh()
                         }
                     }
-
-                HStack {
-                    TextField("输入关键词，例如：大模型", text: $localKeywordText)
-                        .submitLabel(.done)
-                        .onSubmit { addLocalKeyword() }
-                    Button("添加") { addLocalKeyword() }
-                        .disabled(localKeywordText.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-
-                if !localKeywords.isEmpty {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(localKeywords, id: \.self) { kw in
-                                HStack(spacing: 4) {
-                                    Text(kw)
-                                        .font(.caption)
-                                    Button {
-                                        removeLocalKeyword(kw)
-                                    } label: {
-                                        Image(systemName: "xmark.circle.fill")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 5)
-                                .background(Color.fwTertiaryFill, in: Capsule())
-                            }
-                        }
-                    }
-                }
 
                 Button {
                     Task { await runLocalCheckNow() }
                 } label: {
                     HStack {
                         Label(
-                            isCheckingLocal ? "正在扫描热榜…" : "立即扫描并推送命中热点",
+                            isCheckingLocal ? "正在检查…" : "立即检查热点提醒",
                             systemImage: "sparkles"
                         )
                         if isCheckingLocal {
@@ -161,11 +127,11 @@ struct HotPushRulesView: View {
                         }
                     }
                 }
-                .disabled(isCheckingLocal)
+                .disabled(isCheckingLocal || !localEnabled)
             } header: {
                 Text("本机后台兜底提醒")
             } footer: {
-                Text("无需服务端配置 APNs 证书，iOS 定期在后台拉取热榜并匹配关键词发送本地通知。")
+                Text("仅在联网且没有可用的远程推送时，按网页端的个性化热点偏好补发提醒。后台检查时间由系统决定。")
             }
         }
         .fwInsetGroupedListStyle()
@@ -292,35 +258,19 @@ struct HotPushRulesView: View {
         return "\(mode)：\(conds.joined(separator: " · "))"
     }
 
-    private func addLocalKeyword() {
-        let parts = localKeywordText
-            .split(whereSeparator: { $0 == "," || $0 == "，" || $0 == "\n" })
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-        guard !parts.isEmpty else { return }
-        localKeywords = Array(Set(localKeywords + parts)).sorted()
-        AppPreferences.localHotKeywords = localKeywords
-        localKeywordText = ""
-    }
-
-    private func removeLocalKeyword(_ keyword: String) {
-        localKeywords.removeAll { $0 == keyword }
-        AppPreferences.localHotKeywords = localKeywords
-    }
-
     private func runLocalCheckNow() async {
         isCheckingLocal = true
         statusBanner = nil
         errorMessage = nil
         defer { isCheckingLocal = false }
         await PushNotificationManager.shared.requestAuthorizationAndRegister(apiClient: apiClient)
-        let matched = await BackgroundHotMonitor.checkForMatchingHotItems(apiClient: apiClient)
+        let matched = await BackgroundHotMonitor.checkRadarFallback(apiClient: apiClient)
         if matched < 0 {
-            errorMessage = "热榜拉取失败，请检查网络连接"
+            errorMessage = "检查失败，请检查网络和系统通知权限"
         } else if matched == 0 {
-            statusBanner = "扫描完成，暂无新的命中热点（请确认已添加关键词或启用热点规则）"
+            statusBanner = "暂无需要补发的热点提醒"
         } else {
-            statusBanner = "命中 \(matched) 条新热点，已发送本地通知"
+            statusBanner = "已发送热点提醒"
         }
     }
 

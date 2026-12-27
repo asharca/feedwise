@@ -34,6 +34,7 @@ export const queryKeys = {
     trending: () => ["hot", "trending"] as const,
     events: () => ["hot", "events"] as const,
     event: (id: string) => ["hot", "events", id] as const,
+    radar: () => ["hot", "radar"] as const,
   },
   market: {
     all: ["market"] as const,
@@ -62,6 +63,7 @@ export const queryKeys = {
     email: () => ["settings", "email"] as const,
     emailHistory: () => ["settings", "email", "history"] as const,
     llm: () => ["settings", "llm"] as const,
+    radar: () => ["settings", "radar"] as const,
     apiAccess: () => ["settings", "api-access"] as const,
   },
   rules: {

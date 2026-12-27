@@ -8,6 +8,7 @@ import {
 } from "@/lib/db/queries/apns";
 import { defineChannel, DeliveryError } from "../adapter";
 import type { NotifyMessage } from "../message";
+import { radarTargets } from "../radar-targets";
 
 const DEFAULT_BUNDLE_ID = "top.ashark.feedwise";
 const JWT_CACHE_TTL_SEC = 45 * 60;
@@ -258,7 +259,9 @@ export const apns = defineChannel(z.strictObject({}), async (_config, message, c
   if (!ctx.userId) throw new DeliveryError("缺少推送用户");
   const status = apnsConfigStatus();
   if (!status.configured) throw new DeliveryError("iOS 推送（APNs）未在服务端配置");
-  const devices = await listApnsDevicesForUser(ctx.userId);
+  const registered = await listApnsDevicesForUser(ctx.userId);
+  const devices = await radarTargets(ctx.userId, registered, message.radarSlot);
+  if (registered.length && !devices.length) return;
   await deliverApnsToDevices({
     userId: ctx.userId,
     message,

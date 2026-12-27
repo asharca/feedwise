@@ -146,7 +146,7 @@ export function enabledHotRules() {
   return db
     .select()
     .from(rules)
-    .where(and(eq(rules.enabled, true), eq(rules.scope, "hot")))
+    .where(and(eq(rules.enabled, true), eq(rules.auto, false), eq(rules.scope, "hot")))
     .orderBy(asc(rules.position), asc(rules.id));
 }
 

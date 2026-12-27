@@ -85,7 +85,7 @@ describe("ingest integration", () => {
         title: "new title",
         body: "热度 20 · 1 个平台\nBBC World（英国）：New AI model",
         url: "https://feedwise.test/hot/events/new",
-        deepLink: "feedwise://hot",
+        deepLink: "feedwise://hot?url=https%3A%2F%2Ffeedwise.test%2Fhot%2Fevents%2Fnew",
         source: "today",
       },
     });
@@ -142,28 +142,6 @@ describe("ingest integration", () => {
       body: "CVE 热议第 6 位\nDetails",
       url: "https://cve.example/a",
     });
-  });
-
-  it("limits automatic rules to the board's top ten and entries about the user's interests", async () => {
-    const auto: typeof rule = {
-      ...rule,
-      auto: true,
-      matchMode: "any",
-      conditions: [
-        { field: "title", op: "contains", value: "Grafana" },
-        { field: "hotSource", op: "equals", value: "cve" },
-      ],
-    };
-    vi.mocked(queries.enabledHotRules).mockResolvedValue([auto]);
-    vi.mocked(queries.readHotEventSubjects).mockResolvedValue([]);
-    vi.mocked(queries.readStandaloneSubjects).mockResolvedValue([
-      cveEntry("tenth", "CVE-2026-1 Samba", 10),
-      cveEntry("eleventh", "CVE-2026-2 Router", 11),
-      cveEntry("interest", "CVE-2026-3 Grafana", 25),
-    ]);
-    vi.mocked(queries.claimHotItems).mockResolvedValue([]);
-    await applyRulesToHotEvents();
-    expect(queries.claimHotItems).toHaveBeenCalledExactlyOnceWith("r", ["tenth", "interest"]);
   });
 
   it("ignores the heat threshold for an event the named CVE board reports", async () => {

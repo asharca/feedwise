@@ -11,6 +11,7 @@ import {
   CardTitle,
 } from "@/components/motion/card";
 import { Switch } from "@/components/motion/switch";
+import { RadarSettings } from "@/components/settings/radar-settings";
 import { SectionErrorState, SectionLoadingState } from "@/components/settings/section-state";
 import { Segmented } from "@/components/ui/segmented";
 import type { AutoRuleInterest, AutoRuleKind } from "@/lib/db/schema-types";
@@ -19,15 +20,15 @@ import type { AutoRuleDto } from "@/lib/interests/dto";
 import { apiFetch } from "@/lib/query/api";
 import { queryKeys } from "@/lib/query/keys";
 import { HEAT_LEVELS } from "@/lib/rules/heat";
-import { AUTO_BOARD_RANKS } from "@/lib/rules/hot";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 const KINDS: Record<AutoRuleKind, { title: string; description: string; empty: string }> = {
   hot: {
     title: "热点",
-    description: `事件标题命中下面任一关键词、并且够热时推送；CVE 热议前 ${AUTO_BOARD_RANKS} 位或命中关键词的漏洞直接推送。每个事件只推一次`,
-    empty: "阅读记录还不够。同一话题读过 3 篇以上才会出现在这里。",
+    description:
+      "开启后，在「热点 → 个性化」查看与你有关的报道。可只在站内阅读，也可选择通知渠道接收简报。",
+    empty: "还没有学到你的阅读兴趣，可以先填写关注方向。",
   },
   market: {
     title: "行情",
@@ -36,8 +37,7 @@ const KINDS: Record<AutoRuleKind, { title: string; description: string; empty: s
   },
 };
 
-function evidence({ reads, visits, board }: AutoRuleInterest) {
-  if (board) return `前 ${AUTO_BOARD_RANKS} 位`;
+function evidence({ reads, visits }: AutoRuleInterest) {
   return [reads > 0 && `读过 ${reads} 篇`, visits && `看过 ${visits} 次`]
     .filter(Boolean)
     .join("，");
@@ -58,8 +58,9 @@ export function AutoRulesSection() {
       queryClient.setQueryData<AutoRuleDto[]>(queryKeys.rules.auto(), (rows) =>
         rows?.map((row) => (row.kind === updated.kind ? updated : row)),
       );
-      if (updated.kind === "market")
-        void queryClient.invalidateQueries({ queryKey: queryKeys.market.alerts() });
+      void queryClient.invalidateQueries({
+        queryKey: updated.kind === "market" ? queryKeys.market.alerts() : queryKeys.hot.radar(),
+      });
     },
     onError: (error) => toast.error(`保存失败：${error.message}`),
   });
@@ -101,13 +102,15 @@ export function AutoRulesSection() {
                 </div>
                 <Switch
                   checked={rule.enabled}
-                  disabled={save.isPending || (!rule.enabled && channels.length === 0)}
+                  disabled={
+                    save.isPending || (kind === "market" && !rule.enabled && channels.length === 0)
+                  }
                   ariaLabel={`启用${title}自动规则`}
                   onCheckedChange={(enabled) =>
                     save.mutate({
                       kind,
                       enabled,
-                      ...(enabled && selected.length === 0
+                      ...(kind === "market" && enabled && selected.length === 0
                         ? { channelIds: channels.map((channel) => channel.id) }
                         : {}),
                     })
@@ -115,7 +118,14 @@ export function AutoRulesSection() {
                 />
               </div>
 
-              {rule.interests.every((interest) => interest.board) && (
+              {kind === "hot" && !rule.enabled && (
+                <p className="text-xs text-muted-foreground">
+                  重新开启会沿用上次保存的 AI 和外部检索授权。
+                  {selected.length > 0 &&
+                    `已选通知渠道：${selected.map((channel) => channel.name).join("、")}。`}
+                </p>
+              )}
+              {rule.interests.length === 0 && (
                 <p className="text-xs text-muted-foreground">{empty}</p>
               )}
               {rule.interests.length > 0 && (
@@ -159,63 +169,84 @@ export function AutoRulesSection() {
                 </Button>
               )}
 
-              {channels.length === 0
-                ? channelsQuery.isSuccess && (
+              {kind === "hot" && rule.enabled && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs text-muted-foreground">热度门槛</span>
+                  <Segmented
+                    aria-label="热度门槛"
+                    value={String(rule.minHeat)}
+                    disabled={save.isPending}
+                    options={HEAT_LEVELS.map(({ value, label }) => ({
+                      value: String(value),
+                      label,
+                    }))}
+                    onChange={(value) => save.mutate({ kind, minHeat: Number(value) })}
+                  />
+                </div>
+              )}
+              {rule.enabled && channels.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="mr-0.5 text-xs text-muted-foreground">推送到</span>
+                  {channels.map((channel) => {
+                    const active = rule.channelIds.includes(channel.id);
+                    return (
+                      <button
+                        key={channel.id}
+                        type="button"
+                        aria-pressed={active}
+                        disabled={
+                          save.isPending || (kind === "market" && active && selected.length === 1)
+                        }
+                        onClick={() =>
+                          save.mutate({
+                            kind,
+                            channelIds: (active
+                              ? selected.filter((item) => item.id !== channel.id)
+                              : [...selected, channel]
+                            ).map((item) => item.id),
+                          })
+                        }
+                        className={cn(
+                          "rounded-lg border px-2.5 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          active
+                            ? "border-primary bg-primary/15 font-medium text-foreground"
+                            : "border-border bg-background text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {channel.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {channelsQuery.isSuccess && channels.length === 0 && kind === "market" && (
+                <p className="text-xs text-muted-foreground">
+                  先在「通知渠道」中添加一个渠道，才能开启推送。
+                </p>
+              )}
+              {kind === "hot" && rule.enabled && (
+                <>
+                  {channelsQuery.isSuccess && selected.length === 0 && (
                     <p className="text-xs text-muted-foreground">
-                      先在「通知渠道」中添加一个渠道，才能开启推送。
+                      未选择通知渠道，热点仅在站内展示。可在「通知渠道」中添加渠道。
                     </p>
-                  )
-                : rule.enabled && (
-                    <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-                      {kind === "hot" && (
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs text-muted-foreground">热度</span>
-                          <Segmented
-                            aria-label="热度门槛"
-                            value={String(rule.minHeat)}
-                            disabled={save.isPending}
-                            options={HEAT_LEVELS.map(({ value, label }) => ({
-                              value: String(value),
-                              label,
-                            }))}
-                            onChange={(value) => save.mutate({ kind, minHeat: Number(value) })}
-                          />
-                        </div>
-                      )}
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="mr-0.5 text-xs text-muted-foreground">推送到</span>
-                        {channels.map((channel) => {
-                          const active = rule.channelIds.includes(channel.id);
-                          return (
-                            <button
-                              key={channel.id}
-                              type="button"
-                              aria-pressed={active}
-                              // Turning the rule off is what the switch is for.
-                              disabled={save.isPending || (active && selected.length === 1)}
-                              onClick={() =>
-                                save.mutate({
-                                  kind,
-                                  channelIds: (active
-                                    ? selected.filter((item) => item.id !== channel.id)
-                                    : [...selected, channel]
-                                  ).map((item) => item.id),
-                                })
-                              }
-                              className={cn(
-                                "rounded-lg border px-2.5 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                                active
-                                  ? "border-primary bg-primary/15 font-medium text-foreground"
-                                  : "border-border bg-background text-muted-foreground hover:text-foreground",
-                              )}
-                            >
-                              {channel.name}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
                   )}
+                  {channels.length > 0 && (
+                    <p className="text-xs text-muted-foreground">
+                      所选渠道会收到标题、推荐理由或 AI
+                      摘要与影响分析，以及个性化热点页面链接。渠道变更立即保存。
+                    </p>
+                  )}
+                  {channelsQuery.isError && (
+                    <SectionErrorState
+                      label="通知渠道"
+                      error={channelsQuery.error}
+                      onRetry={() => void channelsQuery.refetch()}
+                    />
+                  )}
+                  <RadarSettings />
+                </>
+              )}
             </section>
           );
         })}

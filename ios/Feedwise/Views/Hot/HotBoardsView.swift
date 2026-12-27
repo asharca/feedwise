@@ -5,6 +5,26 @@ import WidgetKit
 
 struct HotBoardsView: View {
     let apiClient: APIClient
+    private var router: DeepLinkRouter { .shared }
+
+    var body: some View {
+        Group {
+            switch router.hotDestination {
+            case .radar(let batch):
+                RadarView(apiClient: apiClient, batch: batch)
+            case .boards(let source, let url, let rules):
+                BoardList(apiClient: apiClient, source: source, target: url, rules: rules)
+            }
+        }
+        .id(router.presentationID)
+    }
+}
+
+private struct BoardList: View {
+    let apiClient: APIClient
+    let source: String?
+    let target: URL?
+    let rules: Bool
 
     @State private var category: String = "all"
     @State private var boards: [HotBoardDTO] = []
@@ -36,6 +56,11 @@ struct HotBoardsView: View {
     var body: some View {
         NavigationStack {
             List {
+                Button {
+                    router.hotDestination = .radar(nil)
+                } label: {
+                    Label("我的热点", systemImage: "scope")
+                }
                 if let clusters = trending?.crossPlatform, !clusters.isEmpty {
                     Section("跨平台热点") {
                         ScrollView(.horizontal, showsIndicators: false) {
@@ -249,40 +274,13 @@ struct HotBoardsView: View {
                 #endif
             }
             .task {
-                if boards.isEmpty {
-                    await loadData()
+                if router.consumePresentation() {
+                    selectedKey = source
+                    if let target { browserURL = IdentifiableURL(url: target) }
+                    showHotPushRules = rules
                 }
-                consumePendingDeepLink()
+                if boards.isEmpty { await loadData() }
             }
-            .onChange(of: router.pendingHotSourceKey) { _, _ in
-                consumePendingDeepLink()
-            }
-            .onChange(of: router.pendingHotURL) { _, _ in
-                consumePendingDeepLink()
-            }
-            .onChange(of: router.showHotPushRules) { _, shouldShow in
-                if shouldShow {
-                    router.showHotPushRules = false
-                    ruleSeed = nil
-                    showHotPushRules = true
-                }
-            }
-        }
-    }
-
-    private func consumePendingDeepLink() {
-        if let src = router.pendingHotSourceKey {
-            selectedKey = src
-            router.pendingHotSourceKey = nil
-        }
-        if let url = router.pendingHotURL {
-            router.pendingHotURL = nil
-            browserURL = IdentifiableURL(url: url)
-        }
-        if router.showHotPushRules {
-            router.showHotPushRules = false
-            ruleSeed = nil
-            showHotPushRules = true
         }
     }
 
