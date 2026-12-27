@@ -313,7 +313,7 @@ function TrendingBoard({
           按文章数排序，与{comparisonLabel}比较
         </div>
         <p className="text-sm text-muted-foreground py-4">
-          这段时间没有带标签的文章。可在「设置 → 智能摘要」中开启自动打标签。
+          这段时间没有带标签的文章。可在「设置 → 摘要与 AI → 智能摘要」中开启自动打标签。
         </p>
       </div>
     );

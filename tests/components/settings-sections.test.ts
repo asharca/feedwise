@@ -53,10 +53,15 @@ afterEach(() => {
 });
 
 describe("SettingsContent navigation", () => {
-  it("lists all settings sections in Chinese and switches sections", async () => {
+  it("keeps integrations under external connections", async () => {
     fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url === "/api/settings") return jsonResponse({ success: true, data: { theme: "dark" } });
+      if (url === "/api/reading")
+        return jsonResponse({
+          success: true,
+          data: { picksPerDay: 10, expireUnreadDays: null, archived: 0, expirable: 0 },
+        });
       if (url === "/api/settings/account") {
         return jsonResponse({
           success: true,
@@ -75,11 +80,11 @@ describe("SettingsContent navigation", () => {
     renderWithQuery(createElement(SettingsContent, { initialSection: "appearance" }));
     expect(screen.getByRole("tab", { name: "规则" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "通知渠道" })).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: "第三方客户端" })).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "外部连接" }));
     expect(screen.getByRole("tab", { name: "第三方客户端" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "RSS 输出" })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "MCP / AI 助手" })).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("tab", { name: "MCP / AI 助手" }));
+    fireEvent.click(screen.getByRole("tab", { name: "AI 助手" }));
     await waitFor(() => {
       expect(screen.getAllByText(/\/api\/mcp/).length).toBeGreaterThanOrEqual(2);
     });
@@ -97,7 +102,7 @@ describe("SettingsContent navigation", () => {
     );
 
     const rulesButton = await screen.findByRole("tab", { name: "规则" });
-    const appearanceButton = screen.getByRole("tab", { name: "外观" });
+    const appearanceButton = screen.getByRole("tab", { name: "外观与阅读" });
     expect(rulesButton.getAttribute("aria-selected")).toBe("true");
 
     await waitFor(() => {
@@ -180,7 +185,7 @@ describe("RulesSection", () => {
 });
 
 describe("NotificationsSection", () => {
-  it("shows configured secret placeholder on edit and explains VAPID setup on 503", async () => {
+  it("offers alternatives without exposing server setup or provider errors on 503", async () => {
     // Stub push APIs so the enable-push button renders in jsdom.
     Object.defineProperty(navigator, "serviceWorker", {
       configurable: true,
@@ -225,12 +230,14 @@ describe("NotificationsSection", () => {
     renderWithQuery(createElement(NotificationsSection));
     await waitFor(() => {
       expect(screen.getByText("个人 TG")).toBeTruthy();
-      expect(screen.getByText(/401 Unauthorized/)).toBeTruthy();
+      expect(screen.getByText(/上次发送失败/)).toBeTruthy();
+      expect(screen.queryByText(/401 Unauthorized/)).toBeNull();
     });
 
     fireEvent.click(screen.getByRole("button", { name: "在此设备启用浏览器推送" }));
     await waitFor(() => {
-      expect(screen.getByText(/VAPID_PUBLIC_KEY/)).toBeTruthy();
+      expect(screen.getByRole("alert").textContent).toContain("请选择其他通知渠道");
+      expect(screen.queryByText(/VAPID|generate-vapid-keys/)).toBeNull();
     });
 
     fireEvent.click(screen.getByRole("button", { name: "编辑渠道 个人 TG" }));

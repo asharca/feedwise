@@ -117,9 +117,7 @@ export function RulesSection() {
             <Workflow className="size-4" />
             自定义规则
           </CardTitle>
-          <CardDescription>
-            自动处理新文章（标记已读、加星、隐藏、打标签、抓取全文、推送），或在感兴趣的热点够热时推送
-          </CardDescription>
+          <CardDescription>按指定条件处理文章或推送热点。</CardDescription>
         </div>
         <Button
           size="sm"
@@ -138,7 +136,7 @@ export function RulesSection() {
           <div className="rounded-lg border border-dashed border-border p-6 text-center space-y-2">
             <p className="text-sm font-medium">还没有自定义规则</p>
             <p className="text-xs text-muted-foreground">
-              例如：过滤标题含广告词的文章、将重点订阅源自动抓取全文并加星，或填写感兴趣的关键词，够热时推送。
+              例如，隐藏含广告词的文章，或给重要订阅加星。
             </p>
           </div>
         ) : (

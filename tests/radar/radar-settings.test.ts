@@ -29,26 +29,30 @@ async function showSettings(initial: Settings, apiKeyMask = "") {
     return Response.json({ success: true, data: saves.at(-1) ?? initial });
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(createElement(QueryClientProvider, { client }, createElement(RadarSettings)));
+  render(
+    createElement(
+      QueryClientProvider,
+      { client },
+      createElement(RadarSettings, { hasChannel: true }),
+    ),
+  );
   await screen.findByLabelText("关注方向");
   return saves;
 }
 
-it("saves zero notifications and an explicitly disabled edition without resetting other preferences", async () => {
+it("changes edition without resetting saved delivery times, quiet hours or consent", async () => {
   const initial = { ...defaults, evening: "17:25", timeZone: "Europe/Berlin", search: true };
   const saves = await showSettings(initial);
   fireEvent.change(screen.getByLabelText("关注方向"), {
     target: { value: " Robots \n\nRobots\n固态电池" },
   });
-  fireEvent.click(screen.getByRole("switch", { name: "早报" }));
-  fireEvent.click(screen.getByRole("tab", { name: "0" }));
+  fireEvent.click(screen.getByRole("tab", { name: "晚报" }));
   fireEvent.click(screen.getByRole("button", { name: "保存个性化设置" }));
   await waitFor(() =>
     expect(saves).toEqual([
       {
         ...initial,
         topics: ["Robots", "固态电池"],
-        dailyLimit: 0,
         morning: null,
       },
     ]),
@@ -58,7 +62,7 @@ it("saves zero notifications and an explicitly disabled edition without resettin
 it("does not allow AI without a user key or submit a truncated list of search topics", async () => {
   const error = vi.spyOn(toast, "error").mockReturnValue("invalid");
   const saves = await showSettings(defaults);
-  await screen.findByText(/请先在「智能摘要」/);
+  await screen.findByText(/请先在「摘要与 AI/);
   expect(screen.getByRole("switch", { name: "AI 解读" }).hasAttribute("disabled")).toBe(true);
   fireEvent.change(screen.getByLabelText("关注方向"), { target: { value: "x".repeat(81) } });
   fireEvent.click(screen.getByRole("button", { name: "保存个性化设置" }));
@@ -66,12 +70,30 @@ it("does not allow AI without a user key or submit a truncated list of search to
   expect(saves).toEqual([]);
 });
 
+it("does not re-enable alerts on an account with a previous zero cap", async () => {
+  const initial = {
+    ...defaults,
+    ai: true,
+    instant: true,
+    dailyLimit: 0,
+    quietStart: "19:30",
+    timeZone: "Europe/Berlin",
+  };
+  const saves = await showSettings(initial, "•••");
+  expect(screen.getByRole("tab", { name: "关闭" }).getAttribute("aria-selected")).toBe("true");
+  fireEvent.change(screen.getByLabelText("关注方向"), { target: { value: "Rust" } });
+  fireEvent.click(screen.getByRole("button", { name: "保存个性化设置" }));
+  await waitFor(() => expect(saves).toEqual([{ ...initial, topics: ["Rust"] }]));
+  fireEvent.click(screen.getByRole("tab", { name: "早报" }));
+  fireEvent.click(screen.getByRole("button", { name: "保存个性化设置" }));
+  await waitFor(() =>
+    expect(saves[1]).toMatchObject({ instant: false, evening: null, quietStart: "19:30" }),
+  );
+});
 it("turns off instant alerts when the user revokes model access", async () => {
   const saves = await showSettings({ ...defaults, ai: true, instant: true }, "•••");
   fireEvent.click(screen.getByRole("switch", { name: "AI 解读" }));
-  const instant = screen.getByRole("switch", { name: "即时提醒" });
-  expect(instant.getAttribute("aria-checked")).toBe("false");
-  expect(instant.hasAttribute("disabled")).toBe(true);
+  expect(screen.queryByRole("switch", { name: "即时提醒" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "保存个性化设置" }));
   await waitFor(() => expect(saves).toEqual([defaults]));
 });

@@ -16,13 +16,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "@/lib/toast";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/motion/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/motion/card";
 import { Button } from "@/components/motion/button";
 import { Switch } from "@/components/motion/switch";
 import { AnimatedBadge } from "@/components/motion/animated-badge";
@@ -108,8 +102,8 @@ export function NotificationsSection() {
       toast.success("测试通知已发送");
       void queryClient.invalidateQueries({ queryKey: queryKeys.notificationChannels.all });
     },
-    onError: (err) => {
-      toast.error(err instanceof Error ? `发送测试失败：${err.message}` : "发送测试失败");
+    onError: () => {
+      toast.error("测试通知未送达，请检查渠道设置后重试。");
       void queryClient.invalidateQueries({ queryKey: queryKeys.notificationChannels.all });
     },
   });
@@ -117,7 +111,7 @@ export function NotificationsSection() {
   const enableBrowserPushMutation = useMutation({
     mutationFn: async () => {
       if (!isPushSupported()) {
-        throw new Error("当前浏览器不支持 Web Push 推送通知");
+        throw new Error("当前浏览器不支持通知");
       }
 
       const { publicKey } = await queryClient.fetchQuery({
@@ -150,6 +144,7 @@ export function NotificationsSection() {
     onSuccess: (subscription) => {
       setVapidMissingHelp(false);
       queryClient.setQueryData(BROWSER_PUSH_KEY, subscription);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.notificationChannels.all });
       void queryClient.invalidateQueries({ queryKey: radarDevicesKey });
       toast.success("已在此设备启用浏览器推送");
     },
@@ -180,21 +175,6 @@ export function NotificationsSection() {
     },
     onError: (err) => {
       toast.error(err instanceof Error ? err.message : "取消浏览器推送失败");
-    },
-  });
-
-  const createWebPushChannelMutation = useMutation({
-    mutationFn: () =>
-      apiFetch<NotificationChannelDto>("/api/notification-channels", {
-        method: "POST",
-        json: { type: "webpush", name: "浏览器推送", config: {} },
-      }),
-    onSuccess: () => {
-      toast.success("已创建「浏览器推送」渠道，可在规则中选用");
-      void queryClient.invalidateQueries({ queryKey: queryKeys.notificationChannels.all });
-    },
-    onError: (err) => {
-      toast.error(err instanceof Error ? err.message : "创建浏览器推送渠道失败");
     },
   });
 
@@ -229,25 +209,22 @@ export function NotificationsSection() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <BellRing className="size-4" />
-            浏览器推送（Web Push）
+            浏览器通知
           </CardTitle>
-          <CardDescription>
-            在当前浏览器订阅系统级推送通知；配合下方的 Web Push 渠道即可在自动化规则中即时提醒。
-          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           {!isClient ? (
             <p className="text-xs text-muted-foreground">正在检测浏览器推送支持情况…</p>
           ) : !pushSupported ? (
             <p className="text-xs text-muted-foreground">
-              当前浏览器不支持 Service Worker 或 Web Push 通知（iOS 请先将页面添加到主屏幕）。
+              当前浏览器不支持通知。使用 iPhone 或 iPad 时，请先将网页添加到主屏幕。
             </p>
           ) : (
             <div className="flex flex-wrap items-center gap-2">
               {isBrowserSubscribed ? (
                 <>
                   <AnimatedBadge status="info" size="sm" showIcon={false}>
-                    此设备已启用浏览器推送
+                    {hasWebPushChannel ? "此设备已启用浏览器推送" : "推送渠道已删除"}
                   </AnimatedBadge>
                   <Button
                     type="button"
@@ -276,16 +253,14 @@ export function NotificationsSection() {
                 </Button>
               )}
 
-              {!hasWebPushChannel && (
+              {isBrowserSubscribed && !hasWebPushChannel && (
                 <Button
                   type="button"
-                  variant="outline"
                   size="sm"
-                  onClick={() => createWebPushChannelMutation.mutate()}
-                  disabled={createWebPushChannelMutation.isPending}
+                  onClick={() => enableBrowserPushMutation.mutate()}
+                  disabled={enableBrowserPushMutation.isPending}
                 >
-                  <Plus className="size-3.5" />
-                  创建浏览器推送渠道
+                  恢复浏览器通知
                 </Button>
               )}
             </div>
@@ -298,20 +273,7 @@ export function NotificationsSection() {
             >
               <p className="font-medium text-foreground flex items-center gap-1.5">
                 <AlertCircle className="size-3.5 text-amber-500 shrink-0" />
-                服务端尚未配置 Web Push（VAPID 密钥缺失）
-              </p>
-              <p className="text-muted-foreground">
-                请在服务端运行{" "}
-                <code className="font-mono rounded-md bg-muted px-1 py-0.5">
-                  npx web-push generate-vapid-keys
-                </code>{" "}
-                生成密钥对，并在环境变量中配置{" "}
-                <code className="font-mono rounded-md bg-muted px-1 py-0.5">VAPID_PUBLIC_KEY</code>
-                、
-                <code className="font-mono rounded-md bg-muted px-1 py-0.5">VAPID_PRIVATE_KEY</code>
-                （可选{" "}
-                <code className="font-mono rounded-md bg-muted px-1 py-0.5">VAPID_SUBJECT</code>
-                ），重启服务后即可启用。
+                浏览器通知暂不可用，请选择其他通知渠道。
               </p>
             </div>
           )}
@@ -328,9 +290,6 @@ export function NotificationsSection() {
               <Bell className="size-4" />
               通知渠道
             </CardTitle>
-            <CardDescription>
-              支持 Webhook、Telegram、Bark、ntfy、飞书、钉钉、企业微信与浏览器推送
-            </CardDescription>
           </div>
           <Button
             size="sm"
@@ -427,7 +386,7 @@ export function NotificationsSection() {
 
                     {channel.lastError && (
                       <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-2.5 py-1.5 text-xs text-destructive break-all">
-                        最近错误：{channel.lastError}
+                        上次发送失败，请检查渠道设置后重新测试。
                       </div>
                     )}
                   </li>

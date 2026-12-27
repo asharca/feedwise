@@ -57,7 +57,9 @@ it("allows an on-site radar without any channels while market notifications stil
   expect(screen.getByRole("switch", { name: "启用行情自动规则" }).hasAttribute("disabled")).toBe(
     true,
   );
-  expect(screen.getByRole("tablist", { name: "热度门槛" })).toBeTruthy();
+  await screen.findByLabelText("关注方向");
+  expect(screen.queryByText("通知时间与频率")).toBeNull();
+  expect(screen.queryByLabelText("简报频率")).toBeNull();
 });
 
 it("does not opt into existing channels and permits removing the last one", async () => {

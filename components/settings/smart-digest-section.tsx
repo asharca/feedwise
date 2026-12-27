@@ -99,7 +99,7 @@ export function SmartDigestSection() {
       format: "openai" | "anthropic";
     }) => fetchLlmJson<{ ok: boolean }>("/api/email/llm/test", { method: "POST", json: payload }),
     onSuccess: () => {
-      toast.success("LLM 连接测试成功");
+      toast.success("模型连接成功");
     },
     onError: (err) => {
       toast.error(err instanceof Error ? `连接测试失败：${err.message}` : "连接测试失败");
@@ -156,7 +156,7 @@ export function SmartDigestSection() {
 
   function handleLoadModels() {
     if (!baseUrl.trim()) {
-      toast.error("请先填写 API Base URL");
+      toast.error("请先填写模型服务地址");
       return;
     }
     modelsMutation.mutate({
@@ -169,21 +169,19 @@ export function SmartDigestSection() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>智能摘要与 AI（Beta）</CardTitle>
-        <CardDescription>
-          启用后可使用你自己的模型接口进行摘要聚类、文章自动总结、自动打标和智能分组。默认关闭。
-        </CardDescription>
+        <CardTitle>智能摘要</CardTitle>
+        <CardDescription>文章内容会发送给你选择的模型服务商，可能产生费用。</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="divide-y divide-border">
           <SettingRow
-            title="启用 AI 摘要聚类"
+            title="启用智能摘要"
             description="发送邮件摘要前按主题分组并排序"
             control={
               <Switch
                 checked={enabled}
                 onCheckedChange={(v) => setDraft((prev) => ({ ...prev, enabled: v }))}
-                ariaLabel="启用 AI 摘要聚类"
+                ariaLabel="启用智能摘要"
               />
             }
           />
@@ -200,21 +198,24 @@ export function SmartDigestSection() {
             }
           />
           <SettingRow
-            title="后台自动为文章打标签"
-            description="后台任务每 5 分钟为最近未打标的文章自动归类（每次最多 20 篇）"
+            title="自动为新文章打标签"
             control={
               <Switch
                 checked={autoTag}
                 onCheckedChange={(v) => setDraft((prev) => ({ ...prev, autoTag: v }))}
                 disabled={!enabled}
-                ariaLabel="后台自动为文章打标签"
+                ariaLabel="自动为新文章打标签"
               />
             }
           />
         </div>
-        <div className="space-y-3">
+        <details className="space-y-3" open={enabled && !llmQuery.data?.apiKeyMask}>
+          <summary className="cursor-pointer text-sm font-medium">
+            模型连接{" "}
+            <span className="text-muted-foreground font-normal">{model || "尚未选择模型"}</span>
+          </summary>
           <label className="block">
-            <span className="block text-xs text-muted-foreground mb-1">API 格式</span>
+            <span className="block text-xs text-muted-foreground mb-1">接口类型</span>
             <Segmented
               options={[
                 { value: "openai", label: "OpenAI 兼容" },
@@ -229,7 +230,7 @@ export function SmartDigestSection() {
             />
           </label>
           <label className="block">
-            <span className="block text-xs text-muted-foreground mb-1">API Base URL</span>
+            <span className="block text-xs text-muted-foreground mb-1">服务地址</span>
             <Input
               type="url"
               value={baseUrl}
@@ -246,7 +247,7 @@ export function SmartDigestSection() {
           </label>
           <label className="block">
             <span className="block text-xs text-muted-foreground mb-1">
-              API Key {keyMask && <span>· 已保存：{keyMask}</span>}
+              API 密钥 {keyMask && <span>· 已保存</span>}
             </span>
             <Input
               type="password"
@@ -309,7 +310,6 @@ export function SmartDigestSection() {
                   className=" shrink-0"
                   onClick={handleLoadModels}
                   disabled={modelsMutation.isPending || !baseUrl}
-                  title="从配置的接口拉取 /v1/models 列表"
                 >
                   {modelsMutation.isPending ? "加载中…" : "拉取模型"}
                 </Button>
@@ -323,11 +323,6 @@ export function SmartDigestSection() {
               </datalist>
             )}
           </label>
-        </div>
-        <div className="flex gap-2 flex-wrap">
-          <Button size="sm" onClick={handleSave} disabled={saveMutation.isPending}>
-            {saveMutation.isPending ? "保存中…" : "保存"}
-          </Button>
           <Button
             size="sm"
             variant="outline"
@@ -336,7 +331,10 @@ export function SmartDigestSection() {
           >
             {testMutation.isPending ? "测试中…" : "测试连接"}
           </Button>
-        </div>
+        </details>
+        <Button size="sm" onClick={handleSave} disabled={saveMutation.isPending}>
+          {saveMutation.isPending ? "保存中…" : "保存"}
+        </Button>
       </CardContent>
     </Card>
   );

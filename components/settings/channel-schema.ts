@@ -187,14 +187,14 @@ export const CHANNEL_TYPES: readonly ChannelTypeDef[] = [
   },
   {
     type: "webpush",
-    label: "浏览器推送（Web Push）",
-    description: "直接向当前账号所有已开启浏览器推送的设备发送系统通知，无需额外配置字段。",
+    label: "浏览器与 Android 通知",
+    description: "向已开启通知的浏览器和 Android 设备发送提醒。",
     fields: [],
   },
   {
     type: "apns",
-    label: "iOS 原生推送（APNs）",
-    description: "直接向当前账号所有已注册的 Feedwise iOS 设备发送系统级推送通知。",
+    label: "Apple 设备通知",
+    description: "向已开启通知的 iPhone、iPad 和 Mac 发送提醒。",
     fields: [],
   },
 ];

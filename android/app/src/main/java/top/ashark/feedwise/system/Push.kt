@@ -53,8 +53,8 @@ class PushManager(
                     if (found) register(key)
                     else fail("没有可用的推送服务。请安装 ntfy 等 UnifiedPush 应用，或改用「本机热点提醒」")
                 }
-            } catch (e: ApiException) {
-                fail("开启失败：${e.message}")
+            } catch (_: ApiException) {
+                fail("无法开启推送，请稍后重试或使用备用提醒。")
             }
         }
     }
@@ -72,11 +72,11 @@ class PushManager(
     private fun register(key: String) = try {
         UnifiedPush.register(context, vapid = key)
     } catch (_: UnifiedPush.VapidNotValidException) {
-        fail("服务端的 VAPID 公钥无效")
+        fail("推送暂不可用，请稍后重试或使用备用提醒。")
     }
 
     fun didReceiveEndpoint(endpoint: PushEndpoint) {
-        val keys = endpoint.pubKeySet ?: return fail("推送服务没有提供加密密钥")
+        val keys = endpoint.pubKeySet ?: return fail("无法开启推送，请尝试其他推送服务。")
         scope.launch {
             try {
                 api.savePushSubscription(PushSubscriptionRequest(endpoint.url, PushKeys(keys.pubKey, keys.auth)))
@@ -88,8 +88,8 @@ class PushManager(
                     api.createChannel(ChannelCreateRequest("webpush", "Android 推送", emptyMap()))
                 }
                 errorMessage = null
-            } catch (e: ApiException) {
-                errorMessage = "设备登记失败：${e.message}"
+            } catch (_: ApiException) {
+                errorMessage = "设备通知设置未保存，请检查网络后重试。"
             } finally {
                 isWorking = false
             }

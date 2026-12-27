@@ -17,19 +17,38 @@ import { AccountSection } from "@/components/settings/account-section";
 import { SelectField } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 
-export const SETTINGS_SECTIONS = [
-  { key: "appearance", label: "外观" },
-  { key: "reading", label: "阅读" },
-  { key: "feeds", label: "订阅源" },
-  { key: "rules", label: "规则" },
-  { key: "notifications", label: "通知渠道" },
-  { key: "digest", label: "邮件摘要" },
-  { key: "smart", label: "智能摘要" },
-  { key: "clients", label: "第三方客户端" },
-  { key: "share", label: "RSS 输出" },
-  { key: "mcp", label: "MCP / AI 助手" },
-  { key: "account", label: "账号" },
+import { SettingsSubTabs } from "./settings-sub-tabs";
+
+const groups = [
+  {
+    label: "外观与阅读",
+    sections: [
+      { key: "appearance", label: "外观" },
+      { key: "reading", label: "阅读" },
+    ],
+  },
+  { label: "订阅源", sections: [{ key: "feeds", label: "订阅源" }] },
+  { label: "规则", sections: [{ key: "rules", label: "规则" }] },
+  { label: "通知渠道", sections: [{ key: "notifications", label: "通知渠道" }] },
+  {
+    label: "摘要与 AI",
+    sections: [
+      { key: "digest", label: "邮件摘要" },
+      { key: "smart", label: "智能摘要" },
+    ],
+  },
+  { label: "账号", sections: [{ key: "account", label: "账号" }] },
+  {
+    label: "外部连接",
+    sections: [
+      { key: "clients", label: "第三方客户端" },
+      { key: "share", label: "RSS 输出" },
+      { key: "mcp", label: "AI 助手" },
+    ],
+  },
 ] as const;
+
+export const SETTINGS_SECTIONS = groups.flatMap(({ sections }) => [...sections]);
 
 export type SettingsSectionKey = (typeof SETTINGS_SECTIONS)[number]["key"];
 
@@ -77,9 +96,13 @@ export function SettingsContent({
   function renderActiveSection() {
     switch (active) {
       case "appearance":
-        return <AppearanceSection />;
       case "reading":
-        return <ReadingSection />;
+        return (
+          <>
+            <AppearanceSection />
+            <ReadingSection />
+          </>
+        );
       case "feeds":
         return <FeedsSection />;
       case "rules":
@@ -106,6 +129,8 @@ export function SettingsContent({
     }
   }
 
+  const group = groups.find(({ sections }) => sections.some(({ key }) => key === active))!;
+  const sectionKey = group.sections[0].key;
   const gap = variant === "dialog" ? "gap-5" : "gap-6";
   const railWidth = variant === "dialog" ? "w-40" : "w-44";
 
@@ -119,13 +144,13 @@ export function SettingsContent({
       <div className="mb-4 shrink-0 md:hidden">
         <SelectField
           aria-label="设置分组"
-          value={active}
+          value={sectionKey}
           onChange={(e) => selectSection(e.target.value as SettingsSectionKey)}
           className="w-full"
         >
-          {SETTINGS_SECTIONS.map((s) => (
-            <option key={s.key} value={s.key}>
-              {s.label}
+          {groups.map(({ label, sections }) => (
+            <option key={sections[0].key} value={sections[0].key}>
+              {label}
             </option>
           ))}
         </SelectField>
@@ -134,7 +159,7 @@ export function SettingsContent({
       <div className={cn("flex flex-col md:flex-row", gap, inDialog && "min-h-0 flex-1")}>
         <div ref={navRef} className="contents">
           <Tabs
-            value={active}
+            value={sectionKey}
             onValueChange={(next) => selectSection(next as SettingsSectionKey)}
             className={cn(
               "hidden shrink-0 md:block md:self-start",
@@ -148,14 +173,14 @@ export function SettingsContent({
               wrapperClassName="w-full"
               className="w-full flex-col items-stretch gap-0.5 rounded-none bg-transparent p-0"
             >
-              {SETTINGS_SECTIONS.map((s) => (
+              {groups.map(({ label, sections }) => (
                 <TabsTrigger
-                  key={s.key}
-                  value={s.key}
+                  key={sections[0].key}
+                  value={sections[0].key}
                   indicatorClassName="bg-muted"
                   className="min-h-9 w-full justify-start rounded-xl px-3 text-left [&_[data-tabs-label]]:justify-start [&_[data-tabs-label]]:text-foreground"
                 >
-                  {s.label}
+                  {label}
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -163,11 +188,20 @@ export function SettingsContent({
         </div>
 
         <div
+          key={sectionKey}
           className={cn(
             "settings-section min-w-0 flex-1 space-y-4",
             inDialog && "min-h-0 overflow-y-auto overscroll-contain scrollbar-thin md:pr-1",
           )}
         >
+          {group.sections.length > 1 && sectionKey !== "appearance" && (
+            <SettingsSubTabs
+              tabs={[...group.sections]}
+              active={active}
+              aria-label={group.label}
+              onChange={(key) => selectSection(key as SettingsSectionKey)}
+            />
+          )}
           {renderActiveSection()}
         </div>
       </div>

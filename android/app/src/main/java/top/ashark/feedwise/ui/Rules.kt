@@ -91,7 +91,7 @@ fun HotRulesScreen(graph: Graph, onBack: () -> Unit) {
         Centered(Modifier.padding(padding).verticalScroll(rememberScrollState()).imePadding()) {
             error?.let { Note(it, isError = true) }
 
-            SectionTitle("服务端规则")
+            SectionTitle("自定义提醒")
             val shown = rules
             if (shown == null && error == null) Loading()
             if (shown != null && shown.isEmpty()) {
@@ -125,8 +125,6 @@ fun HotRulesScreen(graph: Graph, onBack: () -> Unit) {
                     },
                 ) { Text(rule.name) }
             }
-            Note("至少两个平台都在关注的事件才会推送，热度门槛可在网页端「设置 → 规则」中调整。")
-            ActionRow("推送与通知渠道（${channels.count { it.enabled }} 个已启用）") { overlays += Overlay.Channels }
 
             LocalMonitor(graph)
         }
@@ -138,32 +136,14 @@ private fun LocalMonitor(graph: Graph) {
     val context = LocalContext.current
     val preferences = graph.preferences
     var isEnabled by remember { mutableStateOf(preferences.localHotEnabled) }
-    var isChecking by remember { mutableStateOf(false) }
-    var result by remember { mutableStateOf<String?>(null) }
 
     val enable = rememberNotificationPermission {
         isEnabled = true
         preferences.localHotEnabled = true
         BackgroundWork.schedule(context, monitorsHot = true)
     }
-    val check = rememberNotificationPermission {
-        isChecking = true
-        graph.scope.launch {
-            result = try {
-                when {
-                    !Notifications.areEnabled(context) -> "请先允许 Feedwise 发送通知"
-                    graph.hotMonitor.check() -> "已发送热点提醒"
-                    else -> "暂无新的个性化热点提醒"
-                }
-            } catch (e: ApiException) {
-                e.message
-            }
-            isChecking = false
-        }
-    }
-
     SectionTitle("本机热点提醒")
-    SwitchRow("本机兜底提醒", isEnabled, detail = "约每 15 分钟检查个性化热点，遵循网页设置的时间和推送偏好，系统省电时会推迟") {
+    SwitchRow("备用提醒", isEnabled, detail = "远程推送不可用时，由本机检查热点，提醒可能延迟。") {
         if (it) {
             enable()
         } else {
@@ -173,8 +153,6 @@ private fun LocalMonitor(graph: Graph) {
         }
     }
     ActionRow("在网页管理兴趣和设备偏好") { context.openWeb("${preferences.serverUrl}/settings") }
-    ActionRow(if (isChecking) "正在检查…" else "立即检查", enabled = isEnabled && !isChecking, onClick = check)
-    result?.let { Note(it) }
 }
 
 private fun summary(rule: Rule): String {

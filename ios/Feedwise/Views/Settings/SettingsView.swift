@@ -29,7 +29,6 @@ struct SettingsView: View {
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
-                        LabeledContent("服务器", value: authManager.serverURL)
                     }
                 }
 
@@ -38,14 +37,8 @@ struct SettingsView: View {
                         LabeledContent("上次同步", value: last.formatted(date: .abbreviated, time: .shortened))
                     }
                     if !pendingMutations.isEmpty {
-                        LabeledContent("待提交的离线操作", value: "\(pendingMutations.count)")
+                        LabeledContent("等待同步", value: "\(pendingMutations.count) 项")
                     }
-                    Button {
-                        Task { await syncEngine.sync(fullReset: true) }
-                    } label: {
-                        Label("全量重新同步", systemImage: "arrow.triangle.2.circlepath")
-                    }
-                    .disabled(syncEngine.isSyncing)
                     ClearCacheButton(syncEngine: syncEngine, pendingCount: pendingMutations.count)
                         .disabled(syncEngine.isSyncing)
                 }
@@ -59,28 +52,21 @@ struct SettingsView: View {
                     NavigationLink {
                         NotificationChannelsView(apiClient: authManager.apiClient)
                     } label: {
-                        Label("推送与通知渠道", systemImage: "bell.and.waves.left.and.right")
+                        Label("通知渠道", systemImage: "bell.and.waves.left.and.right")
                     }
-                }
-
-                Section("正文排版") {
-                    ReaderStyleControls(reader: workspace.reader)
                 }
 
                 Section("文章列表") {
                     Toggle("紧凑列表（不显示摘要和图片）", isOn: $isCompact)
                 }
 
-                Section("订阅源健康") {
-                    if failingFeeds.isEmpty {
-                        Label("全部订阅源运行正常", systemImage: "checkmark.seal.fill")
-                            .foregroundStyle(.green)
-                    } else {
+                if !failingFeeds.isEmpty {
+                    Section("暂时无法更新的订阅源") {
                         ForEach(failingFeeds) { feed in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(feed.title)
                                     .font(.subheadline.weight(.medium))
-                                Text("连续失败 \(feed.consecutiveFailures) 次 · \(feed.lastFetchError ?? "未知错误")")
+                                Text("连续失败 \(feed.consecutiveFailures) 次")
                                     .font(.caption)
                                     .foregroundStyle(Color.fwWarning)
                             }

@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/motion/button";
-import { Input } from "@/components/motion/input";
 import { Switch } from "@/components/motion/switch";
 import { fetchLlmJson } from "@/components/settings/api-helpers";
 import { SectionErrorState, SectionLoadingState } from "@/components/settings/section-state";
@@ -16,13 +15,14 @@ import { queryKeys } from "@/lib/query/keys";
 import { defaults, radarSettings, type RadarSettings as Settings } from "@/lib/radar/types";
 import { toast } from "@/lib/toast";
 
-const limits = [0, 1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: String(n) }));
 const editions = [
-  ["morning", "早报"],
-  ["evening", "晚报"],
-] as const;
+  { value: "off", label: "关闭" },
+  { value: "morning", label: "早报" },
+  { value: "evening", label: "晚报" },
+  { value: "both", label: "早晚报" },
+];
 
-export function RadarSettings() {
+export function RadarSettings({ hasChannel }: { hasChannel: boolean }) {
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: queryKeys.settings.radar(),
@@ -59,22 +59,22 @@ export function RadarSettings() {
   const ready = llm.data?.enabled && llm.data.apiKeyMask && llm.data.model && llm.data.baseUrl;
   const change = (patch: Partial<Settings>) => setDraft((old) => ({ ...old, ...patch }));
 
+  const frequency = !settings.dailyLimit
+    ? "off"
+    : settings.morning
+      ? settings.evening
+        ? "both"
+        : "morning"
+      : settings.evening
+        ? "evening"
+        : "off";
+  const times = [settings.morning, settings.evening].filter(Boolean).join("、");
+
   function submit() {
     const topics = [...new Set(settings.topics.map((topic) => topic.trim()).filter(Boolean))];
-    const parsed = radarSettings.safeParse({
-      ...settings,
-      topics,
-      timeZone: settings.timeZone.trim(),
-    });
+    const parsed = radarSettings.safeParse({ ...settings, topics });
     if (!parsed.success) {
-      const field = parsed.error.issues[0].path[0];
-      toast.error(
-        field === "topics"
-          ? "最多填写 12 个关注方向，每个不超过 80 个字符。"
-          : field === "timeZone"
-            ? "请填写有效的时区，例如 Asia/Shanghai。"
-            : "请检查简报和免打扰时间。",
-      );
+      toast.error("最多填写 12 个关注方向，每个不超过 80 个字符。");
       return;
     }
     save.mutate(parsed.data);
@@ -90,11 +90,7 @@ export function RadarSettings() {
       className="rounded-xl border bg-muted/20 px-4 pb-4"
     >
       <fieldset disabled={save.isPending} className="min-w-0 divide-y divide-border/60">
-        <SettingRow
-          title="关注方向"
-          description="每行一个，最多 12 个，每个不超过 80 个字符。留空时根据阅读兴趣筛选。"
-          stacked
-        >
+        <SettingRow title="关注方向" description="每行一个，留空时根据阅读兴趣推荐。" stacked>
           <Textarea
             aria-label="关注方向"
             placeholder={"例如：开源推理模型\n固态电池量产"}
@@ -104,7 +100,7 @@ export function RadarSettings() {
         </SettingRow>
         <SettingRow
           title="外部检索与订阅源推荐"
-          description="开启后，定期向 Google 新闻和 Hacker News Algolia 检索。只发送你在上方主动填写的方向，不发送阅读记录或推断出的兴趣。还会访问相关媒体网站，查找并验证可订阅的 RSS 源。"
+          description="仅将填写的方向发给 Google 新闻和 Hacker News（Algolia），并访问相关网站查找订阅源。不会发送阅读记录。"
           control={
             <Switch
               ariaLabel="外部检索与订阅源推荐"
@@ -117,9 +113,9 @@ export function RadarSettings() {
           title="AI 解读"
           description={
             <>
-              开启后，系统会访问原文并提取正文。报道标题、来源、摘要或正文片段、匹配的兴趣话题和上次解读会发送给你配置的模型服务商。使用你的
-              API Key，可能产生费用。
-              {!ready && !llm.isPending && "请先在「智能摘要」中配置并启用自己的模型和 API Key。"}
+              {ready || settings.ai
+                ? "将报道标题、来源、原文片段或摘要、相关兴趣和上次解读发给你的模型服务商，可能产生费用。"
+                : !llm.isPending && "请先在「摘要与 AI → 智能摘要」中启用模型。"}
             </>
           }
           control={
@@ -134,101 +130,60 @@ export function RadarSettings() {
         {llm.isError && (
           <SectionErrorState label="AI 配置" error={llm.error} onRetry={() => void llm.refetch()} />
         )}
-        <SettingRow
-          title="每日通知上限"
-          description="简报与即时提醒合计，间隔至少 90 分钟。设为 0 时仅在站内展示。关闭通知不会停用已授权的 AI 解读或外部检索。"
-          control={
+        {hasChannel && (
+          <SettingRow
+            title="简报频率"
+            stacked
+            description={
+              frequency === "off"
+                ? "不发送定时简报。"
+                : `有新内容时在${times} 发送，每天最多 ${settings.dailyLimit} 次。`
+            }
+          >
             <Segmented
-              aria-label="每日通知上限"
-              value={String(settings.dailyLimit)}
-              options={limits}
-              className="[&_[role=tab]]:px-2.5"
-              onChange={(value) => change({ dailyLimit: Number(value) })}
+              aria-label="简报频率"
+              value={frequency}
+              options={editions}
+              onChange={(value) => {
+                const morning = value === "morning" || value === "both";
+                const evening = value === "evening" || value === "both";
+                change({
+                  morning: morning ? (query.data.morning ?? defaults.morning) : null,
+                  evening: evening ? (query.data.evening ?? defaults.evening) : null,
+                  dailyLimit:
+                    value === "off"
+                      ? settings.dailyLimit
+                      : Math.max(
+                          value === "both" ? 2 : 1,
+                          settings.dailyLimit || defaults.dailyLimit,
+                        ),
+                  instant: settings.dailyLimit > 0 && settings.instant,
+                });
+              }}
             />
-          }
-        />
-        <div className="space-y-3 py-4">
-          <div className="flex flex-wrap items-end gap-2">
-            <Input
-              label="时区"
-              placeholder="Asia/Shanghai"
-              className="min-w-0 flex-1 basis-40"
-              value={settings.timeZone}
-              onChange={(timeZone) => change({ timeZone })}
-              required
-              maxLength={64}
-            />
-            <Button
-              variant="outline"
-              size="sm"
-              className="mb-1.5"
-              onClick={() => change({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone })}
-            >
-              使用本机时区
-            </Button>
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input
-              label="免打扰开始"
-              type="time"
-              required
-              value={settings.quietStart}
-              onChange={(quietStart) => change({ quietStart })}
-            />
-            <Input
-              label="免打扰结束"
-              type="time"
-              required
-              value={settings.quietEnd}
-              onChange={(quietEnd) => change({ quietEnd })}
-            />
-          </div>
-          <p className="text-xs text-muted-foreground">免打扰可跨夜，起止相同表示全天允许通知。</p>
-        </div>
-        <SettingRow
-          title="定时简报"
-          description="每期最多 4 条，没有值得推送的新内容时跳过。"
-          stacked
-        >
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {editions.map(([field, label]) => (
-              <div key={field} className="min-w-0 space-y-2">
-                <Switch
-                  label={label}
-                  checked={settings[field] !== null}
-                  onCheckedChange={(enabled) =>
-                    change({ [field]: enabled ? (query.data[field] ?? defaults[field]) : null })
-                  }
-                />
-                {settings[field] !== null && (
-                  <Input
-                    type="time"
-                    aria-label={`${label}时间`}
-                    required
-                    value={settings[field]}
-                    onChange={(time) => change({ [field]: time })}
-                  />
-                )}
-              </div>
-            ))}
-          </div>
-        </SettingRow>
-        <SettingRow
-          title="即时提醒"
-          description="需开启 AI 解读。仅当事件紧急、与你高度相关且有多个来源佐证时才即时提醒，仍受免打扰和每日上限约束。"
-          control={
-            <Switch
-              ariaLabel="即时提醒"
-              checked={settings.instant}
-              disabled={!settings.instant && (!settings.ai || !ready)}
-              onCheckedChange={(instant) => change({ instant })}
-            />
-          }
-        />
+          </SettingRow>
+        )}
+        {hasChannel && settings.ai && (
+          <SettingRow
+            title="紧急事件即时提醒"
+            description="仅限多个来源证实、与你高度相关的紧急事件，仍遵守免打扰时段。"
+            control={
+              <Switch
+                ariaLabel="即时提醒"
+                checked={settings.dailyLimit > 0 && settings.instant}
+                disabled={!settings.instant && !ready}
+                onCheckedChange={(instant) =>
+                  change(
+                    settings.dailyLimit
+                      ? { instant }
+                      : { instant, dailyLimit: defaults.dailyLimit, morning: null, evening: null },
+                  )
+                }
+              />
+            }
+          />
+        )}
         <div className="flex flex-wrap items-center justify-end gap-2 pt-3">
-          {settings.dailyLimit === 0 && (
-            <span className="mr-auto text-xs text-muted-foreground">仅在站内展示</span>
-          )}
           <Button type="submit" size="sm" disabled={!Object.keys(draft).length || save.isPending}>
             {save.isPending ? "正在保存…" : "保存个性化设置"}
           </Button>

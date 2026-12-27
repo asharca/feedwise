@@ -53,7 +53,7 @@ export const POST = withAuth(async (req, session) => {
   const llmConfig = toolPlane ? null : await getUserLlmConfig(userId);
   if (!toolPlane && !llmConfig) {
     return NextResponse.json(
-      { success: false, error: "尚未配置 AI 模型，请先前往「设置 → 智能摘要」配置 API Key" },
+      { success: false, error: "请先在「设置 → 摘要与 AI → 智能摘要」中配置模型连接" },
       { status: 400 },
     );
   }

@@ -40,28 +40,23 @@ fun SettingsScreen(graph: Graph, onBack: () -> Unit) {
             graph.auth.user?.let {
                 SectionTitle("账号")
                 InfoRow(it.name, it.email)
-                InfoRow("服务器", graph.preferences.serverUrl)
             }
 
             SectionTitle("通知")
             LinkRow("热点推送规则") { workspace.overlays += Overlay.HotRules }
-            LinkRow("推送与通知渠道") { workspace.overlays += Overlay.Channels }
-
-            SectionTitle("正文排版")
-            StyleControls(workspace.reader)
+            LinkRow("通知渠道") { workspace.overlays += Overlay.Channels }
 
             SectionTitle("文章列表")
             SwitchRow("紧凑列表", graph.preferences.compactList, detail = "不显示摘要和图片") { graph.preferences.compactList = it }
 
-            SectionTitle("同步")
-            if (pending > 0) InfoRow("待提交的离线操作", "$pending")
-            ActionRow("全量重新同步", enabled = !syncEngine.isSyncing) { graph.scope.launch { syncEngine.sync(fullReset = true) } }
-            ActionRow("清空本地缓存", enabled = !syncEngine.isSyncing, isDestructive = true) { confirmsClearing = true }
-
-            SectionTitle("订阅源健康")
-            val failing = feeds.filter { it.consecutiveFailures > 0 }.sortedByDescending { it.consecutiveFailures }
-            if (failing.isEmpty()) Note("全部订阅源运行正常")
-            for (feed in failing) InfoRow(feed.title, "连续失败 ${feed.consecutiveFailures} 次 · ${feed.lastFetchError ?: "未知错误"}")
+            SectionTitle("同步与存储")
+            if (pending > 0) InfoRow("等待同步", "$pending 项")
+            ActionRow("清空本地缓存", enabled = !syncEngine.isSyncing) { confirmsClearing = true }
+            val failing = feeds.filter { it.consecutiveFailures > 0 }
+            if (failing.isNotEmpty()) {
+                SectionTitle("暂时无法更新的订阅源")
+                for (feed in failing) InfoRow(feed.title, "连续失败 ${feed.consecutiveFailures} 次")
+            }
 
             SectionTitle("关于")
             InfoRow("版本", BuildConfig.VERSION_NAME)

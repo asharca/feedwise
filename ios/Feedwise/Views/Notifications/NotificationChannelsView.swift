@@ -29,62 +29,29 @@ struct NotificationChannelsView: View {
                 }
             }
 
-            // Native APNs section
-            Section {
-                LabeledContent("系统通知权限", value: pushManager.statusLabel)
-                LabeledContent(
-                    "服务端 APNs 配置",
-                    value: pushManager.apnsServerConfigured ? "已配置" : "未配置"
-                )
-                #if os(macOS)
-                LabeledContent("已注册设备", value: "\(pushManager.registeredDevices.count) 台")
-                #else
-                LabeledContent("已注册 iOS 设备", value: "\(pushManager.registeredDevices.count) 台")
-                #endif
-                if let token = pushManager.apnsTokenHex {
-                    LabeledContent("本机 Token", value: "\(token.prefix(8))…\(token.suffix(6))")
-                }
-                if let regErr = pushManager.apnsRegistrationError {
-                    Text(regErr)
-                        .font(.caption)
-                        .foregroundStyle(Color.fwWarning)
-                }
-                Button {
-                    Task {
-                        await pushManager.requestAuthorizationAndRegister(apiClient: apiClient)
-                        await loadChannels()
+            Section("本机通知") {
+                LabeledContent("通知权限", value: pushManager.statusLabel)
+                if pushManager.apnsServerConfigured {
+                    if pushManager.apnsRegistrationError != nil {
+                        Text("无法开启通知，请检查系统通知权限后重试。")
+                            .font(.caption)
+                            .foregroundStyle(Color.fwWarning)
                     }
-                } label: {
-                    HStack {
-                        #if os(macOS)
-                        Label(
-                            pushManager.isWorking ? "正在申请与注册…" : "开启本机通知推送",
-                            systemImage: "bell.badge.fill"
-                        )
-                        #else
-                        Label(
-                            pushManager.isWorking ? "正在申请与注册…" : "开启本机 iOS 推送",
-                            systemImage: "bell.badge.fill"
-                        )
-                        #endif
-                        if pushManager.isWorking {
-                            Spacer()
-                            ProgressView()
+                    Button {
+                        Task {
+                            await pushManager.requestAuthorizationAndRegister(apiClient: apiClient)
+                            await loadChannels()
                         }
+                    } label: {
+                        Label(pushManager.isWorking ? "正在开启…" : "开启本机推送", systemImage: "bell.badge.fill")
                     }
+                    .disabled(pushManager.isWorking)
+                } else if !isLoading {
+                    Text("本机远程推送暂不可用，可选择其他通知渠道。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
-                .disabled(pushManager.isWorking)
-            } header: {
-                #if os(macOS)
-                Text("Apple 原生推送（APNs）")
-                #else
-                Text("iOS 原生推送（APNs）")
-                #endif
-            } footer: {
-                Text("真机签名构建且服务端配置 APNS_KEY_ID / APNS_TEAM_ID / APNS_PRIVATE_KEY 后，可直接接收系统级推送；未配置时推荐使用 Bark（支持点击直达 App）或本地后台热点提醒。")
             }
-
-            // Channels list
             Section {
                 if isLoading && channels.isEmpty {
                     ProgressView("加载渠道中…")
@@ -93,7 +60,7 @@ struct NotificationChannelsView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("尚未配置通知渠道")
                             .font(.subheadline.weight(.medium))
-                        Text("点击右上角「+」添加 Bark、Telegram、飞书、钉钉或 iOS 原生推送。")
+                        Text("点击右上角的「+」添加通知渠道。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -181,7 +148,7 @@ struct NotificationChannelsView: View {
             }
 
             if let err = channel.lastError, !err.isEmpty {
-                Text("最近错误：\(err)")
+                Text("上次发送失败，请检查渠道设置后重新测试。")
                     .font(.caption2)
                     .foregroundStyle(.red)
             }
@@ -274,7 +241,7 @@ struct NotificationChannelsView: View {
             statusBanner = "已向「\(channel.name)」发送测试通知"
             await loadChannels()
         } catch {
-            errorMessage = "测试失败：\(error.localizedDescription)"
+            errorMessage = "测试通知未送达，请检查渠道设置后重试。"
             await loadChannels()
         }
     }
@@ -303,7 +270,7 @@ struct AddChannelSheet: View {
 
     private let typeOptions: [(id: String, name: String, defaultName: String)] = [
         ("bark", "Bark (推荐)", "我的 iPhone (Bark)"),
-        ("apns", "iOS 原生推送 (APNs)", "iOS 推送"),
+        ("apns", "Apple 设备通知", "Apple 设备通知"),
         ("telegram", "Telegram Bot", "Telegram 推送"),
         ("feishu", "飞书机器人", "飞书推送"),
         ("dingtalk", "钉钉机器人", "钉钉推送"),
@@ -340,7 +307,7 @@ struct AddChannelSheet: View {
                     }
                 case "apns":
                     Section {
-                        Text("Apple 原生推送无需填写字段，创建后在热点推送规则中勾选此渠道，并确保已在真机注册 Device Token。")
+                        Text("先在设备上开启推送，再在热点推送规则中选择此渠道。")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }

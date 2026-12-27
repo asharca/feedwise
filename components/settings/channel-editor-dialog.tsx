@@ -115,7 +115,9 @@ function ChannelEditorForm({
           onChange={(e) => handleTypeChange(e.target.value as NotificationChannelType)}
           className="w-full"
         >
-          {CHANNEL_TYPES.map((def) => (
+          {CHANNEL_TYPES.filter(
+            (def) => isEdit || (def.type !== "webpush" && def.type !== "apns"),
+          ).map((def) => (
             <option key={def.type} value={def.type}>
               {def.label}
             </option>

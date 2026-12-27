@@ -17,26 +17,26 @@ import {
 import { Button } from "@/components/motion/button";
 import { Segmented, type SegmentedOption } from "@/components/ui/segmented";
 
-export const READER_FONT_SIZE_OPTIONS: SegmentedOption<ReaderFontSize>[] = [
+const READER_FONT_SIZE_OPTIONS: SegmentedOption<ReaderFontSize>[] = [
   { value: "sm", label: "小" },
   { value: "md", label: "标准" },
   { value: "lg", label: "大" },
   { value: "xl", label: "特大" },
 ];
 
-export const READER_LINE_HEIGHT_OPTIONS: SegmentedOption<ReaderLineHeight>[] = [
+const READER_LINE_HEIGHT_OPTIONS: SegmentedOption<ReaderLineHeight>[] = [
   { value: "compact", label: "紧凑" },
   { value: "normal", label: "标准" },
   { value: "relaxed", label: "宽松" },
 ];
 
-export const READER_MAX_WIDTH_OPTIONS: SegmentedOption<ReaderMaxWidth>[] = [
+const READER_MAX_WIDTH_OPTIONS: SegmentedOption<ReaderMaxWidth>[] = [
   { value: "narrow", label: "窄" },
   { value: "normal", label: "标准" },
   { value: "wide", label: "宽" },
 ];
 
-export const READER_FONT_FAMILY_OPTIONS: SegmentedOption<ReaderFontFamily>[] = [
+const READER_FONT_FAMILY_OPTIONS: SegmentedOption<ReaderFontFamily>[] = [
   { value: "sans", label: "无衬线" },
   { value: "serif", label: "衬线" },
 ];

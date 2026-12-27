@@ -11,7 +11,7 @@ struct MacSettingsView: View {
             MacAccountSyncSettingsTab(authManager: authManager, workspace: workspace, syncEngine: workspace.syncEngine)
                 .tabItem { Label("账号与同步", systemImage: "person.crop.circle") }
 
-            MacReadingSettingsTab(reader: workspace.reader)
+            MacReadingSettingsTab()
                 .tabItem { Label("阅读", systemImage: "book") }
 
             NavigationStack {
@@ -48,7 +48,6 @@ private struct MacAccountSyncSettingsTab: View {
                 Section("账号") {
                     LabeledContent("昵称", value: user.name)
                     LabeledContent("邮箱", value: user.email)
-                    LabeledContent("服务器", value: authManager.serverURL)
                 }
             } else {
                 Section("账号") {
@@ -61,29 +60,21 @@ private struct MacAccountSyncSettingsTab: View {
                 if let last = syncEngine.lastSyncedAt {
                     LabeledContent("上次同步", value: last.formatted(date: .abbreviated, time: .shortened))
                 }
-                LabeledContent("待提交离线操作", value: "\(pendingMutations.count)")
-                HStack {
-                    Button("全量重新同步") {
-                        Task { await syncEngine.sync(fullReset: true) }
-                    }
-                    .disabled(syncEngine.isSyncing || authManager.currentUser == nil)
-
-                    ClearCacheButton(syncEngine: syncEngine, pendingCount: pendingMutations.count)
-                        .labelStyle(.titleOnly)
-                        .disabled(syncEngine.isSyncing || authManager.currentUser == nil)
+                if !pendingMutations.isEmpty {
+                    LabeledContent("等待同步", value: "\(pendingMutations.count) 项")
                 }
+                ClearCacheButton(syncEngine: syncEngine, pendingCount: pendingMutations.count)
+                    .labelStyle(.titleOnly)
+                    .disabled(syncEngine.isSyncing || authManager.currentUser == nil)
             }
 
-            Section("订阅源健康") {
-                if failingFeeds.isEmpty {
-                    Label("全部订阅源运行正常", systemImage: "checkmark.seal.fill")
-                        .foregroundStyle(.green)
-                } else {
+            if !failingFeeds.isEmpty {
+                Section("暂时无法更新的订阅源") {
                     ForEach(failingFeeds) { feed in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(feed.title)
                                 .font(.subheadline.weight(.medium))
-                            Text("连续失败 \(feed.consecutiveFailures) 次 · \(feed.lastFetchError ?? "未知错误")")
+                            Text("连续失败 \(feed.consecutiveFailures) 次")
                                 .font(.caption)
                                 .foregroundStyle(Color.fwWarning)
                         }
@@ -110,15 +101,11 @@ private struct MacAccountSyncSettingsTab: View {
 }
 
 private struct MacReadingSettingsTab: View {
-    @Bindable var reader: ArticleReader
     @AppStorage(ArticleRow.compactKey) private var isCompact = false
     @AppStorage(MacStatusBarController.showMenuBarExtraKey) private var showMenuBarExtra = true
 
     var body: some View {
         Form {
-            Section("正文排版") {
-                ReaderStyleControls(reader: reader)
-            }
             Section("文章列表") {
                 Toggle("紧凑列表（不显示摘要和图片）", isOn: $isCompact)
             }

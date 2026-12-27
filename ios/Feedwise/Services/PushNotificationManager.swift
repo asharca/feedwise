@@ -16,7 +16,6 @@ final class PushNotificationManager {
     var apnsTokenHex: String? = AppPreferences.savedApnsTokenHex
     var apnsRegistrationError: String?
     var apnsServerConfigured: Bool = false
-    var registeredDevices: [MobileDeviceDTO] = []
     var isWorking: Bool = false
 
     private weak var activeAPIClient: APIClient?
@@ -50,7 +49,6 @@ final class PushNotificationManager {
         activeAPIClient = apiClient
         do {
             let res = try await apiClient.fetchMobileDevices()
-            registeredDevices = res.devices
             apnsServerConfigured = res.apnsConfigured
         } catch {
             // Keep prior state when offline.

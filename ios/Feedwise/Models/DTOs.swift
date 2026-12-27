@@ -597,7 +597,7 @@ struct NotificationChannelDTO: Decodable, Identifiable, Equatable {
 
     var typeDisplayName: String {
         switch type {
-        case "apns": return "iOS 推送 (APNs)"
+        case "apns": return "Apple 设备通知"
         case "bark": return "Bark"
         case "telegram": return "Telegram"
         case "feishu": return "飞书"

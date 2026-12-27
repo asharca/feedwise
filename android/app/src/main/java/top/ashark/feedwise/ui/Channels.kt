@@ -71,7 +71,7 @@ fun ChannelsScreen(graph: Graph, onBack: () -> Unit) {
     val enablePush = rememberNotificationPermission { if (activity != null) push.enable(activity) }
 
     Screen(
-        "推送与通知渠道", onBack,
+        "通知渠道", onBack,
         actions = { IconAction("添加渠道", Icons.Outlined.Add) { graph.workspace.overlays += Overlay.AddChannel } },
     ) { padding ->
         Centered(Modifier.padding(padding).verticalScroll(rememberScrollState())) {
@@ -80,7 +80,7 @@ fun ChannelsScreen(graph: Graph, onBack: () -> Unit) {
                 if (push.isWorking) "正在开启…" else "接收推送",
                 push.isEnabled,
                 enabled = !push.isWorking,
-                detail = "通过 ntfy 等 UnifiedPush 应用接收；没有安装时使用 Google 服务",
+                detail = "使用已安装的推送应用或 Google 服务接收通知",
             ) { if (it) enablePush() else graph.scope.launch { push.disable() } }
             push.errorMessage?.let { Note(it, isError = true) }
             if (push.isEnabled && !Notifications.areEnabled(context)) {
@@ -99,7 +99,7 @@ fun ChannelsScreen(graph: Graph, onBack: () -> Unit) {
                     supportingContent = {
                         Column {
                             Text(channel.typeName + if (sent == null) " · 尚未发送过通知" else " · 最近发送 $sent")
-                            if (!channel.lastError.isNullOrEmpty()) Note("最近错误：${channel.lastError}", isError = true)
+                            if (!channel.lastError.isNullOrEmpty()) Note("上次发送失败，请检查渠道设置后重新测试。", isError = true)
                             TextButton(
                                 {
                                     testing = channel.id

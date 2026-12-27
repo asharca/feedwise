@@ -256,7 +256,7 @@ data class NotificationChannel(
 ) {
     val typeName: String
         get() = when (type) {
-            "apns" -> "iOS 推送"
+            "apns" -> "Apple 设备通知"
             "bark" -> "Bark"
             "telegram" -> "Telegram"
             "feishu" -> "飞书"

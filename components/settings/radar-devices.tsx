@@ -46,45 +46,44 @@ export function RadarDevices() {
       />
     );
   }
+  if (!devices.data.length) return null;
+  const names = new Map<string, number>();
+  for (const { name } of devices.data) names.set(name, (names.get(name) ?? 0) + 1);
+  const order = new Map<string, number>();
   return (
     <Card>
       <CardHeader>
-        <CardTitle>个性化热点推送设备</CardTitle>
-        <CardDescription>
-          仅接收已选渠道的热点提醒。简报开关同时控制早报和晚报，其他通知不受影响。
-        </CardDescription>
+        <CardTitle>热点通知</CardTitle>
+        <CardDescription>分别选择每台设备接收的提醒，不影响其他通知。</CardDescription>
       </CardHeader>
       <CardContent>
-        {!devices.data.length && (
-          <p className="text-sm text-muted-foreground">请先在浏览器或客户端启用推送。</p>
-        )}
         <ul className="divide-y divide-border">
-          {devices.data.map((device) => (
-            <li key={device.id} className="flex flex-wrap items-center gap-4 py-3 text-sm">
-              <div className="min-w-0 flex-1 basis-36 break-words">
-                {device.name}
-                <p className="text-xs text-muted-foreground">
-                  {device.type === "apns" ? "APNs" : "Web Push"} · {device.id.slice(0, 8)}
-                </p>
-              </div>
-              {(["instant", "brief"] as const).map((kind) => {
-                const label = kind === "instant" ? "即时" : "简报";
-                return (
-                  <div key={kind} className="flex items-center gap-2">
-                    {label}
-                    <Switch
-                      ariaLabel={`${device.name} ${device.id.slice(0, 8)} ${label}`}
-                      checked={device[kind]}
-                      disabled={update.isPending}
-                      onCheckedChange={(enabled) =>
-                        update.mutate({ id: device.id, type: device.type, kind, enabled })
-                      }
-                    />
-                  </div>
-                );
-              })}
-            </li>
-          ))}
+          {devices.data.map((device) => {
+            const index = (order.get(device.name) ?? 0) + 1;
+            order.set(device.name, index);
+            const name = names.get(device.name) === 1 ? device.name : `${device.name} (${index})`;
+            return (
+              <li key={device.id} className="flex flex-wrap items-center gap-4 py-3 text-sm">
+                <div className="min-w-0 flex-1 basis-36 break-words">{name}</div>
+                {(["instant", "brief"] as const).map((kind) => {
+                  const label = kind === "instant" ? "即时" : "简报";
+                  return (
+                    <div key={kind} className="flex items-center gap-2">
+                      {label}
+                      <Switch
+                        ariaLabel={`${name} ${label}`}
+                        checked={device[kind]}
+                        disabled={update.isPending}
+                        onCheckedChange={(enabled) =>
+                          update.mutate({ id: device.id, type: device.type, kind, enabled })
+                        }
+                      />
+                    </div>
+                  );
+                })}
+              </li>
+            );
+          })}
         </ul>
       </CardContent>
     </Card>

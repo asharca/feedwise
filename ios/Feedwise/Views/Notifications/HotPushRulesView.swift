@@ -16,14 +16,12 @@ struct HotPushRulesView: View {
     @State private var hotSources: [HotSourceDTO] = []
     @State private var isLoading = false
     @State private var errorMessage: String?
-    @State private var statusBanner: String?
 
     @State private var editingRule: RuleDTO?
     @State private var showEditor = false
     @State private var pendingSeed: HotRuleDraftSeed?
 
     @State private var localEnabled: Bool = AppPreferences.localHotPushEnabled
-    @State private var isCheckingLocal = false
 
     private var hotRules: [RuleDTO] {
         rules.filter { $0.scope == "hot" }
@@ -31,13 +29,6 @@ struct HotPushRulesView: View {
 
     var body: some View {
         List {
-            if let statusBanner {
-                Section {
-                    Label(statusBanner, systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                        .font(.footnote)
-                }
-            }
             if let errorMessage {
                 Section {
                     Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
@@ -46,29 +37,13 @@ struct HotPushRulesView: View {
                 }
             }
 
-            // Notification channel entry
-            Section("推送渠道") {
-                NavigationLink {
-                    NotificationChannelsView(apiClient: apiClient)
-                } label: {
-                    HStack {
-                        Label("管理通知渠道", systemImage: "bell.and.waves.left.and.right")
-                        Spacer()
-                        Text("\(channels.filter(\.enabled).count) 个已启用")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-
-            // Server hot rules
             Section {
                 if isLoading && rules.isEmpty {
                     ProgressView("加载热点规则中…")
                         .frame(maxWidth: .infinity)
                 } else if hotRules.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("还没有服务端热点推送规则")
+                        Text("还没有自定义提醒")
                             .font(.subheadline.weight(.medium))
                         Text("热点事件命中关键词且热度较高时推送，每个事件只推一次。")
                             .font(.caption)
@@ -95,14 +70,12 @@ struct HotPushRulesView: View {
                     }
                 }
             } header: {
-                Text("服务端热点规则")
-            } footer: {
-                Text("至少两个平台都在关注的事件才会推送，热度门槛可在网页端「设置 → 规则」中调整。")
+                Text("自定义提醒")
             }
 
             // Local background hot monitor fallback
             Section {
-                Toggle("开启本机后台热点提醒", isOn: $localEnabled)
+                Toggle("备用提醒", isOn: $localEnabled)
                     .onChange(of: localEnabled) { _, newValue in
                         AppPreferences.localHotPushEnabled = newValue
                         Task {
@@ -113,25 +86,10 @@ struct HotPushRulesView: View {
                         }
                     }
 
-                Button {
-                    Task { await runLocalCheckNow() }
-                } label: {
-                    HStack {
-                        Label(
-                            isCheckingLocal ? "正在检查…" : "立即检查热点提醒",
-                            systemImage: "sparkles"
-                        )
-                        if isCheckingLocal {
-                            Spacer()
-                            ProgressView()
-                        }
-                    }
-                }
-                .disabled(isCheckingLocal || !localEnabled)
             } header: {
-                Text("本机后台兜底提醒")
+                Text("本机热点提醒")
             } footer: {
-                Text("仅在联网且没有可用的远程推送时，按网页端的个性化热点偏好补发提醒。后台检查时间由系统决定。")
+                Text("远程推送不可用时，由本机检查热点，提醒可能延迟。")
             }
         }
         .fwInsetGroupedListStyle()
@@ -258,22 +216,6 @@ struct HotPushRulesView: View {
         return "\(mode)：\(conds.joined(separator: " · "))"
     }
 
-    private func runLocalCheckNow() async {
-        isCheckingLocal = true
-        statusBanner = nil
-        errorMessage = nil
-        defer { isCheckingLocal = false }
-        await PushNotificationManager.shared.requestAuthorizationAndRegister(apiClient: apiClient)
-        let matched = await BackgroundHotMonitor.checkRadarFallback(apiClient: apiClient)
-        if matched < 0 {
-            errorMessage = "检查失败，请检查网络和系统通知权限"
-        } else if matched == 0 {
-            statusBanner = "暂无需要补发的热点提醒"
-        } else {
-            statusBanner = "已发送热点提醒"
-        }
-    }
-
     private func loadData() async {
         isLoading = true
         errorMessage = nil
@@ -363,7 +305,7 @@ struct HotRuleEditorSheet: View {
 
                 Section("推送渠道") {
                     if channels.isEmpty {
-                        Text("暂无可用通知渠道，请先在「通知渠道」中添加 Bark、APNs 或机器人。")
+                        Text("请先在「通知渠道」中添加接收方式。")
                             .font(.footnote)
                             .foregroundStyle(Color.fwWarning)
                     } else {

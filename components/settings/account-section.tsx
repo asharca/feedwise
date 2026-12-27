@@ -237,37 +237,39 @@ function LoginMethodsCard({ account }: { account: UserAccount }) {
           </div>
           <span className="text-xs text-muted-foreground">{hasPassword ? "已启用" : "未设置"}</span>
         </div>
-        <div className="flex items-center gap-3 rounded-xl bg-muted/50 px-3 py-2.5">
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-background">
-            <GoogleMark />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium">Google</p>
-            <p className="text-xs text-muted-foreground">
-              {!account.googleLoginEnabled
-                ? "当前部署未配置 Google 登录"
-                : googleLinked
-                  ? "已绑定，可用 Google 账号登录"
-                  : "未绑定"}
-            </p>
+        {(account.googleLoginEnabled || googleLinked) && (
+          <div className="flex items-center gap-3 rounded-xl bg-muted/50 px-3 py-2.5">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-background">
+              <GoogleMark />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium">Google</p>
+              <p className="text-xs text-muted-foreground">
+                {!account.googleLoginEnabled
+                  ? "已绑定，当前暂不可用"
+                  : googleLinked
+                    ? "已绑定，可用 Google 账号登录"
+                    : "未绑定"}
+              </p>
+            </div>
+            {account.googleLoginEnabled &&
+              (googleLinked ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={pending || !hasPassword}
+                  title={hasPassword ? undefined : "这是唯一的登录方式，不能解绑"}
+                  onClick={unbindGoogle}
+                >
+                  解绑
+                </Button>
+              ) : (
+                <Button variant="secondary" size="sm" disabled={pending} onClick={bindGoogle}>
+                  {pending ? "正在跳转…" : "绑定"}
+                </Button>
+              ))}
           </div>
-          {account.googleLoginEnabled &&
-            (googleLinked ? (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={pending || !hasPassword}
-                title={hasPassword ? undefined : "这是唯一的登录方式，不能解绑"}
-                onClick={unbindGoogle}
-              >
-                解绑
-              </Button>
-            ) : (
-              <Button variant="secondary" size="sm" disabled={pending} onClick={bindGoogle}>
-                {pending ? "正在跳转…" : "绑定"}
-              </Button>
-            ))}
-        </div>
+        )}
       </CardContent>
     </Card>
   );

@@ -105,7 +105,7 @@ final class M2M3Tests: XCTestCase {
         """.data(using: .utf8)!
         let channel = try FeedwiseDateDecoder.decoder.decode(NotificationChannelDTO.self, from: channelJSON)
         XCTAssertEqual(channel.type, "apns")
-        XCTAssertEqual(channel.typeDisplayName, "iOS 推送 (APNs)")
+        XCTAssertEqual(channel.typeDisplayName, "Apple 设备通知")
 
         let chatJSON = """
         {
