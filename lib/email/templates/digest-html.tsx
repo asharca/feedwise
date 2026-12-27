@@ -6,7 +6,7 @@ import type { LinkFn } from "./digest-email";
 export type { LinkFn };
 
 /**
- * Render the clustered digest email to a full HTML string suitable for SMTP.
+ * Render the weekly digest email to a full HTML string suitable for SMTP.
  * Now built on react-email so the template can be authored as React JSX, share
  * design tokens with the in-app dashboard, and live-preview accurately.
  */

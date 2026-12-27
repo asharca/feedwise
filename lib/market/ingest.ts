@@ -1,27 +1,21 @@
+import { dailyChanges } from "@/lib/db/queries/interests";
 import {
   backfillMarketPoints,
-  getLatestMarketPoints,
   getMarketAssetById,
   getMarketPointBefore,
   getMarketPointDaysSince,
   getMarketTickerById,
   insertMarketPoint,
-  listEnabledAlertsForAsset,
-  listMarketTickers,
-  markAlertTriggered,
+  marketRecipients,
   recordMarketTickerFailure,
-  recordMarketTickerSuccess,
 } from "@/lib/db/queries/market";
+import { unusualMovePct } from "@/lib/interests/assets";
 import { enqueueNotification } from "@/lib/jobs/queues/notify";
-import { formatAlertMessage, matchesAlertCondition } from "./alerts";
+import { formatMarketMessage, marketMove } from "./alerts";
 import { convertToUsdAndCny, getFxRateMap } from "./fx";
 import { fetchTickerSample } from "./providers";
 import type { HistoricalPointSample, QuoteSample } from "./providers/types";
-import { cnVsGlobalSpreadPct, msrpPremiumPct, pctChange } from "./stats";
-
-function appBaseUrl() {
-  return (process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "");
-}
+import { pctChange } from "./stats";
 
 export async function backfillTickerHistory(
   tickerId: string,
@@ -78,72 +72,43 @@ export async function recordMarketQuote(tickerId: string, sample: QuoteSample, n
   const rates = await getFxRateMap();
   const { priceUsd, priceCny } = convertToUsdAndCny(sample.price, sample.currency, rates);
 
-  const [prev24h, prev7d] = await Promise.all([
-    getMarketPointBefore(ticker.id, new Date(now.getTime() - 24 * 60 * 60_000)),
-    getMarketPointBefore(ticker.id, new Date(now.getTime() - 7 * 24 * 60 * 60_000)),
-  ]);
-
+  const prev24h =
+    sample.change24hPct == null
+      ? await getMarketPointBefore(ticker.id, new Date(now.getTime() - 24 * 60 * 60_000))
+      : null;
   const change24hPct = sample.change24hPct ?? pctChange(priceUsd, prev24h?.priceUsd ?? null);
-  const change7dPct = pctChange(priceUsd, prev7d?.priceUsd ?? null);
+  const { point, previous } = await insertMarketPoint(
+    {
+      tickerId: ticker.id,
+      capturedAt: now,
+      price: sample.price,
+      currency: sample.currency,
+      priceUsd,
+      priceCny,
+      change24hPct,
+      inStock: sample.inStock ?? null,
+      meta: sample.meta ?? null,
+    },
+    ticker.pollIntervalMinutes,
+  );
 
-  const point = await insertMarketPoint({
-    tickerId: ticker.id,
-    capturedAt: now,
-    price: sample.price,
-    currency: sample.currency,
-    priceUsd,
-    priceCny,
-    change24hPct,
-    inStock: sample.inStock ?? null,
-    meta: sample.meta ?? null,
-  });
-
-  await recordMarketTickerSuccess(ticker.id, ticker.pollIntervalMinutes, now);
-
-  // Evaluate user alerts (best-effort; never fail quote ingest)
+  // An individual reader's manual input must not send alerts to other readers.
+  if (!ticker.enabled || sample.meta?.source === "manual") return point;
+  if (previous?.price === point.price && previous.currency === point.currency) return point;
   try {
-    const alerts = await listEnabledAlertsForAsset(asset.id);
-    if (alerts.length) {
-      const siblingTickers = await listMarketTickers([asset.id]);
-      const latestPoints = await getLatestMarketPoints(siblingTickers.map((t) => t.id));
-      const latestByTicker = new Map(latestPoints.map((p) => [p.tickerId, p]));
-
-      const cnTicker = siblingTickers.find((t) => t.region === "cn");
-      const globalTicker = siblingTickers.find((t) => t.region === "us" || t.region === "global");
-      const cnUsd = cnTicker ? (latestByTicker.get(cnTicker.id)?.priceUsd ?? null) : null;
-      const globalUsd = globalTicker
-        ? (latestByTicker.get(globalTicker.id)?.priceUsd ?? null)
-        : null;
-
-      const ctx = {
-        assetName: asset.name,
-        assetSlug: asset.slug,
-        region: ticker.region,
-        label: ticker.label,
-        priceUsd,
-        priceCny,
-        change24hPct,
-        change7dPct,
-        msrpPremiumPct: msrpPremiumPct(priceUsd, priceCny, asset.specs, ticker.region),
-        cnUsSpreadPct: cnVsGlobalSpreadPct(cnUsd, globalUsd),
-        now,
-        appUrl: appBaseUrl(),
-      };
-
-      for (const alert of alerts) {
-        if (!alert.channelIds.length) continue;
-        if (!matchesAlertCondition(alert, ctx)) continue;
-        const message = formatAlertMessage(alert, ctx);
-        await Promise.all(
-          alert.channelIds.map((channelId) =>
-            enqueueNotification({ userId: alert.userId, channelId, message }),
-          ),
-        );
-        await markAlertTriggered(alert.id, now);
-      }
-    }
+    const recipients = await marketRecipients(asset.id, asset.slug);
+    if (!recipients.length) return point;
+    const changes = await dailyChanges([ticker.id]);
+    const move = marketMove(point, previous, unusualMovePct(changes.get(ticker.id) ?? []));
+    if (!move) return point;
+    const message = formatMarketMessage(asset, ticker.label, point, move);
+    await Promise.all(
+      recipients.map(({ userId, channelId }) =>
+        enqueueNotification({ userId, channelId, message }),
+      ),
+    );
   } catch (err) {
-    console.error(`[market] alert evaluation failed for ${asset.slug}:`, err);
+    console.error(`[market] instant notification failed for ${asset.slug}:`, err);
   }
 
   return point;

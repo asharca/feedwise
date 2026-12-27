@@ -5,7 +5,6 @@ import {
   Bot,
   Check,
   CircleDot,
-  Filter,
   Flame,
   GitMerge,
   Mail,
@@ -170,42 +169,24 @@ export function SummaryVisual() {
   );
 }
 
-export function RuleVisual() {
+export function InterestsVisual() {
   return (
     <Panel>
-      <PanelTitle icon={<Filter />} aside={<span className="text-success">近 7 天命中 12 篇</span>}>
-        规则 · 数据库动态
+      <PanelTitle icon={<Sparkles />} aside={<span className="text-success">即时提醒已开启</span>}>
+        兴趣推送
       </PanelTitle>
       <div className="space-y-2">
         <Row>
-          <span className="text-xs text-muted-foreground">当</span>
-          <span className="rounded-lg border border-border bg-background px-2 py-0.5 text-xs">
-            标题
-          </span>
-          <span className="text-xs text-muted-foreground">包含</span>
-          <span className="rounded-lg border border-border bg-background px-2 py-0.5 font-mono text-xs">
-            PostgreSQL
-          </span>
-        </Row>
-        <Row>
-          <span className="text-xs text-muted-foreground">且</span>
-          <span className="rounded-lg border border-border bg-background px-2 py-0.5 text-xs">
-            来源
-          </span>
-          <span className="text-xs text-muted-foreground">属于</span>
-          <span className="rounded-lg border border-border bg-background px-2 py-0.5 text-xs">
-            技术博客
-          </span>
-        </Row>
-        <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-          <span className="text-muted-foreground">则</span>
-          <AnimatedBadge status="neutral" size="sm" icon={<Tag className="size-3" />}>
-            打标签 数据库
+          <span className="text-xs text-muted-foreground">关注方向</span>
+          <AnimatedBadge status="neutral" size="sm" showIcon={false}>
+            数据库
           </AnimatedBadge>
-          <AnimatedBadge status="info" size="sm" icon={<Send className="size-3" />}>
-            推送 Telegram
+          <AnimatedBadge status="neutral" size="sm" showIcon={false}>
+            开源模型
           </AnimatedBadge>
-        </div>
+        </Row>
+        <p className="font-medium">PostgreSQL 18 发布，异步 I/O 正式可用</p>
+        <p className="text-xs text-muted-foreground">你最近读过多篇数据库性能优化文章</p>
       </div>
     </Panel>
   );
@@ -339,10 +320,8 @@ export function ChannelsVisual() {
 export function DigestVisual() {
   return (
     <Panel>
-      <PanelTitle icon={<Mail />} aside={<span className="font-mono">0 8 * * *</span>}>
-        每日简报
-      </PanelTitle>
-      <p className="text-base font-medium">今日 3 个话题 · 18 篇文章</p>
+      <PanelTitle icon={<Mail />}>每周重点邮件</PanelTitle>
+      <p className="text-base font-medium">本周 3 个话题 · 18 篇文章</p>
       <div className="mt-3 space-y-2">
         {[
           ["数据库", "PostgreSQL 18 发布，异步 I/O 正式可用"],

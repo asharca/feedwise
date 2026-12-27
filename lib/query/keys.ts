@@ -41,7 +41,7 @@ export const queryKeys = {
     overview: (category: string, region: string) =>
       ["market", "overview", category, region] as const,
     history: (slug: string, range: string) => ["market", "history", slug, range] as const,
-    alerts: () => ["market", "alerts"] as const,
+    interest: (slug: string) => ["market", "interest", slug] as const,
   },
   search: {
     all: ["search"] as const,
@@ -64,11 +64,9 @@ export const queryKeys = {
     emailHistory: () => ["settings", "email", "history"] as const,
     llm: () => ["settings", "llm"] as const,
     radar: () => ["settings", "radar"] as const,
+    interests: () => ["settings", "interests"] as const,
+    instant: () => ["settings", "instant"] as const,
     apiAccess: () => ["settings", "api-access"] as const,
-  },
-  rules: {
-    all: ["rules"] as const,
-    auto: () => ["auto-rules"] as const,
   },
   notificationChannels: {
     all: ["notification-channels"] as const,
@@ -81,5 +79,7 @@ export const queryKeys = {
   },
   push: {
     vapidKey: () => ["push", "vapid-key"] as const,
+    subscription: () => ["push", "browser-subscription"] as const,
+    devices: () => ["push", "radar-devices"] as const,
   },
 } as const;

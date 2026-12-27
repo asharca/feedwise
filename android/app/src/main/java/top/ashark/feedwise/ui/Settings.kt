@@ -1,12 +1,23 @@
 package top.ashark.feedwise.ui
 
+import android.Manifest
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -21,10 +32,64 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import top.ashark.feedwise.BuildConfig
 import top.ashark.feedwise.Graph
 import top.ashark.feedwise.reading.Overlay
+import top.ashark.feedwise.system.Notifications
+import top.ashark.feedwise.system.PushManager
+
+@Composable
+private fun rememberEnableInstant(push: PushManager): () -> Unit {
+    val activity = checkNotNull(LocalActivity.current)
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) push.enable(activity) else push.permissionDenied()
+    }
+    return {
+        if (Notifications.needsPermission(activity)) launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        else push.enable(activity)
+    }
+}
+
+@Composable
+fun InstantPrompt(push: PushManager) {
+    val enable = rememberEnableInstant(push)
+    Card(
+        Modifier.fillMaxWidth().padding(8.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("即时提醒", style = MaterialTheme.typography.titleMedium)
+            Text("你感兴趣的热点和行情有新动态时，第一时间通知你。", style = MaterialTheme.typography.bodyMedium)
+            push.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(enable, enabled = !push.isWorking) { Text(if (push.isWorking) "处理中…" else "开启即时提醒") }
+                TextButton(push::ignore, enabled = !push.isWorking) { Text("忽略") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InstantRows(push: PushManager) {
+    val enable = rememberEnableInstant(push)
+    val settings = push.instant
+    if (settings != null) {
+        SwitchRow(
+            "即时提醒", settings.enabled, enabled = !push.isWorking,
+            detail = if (push.isWorking) "处理中…" else "按兴趣推送热点和行情动态",
+        ) { if (it) enable() else push.disable() }
+        if (settings.enabled && (!push.registered || !settings.available || !Notifications.canPush(LocalContext.current))) {
+            ActionRow("在这台设备上接收提醒", enabled = !push.isWorking, onClick = enable)
+        }
+    } else if (push.errorMessage == null) Loading()
+    push.errorMessage?.let {
+        Note(it, isError = true)
+        if (settings == null) ActionRow("重新加载通知设置", onClick = push::refresh)
+    }
+}
 
 @Composable
 fun SettingsScreen(graph: Graph, onBack: () -> Unit) {
@@ -43,7 +108,7 @@ fun SettingsScreen(graph: Graph, onBack: () -> Unit) {
             }
 
             SectionTitle("通知")
-            LinkRow("热点推送规则") { workspace.overlays += Overlay.HotRules }
+            InstantRows(graph.push)
             LinkRow("通知渠道") { workspace.overlays += Overlay.Channels }
 
             SectionTitle("文章列表")

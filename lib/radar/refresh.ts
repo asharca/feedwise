@@ -5,6 +5,7 @@ import { publishRadar, readRadar, readRadarRule } from "@/lib/db/queries/radar";
 import { readFollows } from "@/lib/db/queries/hot-events";
 import { listChannels } from "@/lib/db/queries/notification-channels";
 import { enqueueNotification } from "@/lib/jobs/queues/notify";
+import { enqueueRadar } from "@/lib/jobs/queues/radar";
 import { analyze } from "./analyze";
 import { articleCandidates, boardCandidates, embedLeads } from "./candidates";
 import { planDispatch, radarMessage } from "./delivery";
@@ -17,7 +18,6 @@ export async function refreshRadar(userId: string, now = new Date()) {
   const rule = await readRadarRule(userId);
   if (!rule) return;
   const { settings, state, revision } = await readRadar(userId);
-  state.dismissed = state.dismissed.filter((item) => +now - item.at < 14 * DAY);
   state.history = state.history.filter((batch) => +now - batch.at < 14 * DAY);
   state.attempts = state.attempts.filter((at) => +now - at < DAY);
   const keywords = rule.interests.map((term) => term.label);
@@ -34,17 +34,6 @@ export async function refreshRadar(userId: string, now = new Date()) {
   ]);
   const refreshSources =
     settings.search && (!state.discovery || +now - state.discovery.at >= 6 * HOUR);
-  if (refreshSources) {
-    const results = settings.topics.length ? await discover(settings.topics, now) : [];
-    state.discovery = {
-      at: +now,
-      results: results.map(({ createdAt, ...item }) => ({
-        ...item,
-        createdAt: createdAt.toISOString(),
-      })),
-      sources: [],
-    };
-  }
   const search = settings.search
     ? (state.discovery?.results.map((item) => ({ ...item, createdAt: new Date(item.createdAt) })) ??
       [])
@@ -55,34 +44,34 @@ export async function refreshRadar(userId: string, now = new Date()) {
     ...known.urls.map(canonicalizeUrl),
     ...known.events.map((id) => `event:${id}`),
   ]);
-  const ranked = rankStories(
-    candidates,
-    state.profile.value,
-    state,
-    alreadyRead,
-    rule.minHeat,
-    now,
+  const ranked = rankStories(candidates, state.profile.value, state, alreadyRead, now);
+  const followed = new Set(follows.map((row) => "event:" + row.eventId));
+  for (const { story } of ranked) if (followed.has(story.card.key)) story.silent = true;
+  state.stories = ranked.map(({ story }) => story);
+  const channels = rule.channelIds.length
+    ? (await listChannels(userId)).filter(
+        (channel) => channel.enabled && rule.channelIds.includes(channel.id),
+      )
+    : [];
+  const batches = channels.length ? planDispatch(state, now) : [];
+  state.history.push(...batches);
+  if (!(await publishRadar(userId, revision, state))) return;
+  await Promise.all(
+    batches.flatMap((batch) => {
+      const message = radarMessage(batch);
+      return channels.map(({ id }) =>
+        enqueueNotification({ userId, channelId: id, message, radarBatch: batch.id }),
+      );
+    }),
   );
-  if (refreshSources && state.discovery) {
-    const subscribed = await subscribedFeeds(userId);
-    const reports = ranked
-      .filter(({ story }) => !story.card.reduced)
-      .slice(0, 10)
-      .flatMap(({ story }) => story.card.reports);
-    state.discovery.sources = await recommendSources(
-      reports,
-      subscribed.map((row) => row.url),
-    );
-  }
-  const followed = new Set(
-    follows.filter((row) => row.channelIds.length).map((row) => `event:${row.eventId}`),
-  );
+  if (!settings.ai && !refreshSources) return;
   const config = settings.ai ? await getUserLlmConfig(userId) : null;
+  let changed = false;
   let budget = Math.min(2, 8 - state.attempts.length);
   for (const { story, candidate } of ranked) {
     const { card } = story;
-    if (followed.has(card.key)) story.silent = true;
     if (!config) {
+      if (card.insight) changed = true;
       card.insight = null;
       delete story.analyzed;
       delete story.previous;
@@ -99,6 +88,7 @@ export async function refreshRadar(userId: string, now = new Date()) {
     ) {
       const previous = story.previous ?? null;
       budget--;
+      changed = true;
       story.attempted = +now;
       state.attempts.push(+now);
       card.insight = await analyze(
@@ -115,23 +105,35 @@ export async function refreshRadar(userId: string, now = new Date()) {
     }
     if (card.insight) {
       story.score += Math.round((card.insight.importance - 60) / 3);
-      if (card.insight.importance < 55) story.silent = true;
     }
   }
-  state.stories = ranked.map(({ story }) => story).sort((a, b) => b.score - a.score);
-  const channels =
-    rule.channelIds.length && settings.dailyLimit
-      ? (await listChannels(userId)).filter(
-          (channel) => channel.enabled && rule.channelIds.includes(channel.id),
-        )
-      : [];
-  const batch = channels.length ? planDispatch(settings, state, now) : null;
-  if (batch) state.history.push(batch);
-  if (!(await publishRadar(userId, revision, state)) || !batch) return;
-  const message = radarMessage(batch, state.stories);
-  await Promise.all(
-    channels.map(({ id }) =>
-      enqueueNotification({ userId, channelId: id, message, radarBatch: batch.id }),
-    ),
-  );
+  if (refreshSources) {
+    const results = settings.topics.length ? await discover(settings.topics, now) : [];
+    const subscribed = await subscribedFeeds(userId);
+    const reports = ranked
+      .filter(({ story }) => !story.card.reduced)
+      .slice(0, 10)
+      .flatMap(({ story }) => story.card.reports);
+    state.discovery = {
+      at: +now,
+      results: results.map(({ createdAt, ...item }) => ({
+        ...item,
+        createdAt: createdAt.toISOString(),
+      })),
+      sources: await recommendSources(
+        reports,
+        subscribed.map((row) => row.url),
+      ),
+    };
+    changed = true;
+  }
+  if (!changed) return;
+  state.stories.sort((a, b) => b.score - a.score);
+  if (
+    (await publishRadar(userId, revision + 1, state)) &&
+    refreshSources &&
+    state.discovery?.results.length
+  ) {
+    await enqueueRadar([userId]);
+  }
 }

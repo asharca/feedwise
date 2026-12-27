@@ -30,10 +30,6 @@ struct RadarCardDTO: Decodable {
     }
 }
 
-struct RadarFallbackDTO: Decodable {
-    let id, title, body, deepLink: String
-}
-
 enum RadarAction: String {
     case open, reduce, restore, dismiss
 }

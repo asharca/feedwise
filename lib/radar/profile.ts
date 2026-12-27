@@ -247,7 +247,6 @@ export function matchCandidate(profile: Profile, candidate: Candidate): Match | 
     const score = similarity(direction, vector, profile.mean);
     const floor = source === "explicit" ? 0.4 : source === "recent" ? 0.47 : 0.52;
     if (score < floor) continue;
-    // A lone save or follow can earn a digest slot, never an immediate push.
     const cap = source === "explicit" ? 94 : support >= 3 ? 89 : 84;
     const relevance = Math.min(cap, Math.round(60 + (score - floor) * 100));
     if (!best || relevance > best.relevance) best = { topic, reason, relevance };

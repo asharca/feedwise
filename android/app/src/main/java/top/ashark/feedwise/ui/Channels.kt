@@ -1,6 +1,5 @@
 package top.ashark.feedwise.ui
 
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,7 +27,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -42,15 +40,11 @@ import top.ashark.feedwise.data.ChannelCreateRequest
 import top.ashark.feedwise.data.ChannelPatchRequest
 import top.ashark.feedwise.data.NotificationChannel
 import top.ashark.feedwise.reading.Overlay
-import top.ashark.feedwise.system.Notifications
 
 private val sentFormat = DateTimeFormatter.ofPattern("M月d日 HH:mm")
 
 @Composable
 fun ChannelsScreen(graph: Graph, onBack: () -> Unit) {
-    val context = LocalContext.current
-    val activity = LocalActivity.current
-    val push = graph.push
     var channels by remember { mutableStateOf<List<NotificationChannel>?>(null) }
     var testing by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
@@ -66,33 +60,19 @@ fun ChannelsScreen(graph: Graph, onBack: () -> Unit) {
             }
         }
     }
-    // Turning push on may add a channel, and so may the screen above.
-    LaunchedEffect(push.isEnabled, push.isWorking, graph.workspace.overlays.size) { perform { channels = graph.api.channels() } }
-    val enablePush = rememberNotificationPermission { if (activity != null) push.enable(activity) }
+    LaunchedEffect(graph.push.instant, graph.workspace.overlays.size) { perform { channels = graph.api.channels() } }
 
     Screen(
         "通知渠道", onBack,
         actions = { IconAction("添加渠道", Icons.Outlined.Add) { graph.workspace.overlays += Overlay.AddChannel } },
     ) { padding ->
         Centered(Modifier.padding(padding).verticalScroll(rememberScrollState())) {
-            SectionTitle("本机推送")
-            SwitchRow(
-                if (push.isWorking) "正在开启…" else "接收推送",
-                push.isEnabled,
-                enabled = !push.isWorking,
-                detail = "使用已安装的推送应用或 Google 服务接收通知",
-            ) { if (it) enablePush() else graph.scope.launch { push.disable() } }
-            push.errorMessage?.let { Note(it, isError = true) }
-            if (push.isEnabled && !Notifications.areEnabled(context)) {
-                Note("系统没有允许 Feedwise 发送通知，请在系统设置中开启。", isError = true)
-            }
-
             SectionTitle("已配置渠道")
             status?.let { Note(it) }
             error?.let { Note(it, isError = true) }
             val shown = channels
             if (shown == null && error == null) Loading()
-            if (shown?.isEmpty() == true) Note("还没有通知渠道。开启本机推送，或点右上角「+」添加。")
+            if (shown?.isEmpty() == true) Note("还没有通知渠道。开启即时提醒后会自动配置推送渠道。")
             for (channel in shown.orEmpty()) {
                 val sent = channel.lastSentAt?.atZone(ZoneId.systemDefault())?.format(sentFormat)
                 ListItem(
@@ -124,12 +104,14 @@ fun ChannelsScreen(graph: Graph, onBack: () -> Unit) {
                                 perform {
                                     val updated = graph.api.updateChannel(channel.id, ChannelPatchRequest(enabled = enabled))
                                     channels = channels?.map { if (it.id == updated.id) updated else it }
+                                    graph.push.refresh()
                                 }
                             })
                             IconAction("删除渠道", Icons.Outlined.DeleteOutline) {
                                 perform {
                                     graph.api.deleteChannel(channel.id)
                                     channels = channels?.filter { it.id != channel.id }
+                                    graph.push.refresh()
                                 }
                             }
                         }

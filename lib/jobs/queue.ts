@@ -53,12 +53,17 @@ export function enqueueHotFetch(key: string) {
   );
 }
 
-/** A fixed id: while one run is pending or active, further requests are redundant. */
+/** Merge pending refreshes but keep a successor if new reports arrive during clustering. */
 export function enqueueHotTrends() {
   return getHotTrendsQueue().add(
     "refresh",
     {},
-    { jobId: "hot-trends", attempts: 1, removeOnComplete: true, removeOnFail: true },
+    {
+      deduplication: { id: "hot-trends" },
+      attempts: 3,
+      removeOnComplete: true,
+      removeOnFail: true,
+    },
   );
 }
 

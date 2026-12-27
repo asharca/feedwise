@@ -1,37 +1,38 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lt, lte, notExists, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
+  emailDigestLogs,
   emailSubscriptions,
   emailSubscriptionTags,
   emailSubscriptionFeeds,
   users,
-  feeds,
+  subscriptions,
+  tags,
 } from "@/lib/db/schema";
 import { encryptSecret, decryptIfEncrypted } from "@/lib/crypto/secrets";
+import { weeklyCutoff, WEEK_MS } from "@/lib/digest/weekly";
 
-function encryptIfPresent(value: string | null | undefined): string | null | undefined {
-  if (value == null) return value;
-  if (value === "") return null;
-  return encryptSecret(value);
-}
+const weeklySchedule = { frequency: "weekly", sendTime: "08:00", cronExpression: null } as const;
 
 export interface SubscriptionSettings {
   enabled: boolean;
-  sendTime: string;
-  frequency: "daily" | "weekly";
-  cronExpression: string | null;
   selectedTags: string[];
   selectedFeeds: string[];
   smtpHost?: string | null;
   smtpPort?: number | null;
   smtpUser?: string | null;
-  smtpPass?: string | null;
+  hasSmtpPass?: boolean;
   smtpFrom?: string | null;
   emailProvider?: string | null;
-  emailApiKey?: string | null;
+  hasEmailApiKey?: boolean;
   autoSaveOnClick?: boolean;
   markReadOnClick?: boolean;
 }
+
+type SubscriptionPatch = Partial<Omit<SubscriptionSettings, "hasSmtpPass" | "hasEmailApiKey">> & {
+  smtpPass?: string;
+  emailApiKey?: string;
+};
 
 export interface SMTPConfig {
   host: string;
@@ -67,167 +68,153 @@ export async function getSubscriptionSettings(
 
   return {
     enabled: sub.enabled,
-    sendTime: sub.sendTime ?? "08:00",
-    frequency: sub.frequency ?? "daily",
-    cronExpression: sub.cronExpression ?? null,
     selectedTags: tagRows.map((r) => r.tagId),
     selectedFeeds: feedRows.map((r) => r.feedId),
     smtpHost: sub.smtpHost,
     smtpPort: sub.smtpPort,
     smtpUser: sub.smtpUser,
-    smtpPass: decryptIfEncrypted(sub.smtpPass),
+    hasSmtpPass: Boolean(sub.smtpPass),
     smtpFrom: sub.smtpFrom,
     emailProvider: sub.emailProvider,
-    emailApiKey: decryptIfEncrypted(sub.emailApiKey),
-    autoSaveOnClick: sub.autoSaveOnClick ?? false,
-    markReadOnClick: sub.markReadOnClick ?? true,
+    hasEmailApiKey: Boolean(sub.emailApiKey),
+    autoSaveOnClick: sub.autoSaveOnClick,
+    markReadOnClick: sub.markReadOnClick,
   };
 }
 
-export async function updateSubscriptionSettings(
-  userId: string,
-  settings: Partial<SubscriptionSettings>,
-): Promise<SubscriptionSettings> {
-  const existing = await getUserSubscription(userId);
+function encryptIfPresent(value?: string) {
+  if (value === undefined) return undefined;
+  return value ? encryptSecret(value) : null;
+}
 
-  if (!existing) {
-    const [created] = await db
+export async function updateSubscriptionSettings(userId: string, settings: SubscriptionPatch) {
+  const now = new Date();
+  const next = new Date(weeklyCutoff(now).getTime() + WEEK_MS);
+  const patch = {
+    ...weeklySchedule,
+    enabled: settings.enabled,
+    smtpHost: settings.smtpHost,
+    smtpUser: settings.smtpUser,
+    smtpPort: settings.smtpPort,
+    smtpPass: encryptIfPresent(settings.smtpPass),
+    smtpFrom: settings.smtpFrom,
+    emailProvider: settings.emailProvider,
+    emailApiKey: encryptIfPresent(settings.emailApiKey),
+    autoSaveOnClick: settings.autoSaveOnClick,
+    markReadOnClick: settings.markReadOnClick,
+    updatedAt: now,
+  };
+
+  await db.transaction(async (tx) => {
+    const [sub] = await tx
       .insert(emailSubscriptions)
-      .values({
-        userId,
-        enabled: settings.enabled ?? false,
-        sendTime: settings.sendTime ?? "08:00",
-        frequency: settings.frequency ?? "daily",
-        cronExpression: settings.cronExpression ?? null,
-        smtpHost: settings.smtpHost,
-        smtpPort: settings.smtpPort ?? 587,
-        smtpUser: settings.smtpUser,
-        smtpPass: encryptIfPresent(settings.smtpPass) ?? null,
-        smtpFrom: settings.smtpFrom,
-        emailProvider: settings.emailProvider,
-        emailApiKey: encryptIfPresent(settings.emailApiKey) ?? null,
-        autoSaveOnClick: settings.autoSaveOnClick ?? false,
-        markReadOnClick: settings.markReadOnClick ?? true,
+      .values({ userId, ...patch, nextScheduledAt: settings.enabled ? next : null })
+      .onConflictDoUpdate({
+        target: emailSubscriptions.userId,
+        set: {
+          ...patch,
+          // Opting in after this week's cutoff starts with the next issue.
+          nextScheduledAt:
+            settings.enabled === undefined ? undefined : settings.enabled ? next : null,
+        },
       })
-      .returning();
-    await syncSubscriptionEntities(created.id, settings);
-    return (await getSubscriptionSettings(userId)) as SubscriptionSettings;
-  }
+      .returning({ id: emailSubscriptions.id });
 
-  await db
-    .update(emailSubscriptions)
-    .set({
-      enabled: settings.enabled ?? existing.enabled,
-      sendTime: settings.sendTime ?? existing.sendTime,
-      frequency: settings.frequency ?? existing.frequency,
-      cronExpression:
-        settings.cronExpression !== undefined ? settings.cronExpression : existing.cronExpression,
-      smtpHost: settings.smtpHost !== undefined ? settings.smtpHost : existing.smtpHost,
-      smtpPort: settings.smtpPort !== undefined ? settings.smtpPort : existing.smtpPort,
-      smtpUser: settings.smtpUser !== undefined ? settings.smtpUser : existing.smtpUser,
-      smtpPass:
-        settings.smtpPass !== undefined
-          ? (encryptIfPresent(settings.smtpPass) ?? null)
-          : existing.smtpPass,
-      smtpFrom: settings.smtpFrom !== undefined ? settings.smtpFrom : existing.smtpFrom,
-      emailProvider:
-        settings.emailProvider !== undefined ? settings.emailProvider : existing.emailProvider,
-      emailApiKey:
-        settings.emailApiKey !== undefined
-          ? (encryptIfPresent(settings.emailApiKey) ?? null)
-          : existing.emailApiKey,
-      autoSaveOnClick: settings.autoSaveOnClick ?? existing.autoSaveOnClick,
-      markReadOnClick: settings.markReadOnClick ?? existing.markReadOnClick,
-      updatedAt: new Date(),
-    })
-    .where(eq(emailSubscriptions.id, existing.id));
-
-  await syncSubscriptionEntities(existing.id, settings);
-  return (await getSubscriptionSettings(userId)) as SubscriptionSettings;
-}
-
-export async function updateNextScheduledAt(userId: string, nextAt: Date) {
-  await db
-    .update(emailSubscriptions)
-    .set({ nextScheduledAt: nextAt, updatedAt: new Date() })
-    .where(eq(emailSubscriptions.userId, userId));
-}
-
-async function syncSubscriptionEntities(
-  subscriptionId: string,
-  settings: Partial<SubscriptionSettings>,
-) {
-  if (settings.selectedTags !== undefined) {
-    await db
-      .delete(emailSubscriptionTags)
-      .where(eq(emailSubscriptionTags.subscriptionId, subscriptionId));
-    if (settings.selectedTags.length > 0) {
-      await db.insert(emailSubscriptionTags).values(
-        settings.selectedTags.map((tagId) => ({
-          subscriptionId,
-          tagId,
-        })),
-      );
-    }
-  }
-
-  if (settings.selectedFeeds !== undefined) {
-    await db
-      .delete(emailSubscriptionFeeds)
-      .where(eq(emailSubscriptionFeeds.subscriptionId, subscriptionId));
-    if (settings.selectedFeeds.length > 0) {
-      const validFeeds = await db
-        .select({ id: feeds.id })
-        .from(feeds)
-        .where(sql`${feeds.id} in ${settings.selectedFeeds}`);
-      const validFeedIds = new Set(validFeeds.map((f) => f.id));
-      const filteredFeedIds = settings.selectedFeeds.filter((id) => validFeedIds.has(id));
-
-      if (filteredFeedIds.length > 0) {
-        await db.insert(emailSubscriptionFeeds).values(
-          filteredFeedIds.map((feedId) => ({
-            subscriptionId,
-            feedId,
-          })),
-        );
+    if (settings.selectedTags !== undefined) {
+      await tx
+        .delete(emailSubscriptionTags)
+        .where(eq(emailSubscriptionTags.subscriptionId, sub.id));
+      if (settings.selectedTags.length) {
+        const owned = await tx
+          .select({ tagId: tags.id })
+          .from(tags)
+          .where(and(eq(tags.userId, userId), inArray(tags.id, settings.selectedTags)));
+        if (owned.length !== new Set(settings.selectedTags).size)
+          throw new Error("Invalid digest tags");
+        await tx
+          .insert(emailSubscriptionTags)
+          .values(owned.map(({ tagId }) => ({ subscriptionId: sub.id, tagId })));
       }
     }
-  }
+    if (settings.selectedFeeds !== undefined) {
+      await tx
+        .delete(emailSubscriptionFeeds)
+        .where(eq(emailSubscriptionFeeds.subscriptionId, sub.id));
+      if (settings.selectedFeeds.length) {
+        const owned = await tx
+          .select({ feedId: subscriptions.feedId })
+          .from(subscriptions)
+          .where(
+            and(
+              eq(subscriptions.userId, userId),
+              inArray(subscriptions.feedId, settings.selectedFeeds),
+            ),
+          );
+        if (owned.length !== new Set(settings.selectedFeeds).size)
+          throw new Error("Invalid digest feeds");
+        await tx
+          .insert(emailSubscriptionFeeds)
+          .values(owned.map(({ feedId }) => ({ subscriptionId: sub.id, feedId })));
+      }
+    }
+  });
+  return getSubscriptionSettings(userId);
 }
 
-export async function getAllActiveSubscriptions() {
-  const rows = await db
-    .select({
-      id: emailSubscriptions.id,
-      userId: emailSubscriptions.userId,
-      sendTime: emailSubscriptions.sendTime,
-      frequency: emailSubscriptions.frequency,
-      cronExpression: emailSubscriptions.cronExpression,
-      nextScheduledAt: emailSubscriptions.nextScheduledAt,
-      lastSentAt: emailSubscriptions.lastSentAt,
-      smtpHost: emailSubscriptions.smtpHost,
-      smtpPort: emailSubscriptions.smtpPort,
-      smtpUser: emailSubscriptions.smtpUser,
-      smtpPass: emailSubscriptions.smtpPass,
-      smtpFrom: emailSubscriptions.smtpFrom,
-      autoSaveOnClick: emailSubscriptions.autoSaveOnClick,
-      markReadOnClick: emailSubscriptions.markReadOnClick,
-    })
+function dueForIssue(cutoff: Date, next: Date) {
+  return and(
+    eq(emailSubscriptions.enabled, true),
+    lte(emailSubscriptions.createdAt, cutoff),
+    or(isNull(emailSubscriptions.lastSentAt), lt(emailSubscriptions.lastSentAt, cutoff)),
+    // Only a fixed weekly cursor can indicate a claim. Ignore all legacy cron cursors.
+    or(
+      sql`${emailSubscriptions.frequency} is distinct from 'weekly'`,
+      sql`${emailSubscriptions.cronExpression} is not null`,
+      sql`${emailSubscriptions.nextScheduledAt} is distinct from ${next.toISOString()}::timestamp`,
+    ),
+    notExists(
+      db
+        .select({ one: sql`1` })
+        .from(emailDigestLogs)
+        .where(
+          and(
+            eq(emailDigestLogs.userId, emailSubscriptions.userId),
+            eq(emailDigestLogs.status, "success"),
+            gte(emailDigestLogs.sentAt, cutoff),
+          ),
+        ),
+    ),
+  );
+}
+
+export async function getDueSubscriptions(cutoff: Date, next: Date) {
+  return db
+    .select({ id: emailSubscriptions.id, userId: emailSubscriptions.userId, email: users.email })
     .from(emailSubscriptions)
-    .where(eq(emailSubscriptions.enabled, true));
-  return rows.map((r) => ({ ...r, smtpPass: decryptIfEncrypted(r.smtpPass) }));
+    .innerJoin(users, eq(users.id, emailSubscriptions.userId))
+    .where(dueForIssue(cutoff, next));
+}
+
+/** Persist the claim before SMTP so a second tick cannot resend an accepted message. */
+export async function claimWeeklyDigest(
+  id: string,
+  cutoff: Date,
+  next: Date,
+): Promise<{ markReadOnClick: boolean; autoSaveOnClick: boolean } | undefined> {
+  const [claimed] = await db
+    .update(emailSubscriptions)
+    .set({ ...weeklySchedule, nextScheduledAt: next })
+    .where(and(eq(emailSubscriptions.id, id), dueForIssue(cutoff, next)))
+    .returning({
+      markReadOnClick: emailSubscriptions.markReadOnClick,
+      autoSaveOnClick: emailSubscriptions.autoSaveOnClick,
+    });
+  return claimed;
 }
 
 export async function getUserEmail(userId: string): Promise<string | null> {
   const [user] = await db.select({ email: users.email }).from(users).where(eq(users.id, userId));
   return user?.email ?? null;
-}
-
-export async function markDigestSent(userId: string) {
-  await db
-    .update(emailSubscriptions)
-    .set({ lastSentAt: new Date() })
-    .where(eq(emailSubscriptions.userId, userId));
 }
 
 export async function getUserSMTPConfig(userId: string): Promise<SMTPConfig | null> {

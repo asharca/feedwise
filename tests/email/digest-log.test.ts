@@ -1,7 +1,9 @@
 // tests/email/digest-log.test.ts
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-vi.mock("@/lib/db", () => ({ db: { transaction: vi.fn(), select: vi.fn() } }));
+const db = vi.hoisted(() => ({ transaction: vi.fn(), select: vi.fn() }));
+vi.mock("@/lib/db", () => ({ db }));
+vi.mock("@/lib/db/queries/articles", () => ({ articleIsVisibleTo: vi.fn() }));
 vi.mock("@/lib/db/schema", () => ({
   emailDigestLogs: {
     id: "id",
@@ -23,11 +25,8 @@ vi.mock("@/lib/db/schema", () => ({
     publishedAt: "publishedAt",
   },
   feeds: { id: "id", title: "title" },
-  articleTags: { articleId: "articleId", tagId: "tagId" },
-  tags: { id: "id", name: "name" },
 }));
 
-import { db } from "@/lib/db";
 import {
   getArticlesForLog,
   getDigestLogById,
@@ -50,7 +49,7 @@ describe("getDigestLogById", () => {
         errorMessage: null,
       },
     ]);
-    vi.mocked(db.select).mockReturnValue({ from: () => ({ where, limit }) } as any);
+    db.select.mockReturnValue({ from: () => ({ where, limit }) });
 
     const result = await getDigestLogById("log-1", "user-1");
     expect(result?.id).toBe("log-1");
@@ -60,7 +59,7 @@ describe("getDigestLogById", () => {
   it("returns null when no row matches", async () => {
     const where = vi.fn().mockReturnThis();
     const limit = vi.fn().mockResolvedValue([]);
-    vi.mocked(db.select).mockReturnValue({ from: () => ({ where, limit }) } as any);
+    db.select.mockReturnValue({ from: () => ({ where, limit }) });
 
     const result = await getDigestLogById("missing", "user-1");
     expect(result).toBeNull();
@@ -72,13 +71,13 @@ describe("getArticlesForLog", () => {
     const where = vi.fn().mockResolvedValue([]);
     vi.mocked(db.select).mockReturnValue({
       from: () => ({ innerJoin: () => ({ innerJoin: () => ({ innerJoin: () => ({ where }) }) }) }),
-    } as any);
+    });
 
     const result = await getArticlesForLog("log-1", "user-1");
     expect(result).toEqual([]);
   });
 
-  it("joins articles and tags, scoped to userId", async () => {
+  it("returns the article without exposing other readers' tags", async () => {
     const articleRows = [
       {
         id: "art-1",
@@ -92,21 +91,15 @@ describe("getArticlesForLog", () => {
         publishedAt: null,
       },
     ];
-    const tagRows = [{ articleId: "art-1", tagId: "tag-1", tagName: "News" }];
-
     const where = vi.fn().mockResolvedValue(articleRows);
-    const tagWhere = vi.fn().mockResolvedValue(tagRows);
-    vi.mocked(db.select)
-      .mockReturnValueOnce({
-        from: () => ({
-          innerJoin: () => ({ innerJoin: () => ({ innerJoin: () => ({ where }) }) }),
-        }),
-      } as any)
-      .mockReturnValueOnce({ from: () => ({ innerJoin: () => ({ where: tagWhere }) }) } as any);
-
+    vi.mocked(db.select).mockReturnValueOnce({
+      from: () => ({
+        innerJoin: () => ({ innerJoin: () => ({ innerJoin: () => ({ where }) }) }),
+      }),
+    });
     const result = await getArticlesForLog("log-1", "user-1");
-    expect(result).toHaveLength(1);
-    expect(result[0].tags).toEqual([{ id: "tag-1", name: "News" }]);
+    expect(result).toEqual(articleRows);
+    expect(result[0]).not.toHaveProperty("tags");
   });
 });
 
@@ -116,7 +109,7 @@ describe("logDigestSendWithArticles", () => {
     const values = vi.fn().mockReturnValue({ onConflictDoNothing: vi.fn(), returning });
     const txInsert = vi.fn().mockReturnValue({ values });
     const tx = { insert: txInsert };
-    vi.mocked(db.transaction).mockImplementation(async (fn: any) => fn(tx));
+    db.transaction.mockImplementation(async (fn) => fn(tx));
 
     const logId = await logDigestSendWithArticles("user-1", ["a", "b"], 2, "success");
     expect(logId).toBe("new-log");
@@ -128,7 +121,7 @@ describe("logDigestSendWithArticles", () => {
     const values = vi.fn().mockReturnValue({ returning });
     const txInsert = vi.fn().mockReturnValue({ values });
     const tx = { insert: txInsert };
-    vi.mocked(db.transaction).mockImplementation(async (fn: any) => fn(tx));
+    db.transaction.mockImplementation(async (fn) => fn(tx));
 
     const logId = await logDigestSendWithArticles("user-1", [], 0, "failed", "boom");
     expect(logId).toBe("new-log");

@@ -8,21 +8,13 @@ import { fetchLlmJson } from "@/components/settings/api-helpers";
 import { SectionErrorState, SectionLoadingState } from "@/components/settings/section-state";
 import { SettingRow } from "@/components/settings/setting-row";
 import type { LlmConfig } from "@/components/settings/types";
-import { Segmented } from "@/components/ui/segmented";
 import { Textarea } from "@/components/ui/textarea";
 import { apiFetch } from "@/lib/query/api";
 import { queryKeys } from "@/lib/query/keys";
-import { defaults, radarSettings, type RadarSettings as Settings } from "@/lib/radar/types";
+import { radarSettings, type RadarSettings as Settings } from "@/lib/radar/types";
 import { toast } from "@/lib/toast";
 
-const editions = [
-  { value: "off", label: "关闭" },
-  { value: "morning", label: "早报" },
-  { value: "evening", label: "晚报" },
-  { value: "both", label: "早晚报" },
-];
-
-export function RadarSettings({ hasChannel }: { hasChannel: boolean }) {
+export function RadarSettings() {
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: queryKeys.settings.radar(),
@@ -38,6 +30,7 @@ export function RadarSettings({ hasChannel }: { hasChannel: boolean }) {
       apiFetch<Settings>("/api/radar/settings", { method: "PUT", json }),
     onSuccess: (saved) => {
       queryClient.setQueryData(queryKeys.settings.radar(), saved);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.settings.interests() });
       void queryClient.invalidateQueries({ queryKey: queryKeys.hot.radar() });
       setDraft({});
       toast.success("个性化热点设置已保存");
@@ -58,17 +51,6 @@ export function RadarSettings({ hasChannel }: { hasChannel: boolean }) {
   const settings = { ...query.data, ...draft };
   const ready = llm.data?.enabled && llm.data.apiKeyMask && llm.data.model && llm.data.baseUrl;
   const change = (patch: Partial<Settings>) => setDraft((old) => ({ ...old, ...patch }));
-
-  const frequency = !settings.dailyLimit
-    ? "off"
-    : settings.morning
-      ? settings.evening
-        ? "both"
-        : "morning"
-      : settings.evening
-        ? "evening"
-        : "off";
-  const times = [settings.morning, settings.evening].filter(Boolean).join("、");
 
   function submit() {
     const topics = [...new Set(settings.topics.map((topic) => topic.trim()).filter(Boolean))];
@@ -123,65 +105,12 @@ export function RadarSettings({ hasChannel }: { hasChannel: boolean }) {
               ariaLabel="AI 解读"
               checked={settings.ai}
               disabled={!settings.ai && !ready}
-              onCheckedChange={(ai) => change({ ai, instant: ai && settings.instant })}
+              onCheckedChange={(ai) => change({ ai })}
             />
           }
         />
         {llm.isError && (
           <SectionErrorState label="AI 配置" error={llm.error} onRetry={() => void llm.refetch()} />
-        )}
-        {hasChannel && (
-          <SettingRow
-            title="简报频率"
-            stacked
-            description={
-              frequency === "off"
-                ? "不发送定时简报。"
-                : `有新内容时在${times} 发送，每天最多 ${settings.dailyLimit} 次。`
-            }
-          >
-            <Segmented
-              aria-label="简报频率"
-              value={frequency}
-              options={editions}
-              onChange={(value) => {
-                const morning = value === "morning" || value === "both";
-                const evening = value === "evening" || value === "both";
-                change({
-                  morning: morning ? (query.data.morning ?? defaults.morning) : null,
-                  evening: evening ? (query.data.evening ?? defaults.evening) : null,
-                  dailyLimit:
-                    value === "off"
-                      ? settings.dailyLimit
-                      : Math.max(
-                          value === "both" ? 2 : 1,
-                          settings.dailyLimit || defaults.dailyLimit,
-                        ),
-                  instant: settings.dailyLimit > 0 && settings.instant,
-                });
-              }}
-            />
-          </SettingRow>
-        )}
-        {hasChannel && settings.ai && (
-          <SettingRow
-            title="紧急事件即时提醒"
-            description="仅限多个来源证实、与你高度相关的紧急事件，仍遵守免打扰时段。"
-            control={
-              <Switch
-                ariaLabel="即时提醒"
-                checked={settings.dailyLimit > 0 && settings.instant}
-                disabled={!settings.instant && !ready}
-                onCheckedChange={(instant) =>
-                  change(
-                    settings.dailyLimit
-                      ? { instant }
-                      : { instant, dailyLimit: defaults.dailyLimit, morning: null, evening: null },
-                  )
-                }
-              />
-            }
-          />
         )}
         <div className="flex flex-wrap items-center justify-end gap-2 pt-3">
           <Button type="submit" size="sm" disabled={!Object.keys(draft).length || save.isPending}>

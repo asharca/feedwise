@@ -9,19 +9,13 @@ vi.mock("@/lib/email/digest-log", () => ({
 vi.mock("@/lib/email/subscription-settings", () => ({
   getSubscriptionSettings: vi.fn(),
 }));
-vi.mock("@/lib/jobs/workers/digest-worker", () => ({
-  assembleDigestForSubscription: vi.fn(),
-}));
 vi.mock("@/lib/email/templates/digest-html", () => ({ renderDigestHtml: vi.fn() }));
-vi.mock("@/lib/email/templates/digest-fallback-html", () => ({ renderFallbackHtml: vi.fn() }));
 vi.mock("@/lib/email/click-link", () => ({ buildEmailLinkFn: vi.fn() }));
 
 import { requireSession } from "@/lib/auth/session";
 import { getArticlesForLog, getDigestLogById } from "@/lib/email/digest-log";
 import { getSubscriptionSettings } from "@/lib/email/subscription-settings";
-import { assembleDigestForSubscription } from "@/lib/jobs/workers/digest-worker";
 import { renderDigestHtml } from "@/lib/email/templates/digest-html";
-import { renderFallbackHtml } from "@/lib/email/templates/digest-fallback-html";
 import { buildEmailLinkFn } from "@/lib/email/click-link";
 import { GET } from "@/app/api/settings/email/history/[logId]/preview/route";
 
@@ -79,7 +73,7 @@ describe("GET /api/settings/email/history/[logId]/preview", () => {
     expect(body.data.html).toMatch(/No articles/);
   });
 
-  it("200 with clustered render when mode is clustered", async () => {
+  it("rebuilds a prior issue for the date it was sent", async () => {
     vi.mocked(getDigestLogById).mockResolvedValue({
       id: LOG_ID,
       sentAt: new Date("2026-06-03"),
@@ -98,22 +92,18 @@ describe("GET /api/settings/email/history/[logId]/preview", () => {
         feedTitle: "F",
         feedId: "f",
         publishedAt: null,
-        tags: [],
       },
     ]);
-    vi.mocked(assembleDigestForSubscription).mockResolvedValue({
-      digest: { mode: "clustered" } as never,
-      allArticleIds: ["a1"],
-    });
-    vi.mocked(renderDigestHtml).mockResolvedValue("<html>clustered</html>");
+    vi.mocked(renderDigestHtml).mockResolvedValue("<html>weekly</html>");
     const res = await call();
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.data.html).toBe("<html>clustered</html>");
-    expect(body.data.mode).toBe("clustered");
+    expect(body.data.html).toBe("<html>weekly</html>");
+    expect(body.data.mode).toBe("weekly");
+    expect(vi.mocked(renderDigestHtml).mock.calls[0][0].date).toEqual(new Date("2026-06-03"));
   });
 
-  it("200 with fallback render when mode is fallback", async () => {
+  it("can preview a failed issue without an AI summary", async () => {
     vi.mocked(getDigestLogById).mockResolvedValue({
       id: LOG_ID,
       sentAt: new Date("2026-06-03"),
@@ -132,14 +122,9 @@ describe("GET /api/settings/email/history/[logId]/preview", () => {
         feedTitle: "F",
         feedId: "f",
         publishedAt: null,
-        tags: [],
       },
     ]);
-    vi.mocked(assembleDigestForSubscription).mockResolvedValue({
-      digest: { mode: "fallback" } as never,
-      allArticleIds: ["a1"],
-    });
-    vi.mocked(renderFallbackHtml).mockResolvedValue("<html>fallback</html>");
+    vi.mocked(renderDigestHtml).mockResolvedValue("<html>fallback</html>");
     const res = await call();
     const body = await res.json();
     expect(body.data.html).toBe("<html>fallback</html>");

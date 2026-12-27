@@ -9,6 +9,7 @@ import { MobileNav } from "@/components/layout/mobile-nav";
 import { RealtimeBridge } from "@/components/realtime/realtime-bridge";
 import { WorkspaceSidebarShell } from "@/components/workspace/workspace-sidebar-shell";
 import { GlobalSettingsDialog } from "@/components/settings/global-settings-dialog";
+import { InstantAlerts } from "@/components/settings/instant-alerts";
 
 function toIsoString(value: Date | string | null | undefined): string | null {
   if (!value) return null;
@@ -51,6 +52,7 @@ export default async function ReaderLayout({ children }: { children: React.React
         <RealtimeBridge />
         <div className="flex min-h-0 flex-1">
           <div className="flex min-w-0 flex-1 flex-col">
+            <InstantAlerts banner />
             <div className="flex min-h-0 flex-1 flex-col">{children}</div>
             <Suspense>
               <MobileNav />

@@ -35,17 +35,17 @@ it("pushes only coverage that joined since the follower's last push, to each cha
       userId: "u1",
       eventId: "e1",
       channelIds: ["c1", "c2"],
-      notifiedAt: minutesAgo(40),
+      notifiedAt: minutesAgo(2),
       title: "事件",
     },
-    { userId: "u2", eventId: "e1", channelIds: ["c3"], notifiedAt: minutesAgo(31), title: "事件" },
+    { userId: "u2", eventId: "e1", channelIds: ["c3"], notifiedAt: now, title: "事件" },
   ]);
   vi.mocked(readCurrentReports).mockResolvedValue([
-    report("bbc", minutesAgo(35)),
+    report("bbc", minutesAgo(1)),
     report("zhihu", minutesAgo(90)),
   ]);
   await notifyEventFollowers(now);
-  expect(readDueFollows).toHaveBeenCalledWith(minutesAgo(30));
+  expect(readDueFollows).toHaveBeenCalledWith(now);
   expect(vi.mocked(enqueueNotification).mock.calls.map(([job]) => job.channelId)).toEqual([
     "c1",
     "c2",

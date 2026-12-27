@@ -11,12 +11,9 @@ import {
   getUserEmail,
   getUserSMTPConfig,
 } from "@/lib/email/subscription-settings";
-import {
-  assembleDigestForSubscription,
-  sendDailyDigestWithRetry,
-} from "@/lib/jobs/workers/digest-worker";
+import { buildWeeklyDigest } from "@/lib/digest/weekly";
 import { renderDigestHtml } from "@/lib/email/templates/digest-html";
-import { renderFallbackHtml } from "@/lib/email/templates/digest-fallback-html";
+import { sendDigest } from "@/lib/email/sender";
 import { buildEmailLinkFn } from "@/lib/email/click-link";
 import { mapSmtpError } from "@/lib/email/smtp-error";
 
@@ -33,8 +30,8 @@ export const POST = withAuth(async (req, session, ctx) => {
     return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
   }
 
-  const articleIds = await getArticlesForLog(logId, session.user.id);
-  if (articleIds.length === 0) {
+  const articles = await getArticlesForLog(logId, session.user.id);
+  if (articles.length === 0) {
     return NextResponse.json(
       { success: false, error: "Nothing to resend — the original digest had no articles" },
       { status: 400 },
@@ -57,7 +54,8 @@ export const POST = withAuth(async (req, session, ctx) => {
     return NextResponse.json({ success: false, error: "No email found" }, { status: 400 });
   }
 
-  const { digest } = await assembleDigestForSubscription(session.user.id, articleIds);
+  const digest = buildWeeklyDigest(articles, log.sentAt);
+  const { articleIds } = digest;
   const settings = await getSubscriptionSettings(session.user.id);
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || new URL(req.url).origin;
   const buildLink = buildEmailLinkFn(session.user.id, appUrl, {
@@ -65,18 +63,14 @@ export const POST = withAuth(async (req, session, ctx) => {
     autoSaveOnClick: settings?.autoSaveOnClick,
   });
 
-  const html =
-    digest.mode === "clustered"
-      ? await renderDigestHtml(digest, buildLink)
-      : await renderFallbackHtml(digest, buildLink);
-
-  const subject = `📰 Your Feedwise Digest - Resent - ${articleIds.length} article${articleIds.length === 1 ? "" : "s"}`;
+  const html = await renderDigestHtml(digest, buildLink);
+  const subject = `Feedwise 每周精选 · 重新发送 · ${articleIds.length} 篇订阅重点`;
 
   try {
-    await sendDailyDigestWithRetry({ to, subject, html, smtpConfig });
+    await sendDigest({ to, subject, html, smtpConfig });
     const newLogId = await logDigestSendWithArticles(
       session.user.id,
-      articleIds.map((a) => a.id),
+      articleIds,
       articleIds.length,
       "success",
     );
@@ -89,7 +83,7 @@ export const POST = withAuth(async (req, session, ctx) => {
     console.error(`[digest-history-resend] logId=${logId} userId=${session.user.id}:`, err);
     await logDigestSendWithArticles(
       session.user.id,
-      articleIds.map((a) => a.id),
+      articleIds,
       articleIds.length,
       "failed",
       message,

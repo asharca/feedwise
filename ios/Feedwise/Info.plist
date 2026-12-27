@@ -35,13 +35,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
-	<key>BGTaskSchedulerPermittedIdentifiers</key>
-	<array>
-		<string>top.ashark.feedwise.hot-refresh</string>
-	</array>
 	<key>UIBackgroundModes</key>
 	<array>
-		<string>fetch</string>
 		<string>remote-notification</string>
 	</array>
 	<key>NSAppTransportSecurity</key>
@@ -61,22 +56,15 @@
 	</dict>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
-		<key>UIInterfaceOrientationPortrait</key>
 		<string>UIInterfaceOrientationPortrait</string>
-		<key>UIInterfaceOrientationLandscapeLeft</key>
 		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<key>UIInterfaceOrientationLandscapeRight</key>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>
-		<key>UIInterfaceOrientationPortrait</key>
 		<string>UIInterfaceOrientationPortrait</string>
-		<key>UIInterfaceOrientationPortraitUpsideDown</key>
 		<string>UIInterfaceOrientationPortraitUpsideDown</string>
-		<key>UIInterfaceOrientationLandscapeLeft</key>
 		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<key>UIInterfaceOrientationLandscapeRight</key>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 </dict>

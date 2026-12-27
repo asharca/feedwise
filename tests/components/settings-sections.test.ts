@@ -4,7 +4,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SettingsContent } from "@/components/settings/settings-content";
 import { SettingsDialog } from "@/components/settings/settings-dialog";
-import { RulesSection } from "@/components/settings/rules-section";
 import { NotificationsSection } from "@/components/settings/notifications-section";
 import { ClientsSection } from "@/components/settings/clients-section";
 import { ShareFeedsSection } from "@/components/settings/share-feeds-section";
@@ -78,7 +77,7 @@ describe("SettingsContent navigation", () => {
     });
 
     renderWithQuery(createElement(SettingsContent, { initialSection: "appearance" }));
-    expect(screen.getByRole("tab", { name: "规则" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "兴趣推送" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "通知渠道" })).toBeTruthy();
     expect(screen.queryByRole("tab", { name: "第三方客户端" })).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "外部连接" }));
@@ -97,89 +96,17 @@ describe("SettingsContent navigation", () => {
       createElement(SettingsDialog, {
         open: true,
         onOpenChange: vi.fn(),
-        initialSection: "rules",
+        initialSection: "interests",
       }),
     );
 
-    const rulesButton = await screen.findByRole("tab", { name: "规则" });
+    const interestsButton = await screen.findByRole("tab", { name: "兴趣推送" });
     const appearanceButton = screen.getByRole("tab", { name: "外观与阅读" });
-    expect(rulesButton.getAttribute("aria-selected")).toBe("true");
+    expect(interestsButton.getAttribute("aria-selected")).toBe("true");
 
     await waitFor(() => {
-      expect(document.activeElement).toBe(rulesButton);
+      expect(document.activeElement).toBe(interestsButton);
       expect(document.activeElement).not.toBe(appearanceButton);
-    });
-  });
-});
-
-describe("RulesSection", () => {
-  it("loads rules, toggles enabled state, and reorders via arrow buttons", async () => {
-    const rules = [
-      {
-        id: "r1",
-        name: "AI 推送",
-        enabled: true,
-        scope: "article",
-        matchMode: "all",
-        conditions: [{ field: "title", op: "contains", value: "AI" }],
-        actions: [{ type: "star" }],
-        minHeat: 20,
-        position: 0,
-        createdAt: "2026-01-01T00:00:00Z",
-        updatedAt: "2026-01-01T00:00:00Z",
-      },
-      {
-        id: "r2",
-        name: "热榜监控",
-        enabled: false,
-        scope: "hot",
-        matchMode: "any",
-        conditions: [{ field: "title", op: "contains", value: "开源" }],
-        actions: [{ type: "notify", channelIds: ["c1"] }],
-        minHeat: 20,
-        position: 1,
-        createdAt: "2026-01-01T00:00:00Z",
-        updatedAt: "2026-01-01T00:00:00Z",
-      },
-    ];
-
-    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      if (url === "/api/rules" && !init?.method) {
-        return jsonResponse({ success: true, data: rules });
-      }
-      if (url === "/api/rules/r1" && init?.method === "PATCH") {
-        return jsonResponse({ success: true, data: { ...rules[0], enabled: false } });
-      }
-      if (url === "/api/rules/reorder" && init?.method === "POST") {
-        return jsonResponse({ success: true, data: { ok: true } });
-      }
-      return jsonResponse({ success: true, data: [] });
-    });
-
-    renderWithQuery(createElement(RulesSection));
-    await waitFor(() => {
-      expect(screen.getByText("AI 推送")).toBeTruthy();
-      expect(screen.getByText("热榜监控")).toBeTruthy();
-    });
-
-    fireEvent.click(screen.getByRole("switch", { name: "启用规则 AI 推送" }));
-    await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledWith(
-        "/api/rules/r1",
-        expect.objectContaining({ method: "PATCH" }),
-      );
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: "上移规则 热榜监控" }));
-    await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledWith(
-        "/api/rules/reorder",
-        expect.objectContaining({
-          method: "POST",
-          body: JSON.stringify({ ids: ["r2", "r1"] }),
-        }),
-      );
     });
   });
 });

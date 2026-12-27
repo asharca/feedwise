@@ -38,14 +38,12 @@ function HotPageContent() {
             aria-label="热点视图"
           />
           <span className="ml-auto hidden text-xs text-muted-foreground lg:block">
-            {tab === "radar"
-              ? "根据关注方向和阅读兴趣筛选"
-              : "聚合全球热门话题 · 约每 20–30 分钟更新"}
+            {tab === "radar" ? "根据关注方向和阅读兴趣筛选" : "聚合全球热门话题，追踪事件进展"}
           </span>
           <Link
-            href={tab === "events" ? "/hot?settings=rules" : `/hot?tab=${tab}&settings=rules`}
+            href={`/hot?${new URLSearchParams({ ...Object.fromEntries(params), settings: "interests" })}`}
             aria-label="兴趣推送"
-            title="设置关注方向、热度门槛和推送时间"
+            title="设置关注方向和即时提醒"
             className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-lg:ml-auto"
           >
             <BellRing aria-hidden="true" className="size-4" />

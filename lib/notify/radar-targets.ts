@@ -2,7 +2,7 @@ import { getUserSettings } from "@/lib/db/queries/account";
 import type { NotifyMessage } from "./message";
 
 export type Slot = NonNullable<NotifyMessage["radarSlot"]>;
-export type Preferences = Record<string, Partial<Record<"instant" | "brief", boolean>>>;
+export type Preferences = Record<string, { instant?: boolean }>;
 
 export async function preferences(userId: string) {
   const settings = await getUserSettings(userId);
@@ -10,7 +10,7 @@ export async function preferences(userId: string) {
 }
 
 export function allows(prefs: Preferences, id: string, slot: Slot) {
-  return prefs[id]?.[slot === "instant" ? "instant" : "brief"] !== false;
+  return prefs[id]?.[slot] !== false;
 }
 
 export async function radarTargets<T extends { id: string }>(

@@ -16,7 +16,6 @@ import top.ashark.feedwise.data.Article
 import top.ashark.feedwise.data.CacheEvent
 import top.ashark.feedwise.data.Feed
 import top.ashark.feedwise.data.Preferences
-import top.ashark.feedwise.data.Rule
 import top.ashark.feedwise.data.SyncEngine
 
 sealed interface Page {
@@ -39,15 +38,11 @@ sealed interface Page {
         }
 }
 
-data class RuleSeed(val name: String, val keyword: String, val sourceKey: String? = null)
-
 /** A full screen on top of whatever page is showing. */
 sealed interface Overlay {
     class Radar(val batch: String? = null) : Overlay
     data object Settings : Overlay
-    data object HotRules : Overlay
     data object Channels : Overlay
-    data class RuleEditor(val rule: Rule? = null, val seed: RuleSeed? = null) : Overlay
     data object AddChannel : Overlay
 }
 
@@ -90,6 +85,7 @@ class ReadingWorkspace(
 
     /** A board or topic a link asked for, taken by the hot page once it shows. */
     var pendingHot by mutableStateOf<DeepLink.Hot?>(null)
+    var pendingMarket by mutableStateOf<DeepLink.Market?>(null)
 
     /** Where the open article was linked from, to go back there when it closes. */
     private var articleOrigin: Page? = null
@@ -154,6 +150,7 @@ class ReadingWorkspace(
 
     fun select(page: Page) {
         overlays.clear()
+        if (page != Page.Market) pendingMarket = null
         if (page == selection) return
         selection = page
         if (page.isReading && page != readingPage) showReadingPage(page)
@@ -239,6 +236,10 @@ class ReadingWorkspace(
                 pendingHot = link
                 select(Page.Hot)
             }
+            is DeepLink.Market -> {
+                pendingMarket = link
+                select(Page.Market)
+            }
             is DeepLink.Subscribe -> subscribeDraft = link.url
             DeepLink.Reader -> {
                 closeArticle()
@@ -247,7 +248,7 @@ class ReadingWorkspace(
             DeepLink.Ai -> select(Page.Ai)
             DeepLink.HotPush -> {
                 select(Page.Hot)
-                overlays += Overlay.HotRules
+                overlays += Overlay.Settings
             }
         }
     }

@@ -17,6 +17,7 @@ class FeedwiseApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Notifications.createChannels(this)
+        BackgroundWork.cancelLegacyMonitor(this)
         // The debug build is a separate app that no release can replace.
         if (!BuildConfig.DEBUG) BackgroundWork.scheduleUpdates(this)
         ProcessLifecycleOwner.get().lifecycle.addObserver(
@@ -41,7 +42,8 @@ class FeedwiseApp : Application() {
 
     private fun didBecomeActive() {
         graph.workspace.didEnterForeground()
-        BackgroundWork.schedule(this, graph.preferences.localHotEnabled)
+        BackgroundWork.schedule(this)
+        graph.push.refresh()
         graph.scope.launch {
             graph.auth.verifySession()
             if (graph.auth.user != null) graph.push.renew()

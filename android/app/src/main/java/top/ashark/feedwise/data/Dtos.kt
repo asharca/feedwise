@@ -205,45 +205,15 @@ data class MarketHistory(val series: List<MarketSeries>)
 @Serializable
 data class MarketSeries(val tickerId: String, val label: String, val points: List<MarketPoint>)
 
-// Rules and notification channels
+@Serializable
+data class MarketInterest(val followed: Boolean, val excluded: Boolean)
+
+// Instant alerts and notification channels
 
 @Serializable
-data class RuleCondition(val field: String, val op: String, val value: String)
-
-@Serializable
-data class RuleAction(val type: String, val tagId: String? = null, val channelIds: List<String>? = null)
-
-@Serializable
-data class Rule(
-    val id: String,
-    val name: String,
-    val enabled: Boolean,
-    val scope: String,
-    val matchMode: String,
-    val conditions: List<RuleCondition>,
-    val actions: List<RuleAction>,
-) {
-    val notifyChannelIds: List<String> get() = actions.flatMap { it.channelIds.orEmpty() }
+data class InstantSettings(val enabled: Boolean, val ignored: Boolean, val available: Boolean) {
+    val shouldPrompt: Boolean get() = !enabled && !ignored
 }
-
-@Serializable
-data class RuleCreateRequest(
-    val name: String,
-    val enabled: Boolean,
-    val scope: String,
-    val matchMode: String,
-    val conditions: List<RuleCondition>,
-    val actions: List<RuleAction>,
-)
-
-@Serializable
-data class RulePatchRequest(
-    val name: String? = null,
-    val enabled: Boolean? = null,
-    val matchMode: String? = null,
-    val conditions: List<RuleCondition>? = null,
-    val actions: List<RuleAction>? = null,
-)
 
 @Serializable
 data class NotificationChannel(

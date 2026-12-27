@@ -20,7 +20,7 @@ import {
   DigestVisual,
   OpenVisual,
   ReaderVisual,
-  RuleVisual,
+  InterestsVisual,
   SearchVisual,
   SummaryVisual,
   TrendsVisual,
@@ -131,10 +131,10 @@ const PIPELINE: MarketingFeature[] = [
     visual: <SummaryVisual />,
   },
   {
-    id: "rules",
-    title: "规则",
-    description: "按关键词、正则或来源条件，自动标记、隐藏、打标签或抓全文，保存前可预览命中结果。",
-    visual: <RuleVisual />,
+    id: "interests",
+    title: "兴趣推荐",
+    description: "根据阅读、收藏和关注记录发现相关热点与行情变化，标记「不感兴趣」可调整推荐。",
+    visual: <InterestsVisual />,
   },
   {
     id: "deliver",
@@ -161,9 +161,8 @@ const FEATURES: MarketingFeature[] = [
   },
   {
     id: "digest",
-    title: "每日邮件简报",
-    description:
-      "按 Cron 计划把去重、聚类后的内容整理成邮件简报，配合可选的 AI 摘要快速过一遍当天信息。",
+    title: "每周重点邮件",
+    description: "每周一封邮件，按话题归纳订阅内容的重点。也可开启 AI 摘要，快速回顾一周动态。",
     visual: <DigestVisual />,
   },
   {
@@ -267,7 +266,7 @@ export function LandingPage() {
             variant="terminal-cta"
             badge="几分钟完成部署"
             title="用 Docker Compose 在自己的服务器上线"
-            description="一个仓库包含 Web 应用、后台 Worker、数据库迁移与 PostgreSQL、Redis 依赖服务配置，几分钟即可完成部署。订阅、阅读记录、规则与密钥全部留在你的私有实例中。"
+            description="一个仓库包含 Web 应用、后台 Worker、数据库迁移与 PostgreSQL、Redis 依赖服务配置，几分钟即可完成部署。订阅、阅读记录、兴趣偏好与密钥全部留在你的私有实例中。"
             command={QUICKSTART_COMMAND}
             primary={{ label: "开始使用", href: "/register" }}
             secondary={{ label: "查看 GitHub 仓库", href: REPO_URL }}

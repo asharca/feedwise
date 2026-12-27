@@ -36,10 +36,12 @@ class PoliciesTest {
         val links = listOf(
             DeepLink.Article("a b"), DeepLink.Hot("zhihu", "https://example.com/?a=1&b=2"), DeepLink.Hot(null, null),
             DeepLink.Subscribe("https://example.com/feed"), DeepLink.Reader, DeepLink.Ai, DeepLink.HotPush,
+            DeepLink.Market("rtx-5090"),
         )
         for (link in links) assertEquals(link, DeepLink.parse(link.toUri()))
         assertNull(DeepLink.parse("feedwise://subscribe?url=javascript:alert(1)".toUri()))
         assertNull(DeepLink.parse("https://article/1".toUri()))
+        assertNull(DeepLink.parse("feedwise://market?asset=".toUri()))
         assertEquals("https://example.com/a", DeepLink.urlInSharedText("标题 https://example.com/a，来自某应用"))
         assertNull(DeepLink.urlInSharedText("没有链接"))
     }

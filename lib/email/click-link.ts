@@ -14,7 +14,7 @@ interface ClickBehavior {
  * through `/api/r?t=<signed token>` so the redirect handler can update the
  * article state on click. Otherwise the link is the article's raw URL.
  *
- * Both the daily digest worker and the "Send Test Email" route use this so
+ * Both the weekly digest worker and the "Send Test Email" route use this so
  * test sends honor the same click-behaviour settings as real sends.
  */
 export function buildEmailLinkFn(

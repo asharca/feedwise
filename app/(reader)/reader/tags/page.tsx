@@ -288,7 +288,7 @@ function TagsPageInner() {
               <p className="text-xs text-muted-foreground/70">
                 {tagSearch.trim()
                   ? "试试更换关键词。"
-                  : "在阅读器中为文章添加标签或配置自动标签规则后，标签会显示在这里。"}
+                  : "在阅读器中为文章添加标签后，标签会显示在这里。"}
               </p>
             </div>
           ) : (

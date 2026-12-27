@@ -14,7 +14,7 @@ export const GET = withAuth(async (req, { user }) => {
     const { state } = await readRadar(user.id);
     const data = edition(state, z.uuid().parse(batch), Date.now());
     if (!data)
-      return Response.json({ success: false, error: "简报已过期或不存在" }, { status: 404 });
+      return Response.json({ success: false, error: "提醒已过期或不存在" }, { status: 404 });
     return Response.json({ success: true, data });
   }
   const rule = await readRadarRule(user.id);

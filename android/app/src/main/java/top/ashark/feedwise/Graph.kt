@@ -19,7 +19,6 @@ import top.ashark.feedwise.reading.DeepLink
 import top.ashark.feedwise.reading.ReadingWorkspace
 import top.ashark.feedwise.system.AppUpdater
 import top.ashark.feedwise.system.BackgroundWork
-import top.ashark.feedwise.system.HotMonitor
 import top.ashark.feedwise.system.PushManager
 import top.ashark.feedwise.system.SpeechPlayer
 import top.ashark.feedwise.system.updateWidgets
@@ -39,7 +38,6 @@ class Graph(private val context: Context) {
     val push = PushManager(context, api, preferences, scope)
     val speech = SpeechPlayer(context)
     var pendingLink: DeepLink? = null
-    val hotMonitor = HotMonitor(context, api, preferences) { auth.user?.id }
     val updater = AppUpdater(context, http, preferences, scope)
     val unreadCount = syncEngine.feeds.map { feeds -> feeds.sumOf { it.unreadCount } }
 
@@ -47,7 +45,7 @@ class Graph(private val context: Context) {
 
     suspend fun signOut() {
         workspace.prepareSignOut()
-        push.disable()
+        push.unregister()
         BackgroundWork.cancelAll(context)
         speech.stop()
         auth.signOut()
@@ -55,9 +53,9 @@ class Graph(private val context: Context) {
     }
 
     private suspend fun forgetAccount() {
+        push.reset()
         chat.clear()
         workspace.reset()
-        preferences.localHotEnabled = false
         preferences.widgetHotItems = emptyList()
         refreshWidgets()
     }

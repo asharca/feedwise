@@ -131,6 +131,7 @@ fun OverviewScreen(graph: Graph, showsSelection: Boolean, onOpen: (Page) -> Unit
             Modifier.fillMaxSize().padding(padding),
         ) {
             LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
+                if (graph.push.instant?.shouldPrompt == true) item { InstantPrompt(graph.push) }
                 item { PageRow(Page.Reader(FeedDestination.Unread), Icons.Outlined.Inbox, feeds.sumOf { it.unreadCount }) }
                 item { PageRow(Page.Picks, Icons.Outlined.WbSunny) }
                 item { PageRow(Page.Reader(FeedDestination.All), Icons.AutoMirrored.Outlined.List) }

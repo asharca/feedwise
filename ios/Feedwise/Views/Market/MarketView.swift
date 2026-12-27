@@ -7,7 +7,12 @@ struct MarketView: View {
     @State private var category = "all"
     @State private var region = "all"
     @State private var assets: [MarketAssetDTO] = []
-    @State private var selectedAsset: MarketAssetDTO?
+    @State private var selectedAsset: AssetSelection?
+
+    private struct AssetSelection: Identifiable {
+        let id: String
+        let name: String
+    }
     @State private var errorMessage: String?
     @State private var isLoading = false
 
@@ -31,10 +36,16 @@ struct MarketView: View {
             .onChange(of: category) { Task { await loadOverview() } }
             .onChange(of: region) { Task { await loadOverview() } }
             .sheet(item: $selectedAsset) { asset in
-                MarketHistorySheet(asset: asset, apiClient: apiClient)
+                MarketHistorySheet(slug: asset.id, name: asset.name, apiClient: apiClient)
+                    .id(asset.id)
                     #if os(macOS)
                     .frame(minWidth: 560, minHeight: 440)
                     #endif
+            }
+            .onChange(of: DeepLinkRouter.shared.marketAsset, initial: true) { _, slug in
+                guard let slug else { return }
+                selectedAsset = AssetSelection(id: slug, name: assets.first(where: { $0.slug == slug })?.name ?? slug)
+                DeepLinkRouter.shared.marketAsset = nil
             }
             .task {
                 if assets.isEmpty {
@@ -52,7 +63,7 @@ struct MarketView: View {
             }
             status
             ForEach(assets) { asset in
-                Button { selectedAsset = asset } label: { assetCard(asset) }
+                Button { selectedAsset = AssetSelection(id: asset.slug, name: asset.name) } label: { assetCard(asset) }
                     .buttonStyle(.plain)
             }
         }
@@ -75,7 +86,7 @@ struct MarketView: View {
                     spacing: 12
                 ) {
                     ForEach(assets) { asset in
-                        Button { selectedAsset = asset } label: {
+                        Button { selectedAsset = AssetSelection(id: asset.slug, name: asset.name) } label: {
                             assetCard(asset)
                                 .padding(14)
                                 .background(Color.fwSecondaryBackground, in: RoundedRectangle(cornerRadius: 12))
@@ -204,8 +215,13 @@ struct MarketView: View {
 }
 
 private struct MarketHistorySheet: View {
-    let asset: MarketAssetDTO
+    let slug: String
+    let name: String
     let apiClient: APIClient
+    @State private var assetName: String?
+    @State private var interest: MarketInterestDTO?
+    @State private var interestError: String?
+    @State private var savingInterest = false
 
     @State private var range = "30d"
     @State private var series: [MarketHistorySeriesDTO] = []
@@ -216,6 +232,25 @@ private struct MarketHistorySheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 16) {
+                HStack {
+                    if let interest {
+                        if !interest.excluded {
+                            Button(interest.followed ? "取消关注" : "关注行情") {
+                                Task { await changeInterest(interest.followed ? .unfollow : .follow) }
+                            }
+                        }
+                        Button(interest.excluded ? "恢复推荐" : "不感兴趣") {
+                            Task { await changeInterest(interest.excluded ? .restore : .dismiss) }
+                        }
+                    } else if interestError != nil {
+                        Button("重新获取关注状态") { Task { await changeInterest(nil) } }
+                    }
+                }
+                .buttonStyle(.bordered)
+                .disabled(savingInterest)
+                if let interestError {
+                    Text(interestError).font(.footnote).foregroundStyle(Color.fwWarning)
+                }
                 Picker("周期", selection: $range) {
                     Text("24h").tag("24h")
                     Text("7天").tag("7d")
@@ -270,7 +305,7 @@ private struct MarketHistorySheet: View {
                     }
                 }
             }
-            .navigationTitle(asset.name)
+            .navigationTitle(assetName ?? name)
             .fwInlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -278,6 +313,23 @@ private struct MarketHistorySheet: View {
                 }
             }
             .task { await load() }
+            .task { await changeInterest(nil) }
+        }
+    }
+
+    private func changeInterest(_ action: MarketInterestAction?) async {
+        guard !savingInterest else { return }
+        savingInterest = true
+        interestError = nil
+        defer { savingInterest = false }
+        do {
+            if let action {
+                interest = try await apiClient.updateMarketInterest(slug: slug, action: action)
+            } else {
+                interest = try await apiClient.fetchMarketInterest(slug: slug)
+            }
+        } catch {
+            if !Task.isCancelled { interestError = error.localizedDescription }
         }
     }
 
@@ -286,7 +338,9 @@ private struct MarketHistorySheet: View {
         errorMessage = nil
         defer { isLoading = false }
         do {
-            series = try await apiClient.fetchMarketHistory(slug: asset.slug, range: range).series
+            let result = try await apiClient.fetchMarketHistory(slug: slug, range: range)
+            assetName = result.asset.name
+            series = result.series
         } catch {
             // A superseded load must not report over the one that replaced it.
             guard !Task.isCancelled else { return }

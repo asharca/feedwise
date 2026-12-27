@@ -7,11 +7,13 @@ final class DeepLinkRouter {
     static let shared = DeepLinkRouter()
 
     enum HotDestination: Equatable {
-        case boards(source: String?, url: URL?, rules: Bool)
+        case boards(source: String?, url: URL?, notifications: Bool)
         case radar(UUID?)
     }
 
-    var hotDestination: HotDestination = .boards(source: nil, url: nil, rules: false) {
+    var marketAsset: String?
+
+    var hotDestination: HotDestination = .boards(source: nil, url: nil, notifications: false) {
         didSet { presentationID = UUID() }
     }
     private(set) var presentationID = UUID()

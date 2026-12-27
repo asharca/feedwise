@@ -4,6 +4,7 @@ enum FeedwiseDeepLink: Equatable {
     case article(id: String)
     case hot(sourceKey: String?, url: URL?)
     case radar(UUID)
+    case market(asset: String)
     case reader
     case subscribe(url: String)
     case ai
@@ -29,6 +30,12 @@ enum FeedwiseDeepLink: Equatable {
         case "radar":
             guard pathParts.count == 1, let batch = UUID(uuidString: pathParts[0]) else { return nil }
             return .radar(batch)
+
+        case "market":
+            guard let asset = queryValue("asset"), !asset.isEmpty,
+                  asset.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") })
+            else { return nil }
+            return .market(asset: asset)
 
         case "hot":
             let sourceKey = pathParts.first?.removingPercentEncoding
@@ -80,6 +87,8 @@ enum FeedwiseDeepLink: Equatable {
                 components.queryItems = [URLQueryItem(name: "url", value: targetURL.absoluteString)]
             }
             return components.url ?? URL(string: "feedwise://hot")!
+        case .market(let asset):
+            return URL(string: "feedwise://market?asset=\(asset)")!
         case .radar(let batch):
             return URL(string: "feedwise://radar/\(batch.uuidString.lowercased())")!
         case .reader:

@@ -12,8 +12,8 @@ struct HotBoardsView: View {
             switch router.hotDestination {
             case .radar(let batch):
                 RadarView(apiClient: apiClient, batch: batch)
-            case .boards(let source, let url, let rules):
-                BoardList(apiClient: apiClient, source: source, target: url, rules: rules)
+            case .boards(let source, let url, let notifications):
+                BoardList(apiClient: apiClient, source: source, target: url, notifications: notifications)
             }
         }
         .id(router.presentationID)
@@ -24,17 +24,18 @@ private struct BoardList: View {
     let apiClient: APIClient
     let source: String?
     let target: URL?
-    let rules: Bool
+    let notifications: Bool
 
     @State private var category: String = "all"
     @State private var boards: [HotBoardDTO] = []
-    @State private var trending: HotTrendingResponseDTO?
+    @State private var clusters: [HotClusterDTO] = []
+    @State private var savingFollow = false
+    @State private var followError: String?
     @State private var selectedKey: String?
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var browserURL: IdentifiableURL?
-    @State private var showHotPushRules = false
-    @State private var ruleSeed: HotRuleDraftSeed?
+    @State private var showNotifications = false
 
     private var router: DeepLinkRouter { .shared }
 
@@ -61,48 +62,22 @@ private struct BoardList: View {
                 } label: {
                     Label("我的热点", systemImage: "scope")
                 }
-                if let clusters = trending?.crossPlatform, !clusters.isEmpty {
+                if !clusters.isEmpty {
                     Section("跨平台热点") {
+                        if let followError {
+                            Text(followError).font(.footnote).foregroundStyle(Color.fwWarning)
+                        }
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 12) {
-                                ForEach(clusters.prefix(10)) { cluster in
-                                    Button {
-                                        if let raw = cluster.sources.first?.url, let url = URL(string: raw) {
-                                            browserURL = IdentifiableURL(url: url)
+                            LazyHStack(spacing: 12) {
+                                ForEach(clusters) { cluster in
+                                    VStack(alignment: .leading) {
+                                        eventCard(cluster)
+                                        Button(cluster.followed ? "取消关注" : "关注事件") {
+                                            Task { await toggleFollow(cluster) }
                                         }
-                                    } label: {
-                                        VStack(alignment: .leading, spacing: 6) {
-                                            Text(cluster.title)
-                                                .font(.subheadline.weight(.semibold))
-                                                .multilineTextAlignment(.leading)
-                                                .lineLimit(2, reservesSpace: true)
-                                            Text(cluster.sources.map(\.source.name).joined(separator: " · "))
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
-                                                .lineLimit(1)
-                                        }
-                                        .padding(12)
-                                        .frame(width: 220, alignment: .leading)
-                                        .background(Color.fwTertiaryFill, in: RoundedRectangle(cornerRadius: 12))
-                                    }
-                                    .buttonStyle(.plain)
-                                    .contextMenu {
-                                        Button {
-                                            let snippet = String(cluster.title.prefix(12))
-                                            ruleSeed = HotRuleDraftSeed(
-                                                name: snippet,
-                                                keyword: snippet,
-                                                sourceKey: cluster.sources.first?.source.key
-                                            )
-                                            showHotPushRules = true
-                                        } label: {
-                                            Label("创建热点推送规则", systemImage: "bell.badge.plus")
-                                        }
-                                        if let raw = cluster.sources.first?.url, let url = URL(string: raw) {
-                                            ShareLink(item: url) {
-                                                Label("分享链接", systemImage: "square.and.arrow.up")
-                                            }
-                                        }
+                                        .buttonStyle(.bordered)
+                                        .controlSize(.small)
+                                        .disabled(savingFollow || isLoading)
                                     }
                                 }
                             }
@@ -206,36 +181,11 @@ private struct BoardList: View {
                                 }
                                 .fwRowButton()
                                 .contextMenu {
-                                    Button {
-                                        let snippet = String(item.title.prefix(12))
-                                        ruleSeed = HotRuleDraftSeed(
-                                            name: snippet,
-                                            keyword: snippet,
-                                            sourceKey: board.source.key
-                                        )
-                                        showHotPushRules = true
-                                    } label: {
-                                        Label("创建热点推送规则", systemImage: "bell.badge.plus")
-                                    }
                                     if let url = URL(string: item.url) {
                                         ShareLink(item: url) {
                                             Label("分享链接", systemImage: "square.and.arrow.up")
                                         }
                                     }
-                                }
-                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                    Button {
-                                        let snippet = String(item.title.prefix(12))
-                                        ruleSeed = HotRuleDraftSeed(
-                                            name: snippet,
-                                            keyword: snippet,
-                                            sourceKey: board.source.key
-                                        )
-                                        showHotPushRules = true
-                                    } label: {
-                                        Label("订阅推送", systemImage: "bell.badge.plus")
-                                    }
-                                    .tint(.orange)
                                 }
                             }
                         }
@@ -250,22 +200,21 @@ private struct BoardList: View {
             .toolbar {
                 ToolbarItem(placement: .fwTrailing) {
                     Button {
-                        ruleSeed = nil
-                        showHotPushRules = true
+                        showNotifications = true
                     } label: {
                         Image(systemName: "bell.badge")
                     }
-                    .accessibilityLabel("热点推送规则")
+                    .accessibilityLabel("即时提醒与通知渠道")
                 }
             }
             .refreshable { await loadData() }
             .fwWebBrowserSheet(item: $browserURL)
-            .sheet(isPresented: $showHotPushRules, onDismiss: { ruleSeed = nil }) {
+            .sheet(isPresented: $showNotifications) {
                 NavigationStack {
-                    HotPushRulesView(apiClient: apiClient, initialSeed: ruleSeed)
+                    NotificationChannelsView(apiClient: apiClient)
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
-                                Button("关闭") { showHotPushRules = false }
+                                Button("关闭") { showNotifications = false }
                             }
                         }
                 }
@@ -277,10 +226,53 @@ private struct BoardList: View {
                 if router.consumePresentation() {
                     selectedKey = source
                     if let target { browserURL = IdentifiableURL(url: target) }
-                    showHotPushRules = rules
+                    showNotifications = notifications
                 }
                 if boards.isEmpty { await loadData() }
             }
+        }
+    }
+
+    private func eventCard(_ cluster: HotClusterDTO) -> some View {
+        Button {
+            if let raw = cluster.sources.first?.url, let url = URL(string: raw) {
+                browserURL = IdentifiableURL(url: url)
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(cluster.title)
+                    .font(.subheadline.weight(.semibold))
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(2, reservesSpace: true)
+                Text(cluster.sources.map(\.source.name).joined(separator: " · "))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .padding(12)
+            .frame(width: 220, alignment: .leading)
+            .background(Color.fwTertiaryFill, in: RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            if let raw = cluster.sources.first?.url, let url = URL(string: raw) {
+                ShareLink(item: url) { Label("分享链接", systemImage: "square.and.arrow.up") }
+            }
+        }
+    }
+
+    private func toggleFollow(_ cluster: HotClusterDTO) async {
+        guard !savingFollow else { return }
+        savingFollow = true
+        followError = nil
+        defer { savingFollow = false }
+        do {
+            try await apiClient.setHotEventFollowed(!cluster.followed, id: cluster.id)
+            if let index = clusters.firstIndex(where: { $0.id == cluster.id }) {
+                clusters[index].followed = !cluster.followed
+            }
+        } catch {
+            followError = "无法更新关注状态：\(error.localizedDescription)"
         }
     }
 
@@ -290,14 +282,14 @@ private struct BoardList: View {
         defer { isLoading = false }
         do {
             async let boardsReq = apiClient.fetchHotBoards(category: category)
-            async let trendingReq = apiClient.fetchHotTrending()
-            let (boardsRes, trendingRes) = try await (boardsReq, trendingReq)
+            async let eventsReq = apiClient.fetchHotEvents()
+            let (boardsRes, eventsRes) = try await (boardsReq, eventsReq)
             boards = boardsRes.boards
-            trending = trendingRes
+            clusters = eventsRes.events
             if selectedKey == nil {
                 selectedKey = boards.first?.source.key
             }
-            let widgetItems: [WidgetHotItem] = trendingRes.crossPlatform.prefix(4).compactMap { cluster in
+            let widgetItems: [WidgetHotItem] = clusters.prefix(4).compactMap { cluster in
                 guard let first = cluster.sources.first else { return nil }
                 return WidgetHotItem(
                     id: "\(first.source.key)-\(first.rank)-\(cluster.title.prefix(12))",

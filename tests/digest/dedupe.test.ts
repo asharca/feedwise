@@ -13,7 +13,6 @@ function art(over: Partial<DigestArticle> = {}): DigestArticle {
     feedTitle: over.feedTitle ?? "feed",
     feedId: over.feedId ?? "00000000-0000-4000-a000-000000000001",
     publishedAt: over.publishedAt ?? new Date("2026-05-19T00:00:00Z"),
-    tags: over.tags ?? [],
   };
 }
 

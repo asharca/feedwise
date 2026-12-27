@@ -2,7 +2,7 @@ import { getFeedSubscribers } from "@/lib/db/queries/feeds";
 import { publishEvent } from "@/lib/events/publisher";
 import type { FeedwiseEvent } from "@/lib/events/types";
 import { enqueueFullText } from "@/lib/jobs/queues/fulltext";
-import { applyRulesToNewArticles } from "@/lib/rules/apply";
+import { enqueueRadar } from "@/lib/jobs/queues/radar";
 import { classifyError, FeedError, humanMessage } from "./feed-error";
 import { fetchFeed } from "./fetcher";
 import { parseHtmlSource } from "./html-source";
@@ -17,7 +17,7 @@ export interface IngestDeps {
   saveFailure: typeof saveFailure;
   getSubscribers: typeof getFeedSubscribers;
   publish: typeof publishEvent;
-  applyRules: typeof applyRulesToNewArticles;
+  enqueueRadar: typeof enqueueRadar;
   enqueueFullText: typeof enqueueFullText;
 }
 
@@ -29,7 +29,7 @@ const defaults: IngestDeps = {
   saveFailure,
   getSubscribers: getFeedSubscribers,
   publish: publishEvent,
-  applyRules: applyRulesToNewArticles,
+  enqueueRadar,
   enqueueFullText,
 };
 
@@ -72,7 +72,7 @@ export async function ingestFeed(
 
   // Side effects run only after commit; a queue outage is not an upstream feed failure.
   const subscribers = await deps.getSubscribers(feedId);
-  if (inserted.length) await deps.applyRules(feedId, inserted);
+  if (inserted.length) await deps.enqueueRadar(subscribers.map(({ userId }) => userId));
   const event: FeedwiseEvent = inserted.length
     ? { type: "articles.new", feedId, count: inserted.length }
     : { type: "feed.fetched", feedId };

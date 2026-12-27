@@ -34,19 +34,19 @@ it("collapses syndicated links, rejects invalid URL schemes and never promotes a
     reports: [{ title: "CVE-2026-1", source: "CVE 热议", url: "https://example.org/1" }],
     heat: 100,
   };
-  expect(rankStories([cve], profile, initialState(), new Set(), 0, now)).toEqual([]);
+  expect(rankStories([cve], profile, initialState(), new Set(), now)).toEqual([]);
 });
 
 it("allows a precise single-source topic but respects exclusions, reads, dismissals and ignored alerts", () => {
   const state = initialState();
-  const ranked = () => rankStories([candidate], profile, state, new Set(), 20, now)[0].story;
+  const ranked = () => rankStories([candidate], profile, state, new Set(), now)[0].story;
   expect(ranked().silent).toBe(false);
   expect(
-    rankStories([candidate], profile, state, new Set([candidate.reports[0].url]), 20, now)[0].story
+    rankStories([candidate], profile, state, new Set([candidate.reports[0].url]), now)[0].story
       .silent,
   ).toBe(true);
   expect(
-    rankStories([candidate], { ...profile, excluded: ["rust"] }, state, new Set(), 20, now),
+    rankStories([candidate], { ...profile, excluded: ["rust"] }, state, new Set(), now),
   ).toEqual([]);
   for (let i = 1; i <= 3; i++)
     state.history.push({
@@ -55,8 +55,8 @@ it("allows a precise single-source topic but respects exclusions, reads, dismiss
       slot: "evening",
       items: [{ key: `${i}`, seen: [], topic: "Rust", opened: false, version: "v" }],
     });
-  expect(ranked().silent).toBe(true);
+  expect(ranked().silent).toBe(false);
   state.stories = [ranked()];
   feedback(state, "a", "dismiss", +now);
-  expect(rankStories([{ ...candidate, key: "b" }], profile, state, new Set(), 20, now)).toEqual([]);
+  expect(rankStories([{ ...candidate, key: "b" }], profile, state, new Set(), now)).toEqual([]);
 });

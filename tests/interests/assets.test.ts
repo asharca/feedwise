@@ -27,6 +27,17 @@ describe("matchAssets", () => {
     expect(matchAssets(assets, [], visits, new Set(["gold"]))).toEqual([]);
   });
 
+  it("keeps a repeatedly visited asset even when many others rank higher", () => {
+    const others = Array.from({ length: 12 }, (_, i) => ({
+      slug: `asset-${i}`,
+      name: `Asset ${i}`,
+      symbol: null,
+    }));
+    const visits = new Map<string, number>(others.map(({ slug }) => [slug, 4]));
+    visits.set("gold", 2);
+    expect(matchAssets([...others, ...assets], [], visits).map((a) => a.value)).toContain("gold");
+  });
+
   it("does not take part of a word for a ticker", () => {
     expect(matchAssets(assets, reads("GPT-6 Solver", "All solutions", "Solid"), new Map())).toEqual(
       [],

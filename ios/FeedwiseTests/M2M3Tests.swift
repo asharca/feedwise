@@ -67,29 +67,7 @@ final class M2M3Tests: XCTestCase {
         XCTAssertEqual(decoded, original)
     }
 
-    func testRuleAndChannelAndAiChatDecoding() throws {
-        let ruleJSON = """
-        {
-          "id": "r1",
-          "name": "AI 热点",
-          "enabled": true,
-          "scope": "hot",
-          "matchMode": "any",
-          "conditions": [{"field": "title", "op": "contains", "value": "AI"}],
-          "actions": [{"type": "notify", "channelIds": ["c1"]}],
-          "position": 0,
-          "createdAt": "2026-12-20T10:00:00.000Z",
-          "updatedAt": "2026-12-20T10:00:00.000Z"
-        }
-        """.data(using: .utf8)!
-        let rule = try FeedwiseDateDecoder.decoder.decode(RuleDTO.self, from: ruleJSON)
-        XCTAssertEqual(rule.scope, "hot")
-        XCTAssertEqual(rule.notifyChannelIds, ["c1"])
-
-        let actionData = try JSONEncoder().encode(RuleActionDTO.notify(channelIds: ["c1", "c2"]))
-        let decodedAction = try JSONDecoder().decode(RuleActionDTO.self, from: actionData)
-        XCTAssertEqual(decodedAction, .notify(channelIds: ["c1", "c2"]))
-
+    func testChannelAndAiChatDecoding() throws {
         let channelJSON = """
         {
           "id": "c1",

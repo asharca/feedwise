@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
         } else {
             val link = DeepLink.parse(uri) ?: return
             if (graph.auth.user != null) graph.workspace.open(link)
-            else if (link is DeepLink.Radar || link is DeepLink.Hot) graph.pendingLink = link
+            else if (link is DeepLink.Radar || link is DeepLink.Market || link is DeepLink.Hot) graph.pendingLink = link
         }
     }
 }

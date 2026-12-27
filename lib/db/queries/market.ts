@@ -1,15 +1,15 @@
-import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
+  autoRules,
   fxRates,
-  marketAlerts,
   marketAssets,
+  marketFollows,
   marketPoints,
   marketTickers,
   notificationChannels,
 } from "@/lib/db/schema";
 import type {
-  MarketAlertKind,
   MarketAssetSpecs,
   MarketCategory,
   MarketCurrency,
@@ -169,23 +169,6 @@ export async function claimDueMarketTickers(limit = 50) {
   return rows;
 }
 
-export async function recordMarketTickerSuccess(
-  tickerId: string,
-  pollIntervalMinutes: number,
-  now = new Date(),
-) {
-  const nextFetchAt = new Date(now.getTime() + pollIntervalMinutes * 60_000);
-  await db
-    .update(marketTickers)
-    .set({
-      lastFetchedAt: now,
-      nextFetchAt,
-      lastError: null,
-      consecutiveFailures: 0,
-    })
-    .where(eq(marketTickers.id, tickerId));
-}
-
 export async function recordMarketTickerFailure(
   tickerId: string,
   errorMessage: string,
@@ -207,32 +190,35 @@ export async function recordMarketTickerFailure(
     .where(eq(marketTickers.id, tickerId));
 }
 
-export async function insertMarketPoint(input: {
-  tickerId: string;
-  capturedAt: Date;
-  price: number;
-  currency: MarketCurrency;
-  priceUsd: number;
-  priceCny: number;
-  change24hPct?: number | null;
-  inStock?: boolean | null;
-  meta?: Record<string, unknown> | null;
-}) {
-  const [row] = await db
-    .insert(marketPoints)
-    .values({
-      tickerId: input.tickerId,
-      capturedAt: input.capturedAt,
-      price: input.price,
-      currency: input.currency,
-      priceUsd: input.priceUsd,
-      priceCny: input.priceCny,
-      change24hPct: input.change24hPct ?? null,
-      inStock: input.inStock ?? null,
-      meta: input.meta ?? null,
-    })
-    .returning();
-  return row;
+export async function insertMarketPoint(
+  input: typeof marketPoints.$inferInsert & { capturedAt: Date },
+  pollIntervalMinutes: number,
+) {
+  return db.transaction(async (tx) => {
+    // The ticker update serializes concurrent refreshes before either reads the last quote.
+    await tx
+      .update(marketTickers)
+      .set({
+        lastFetchedAt: input.capturedAt,
+        nextFetchAt: new Date(+input.capturedAt + pollIntervalMinutes * 60_000),
+        lastError: null,
+        consecutiveFailures: 0,
+      })
+      .where(eq(marketTickers.id, input.tickerId));
+    const [previous] = await tx
+      .select({
+        price: marketPoints.price,
+        currency: marketPoints.currency,
+        change24hPct: marketPoints.change24hPct,
+        capturedAt: marketPoints.capturedAt,
+      })
+      .from(marketPoints)
+      .where(eq(marketPoints.tickerId, input.tickerId))
+      .orderBy(desc(marketPoints.capturedAt), desc(marketPoints.id))
+      .limit(1);
+    const [point] = await tx.insert(marketPoints).values(input).returning();
+    return { point, previous };
+  });
 }
 
 export async function getRecentMarketPoints(tickerIds: string[], since: Date) {
@@ -380,27 +366,94 @@ export async function upsertFxRate(pair: string, rate: number, now = new Date())
     });
 }
 
-// ─── Market Alerts ────────────────────────────────────────────
+// ─── Market interests ─────────────────────────────────────────
 
-export async function listUserMarketAlerts(userId: string) {
+export async function marketRecipients(assetId: string, slug: string) {
   return db
-    .select({
-      alert: marketAlerts,
-      assetSlug: marketAssets.slug,
-      assetName: marketAssets.name,
-      assetCategory: marketAssets.category,
-    })
-    .from(marketAlerts)
-    .innerJoin(marketAssets, eq(marketAlerts.assetId, marketAssets.id))
-    .where(eq(marketAlerts.userId, userId))
-    .orderBy(desc(marketAlerts.createdAt));
+    .select({ userId: autoRules.userId, channelId: notificationChannels.id })
+    .from(autoRules)
+    .innerJoin(
+      notificationChannels,
+      and(
+        eq(notificationChannels.userId, autoRules.userId),
+        eq(notificationChannels.enabled, true),
+        sql`${autoRules.channelIds} ? ${notificationChannels.id}::text`,
+      ),
+    )
+    .leftJoin(
+      marketFollows,
+      and(eq(marketFollows.userId, autoRules.userId), eq(marketFollows.assetId, assetId)),
+    )
+    .where(
+      and(
+        eq(autoRules.kind, "market"),
+        eq(autoRules.enabled, true),
+        sql`not (${autoRules.excluded} ? ${slug})`,
+        or(
+          sql`${marketFollows.assetId} is not null`,
+          sql`${autoRules.interests} @> ${JSON.stringify([{ value: slug }])}::jsonb`,
+        ),
+      ),
+    );
 }
 
-export async function listEnabledAlertsForAsset(assetId: string) {
-  return db
-    .select()
-    .from(marketAlerts)
-    .where(and(eq(marketAlerts.assetId, assetId), eq(marketAlerts.enabled, true)));
+export async function getMarketInterest(userId: string, slug: string) {
+  const [interest] = await db
+    .select({
+      followed: sql<boolean>`${marketFollows.assetId} is not null`,
+      excluded: sql<boolean>`coalesce(${autoRules.excluded} ? ${slug}, false)`,
+    })
+    .from(marketAssets)
+    .leftJoin(
+      marketFollows,
+      and(eq(marketFollows.assetId, marketAssets.id), eq(marketFollows.userId, userId)),
+    )
+    .leftJoin(autoRules, and(eq(autoRules.userId, userId), eq(autoRules.kind, "market")))
+    .where(eq(marketAssets.slug, slug));
+  return interest ?? null;
+}
+
+export async function changeMarketInterest(
+  userId: string,
+  slug: string,
+  action: "follow" | "unfollow" | "dismiss" | "restore",
+) {
+  return db.transaction(async (tx) => {
+    const [asset] = await tx
+      .select({ id: marketAssets.id })
+      .from(marketAssets)
+      .where(eq(marketAssets.slug, slug));
+    if (!asset) return null;
+    await tx.insert(autoRules).values({ userId, kind: "market" }).onConflictDoNothing();
+    const mine = and(eq(autoRules.userId, userId), eq(autoRules.kind, "market"));
+    const [rule] = await tx
+      .select({ excluded: autoRules.excluded })
+      .from(autoRules)
+      .where(mine)
+      .for("update");
+    const follow = and(eq(marketFollows.userId, userId), eq(marketFollows.assetId, asset.id));
+    if (action === "follow") {
+      await tx.insert(marketFollows).values({ userId, assetId: asset.id }).onConflictDoNothing();
+    } else if (action === "unfollow" || action === "dismiss") {
+      await tx.delete(marketFollows).where(follow);
+    }
+    const wasExcluded = rule.excluded.includes(slug);
+    const excluded = action === "dismiss" || (action === "unfollow" && wasExcluded);
+    if (excluded !== wasExcluded) {
+      await tx
+        .update(autoRules)
+        .set({
+          excluded: excluded
+            ? [...rule.excluded, slug]
+            : rule.excluded.filter((key) => key !== slug),
+          refreshedAt: null,
+        })
+        .where(mine);
+    }
+    if (action !== "restore") return { followed: action === "follow", excluded };
+    const [row] = await tx.select({ id: marketFollows.assetId }).from(marketFollows).where(follow);
+    return { followed: Boolean(row), excluded };
+  });
 }
 
 export async function ownsNotificationChannels(userId: string, channelIds: string[]) {
@@ -412,81 +465,4 @@ export async function ownsNotificationChannels(userId: string, channelIds: strin
       and(eq(notificationChannels.userId, userId), inArray(notificationChannels.id, channelIds)),
     );
   return rows.length === new Set(channelIds).size;
-}
-
-export async function createMarketAlert(input: {
-  userId: string;
-  assetId: string;
-  region?: MarketRegion | null;
-  kind: MarketAlertKind;
-  threshold: number;
-  currency: MarketCurrency;
-  channelIds: string[];
-  cooldownMinutes: number;
-}) {
-  const [row] = await db
-    .insert(marketAlerts)
-    .values({
-      userId: input.userId,
-      assetId: input.assetId,
-      region: input.region ?? null,
-      kind: input.kind,
-      threshold: input.threshold,
-      currency: input.currency,
-      channelIds: input.channelIds,
-      cooldownMinutes: input.cooldownMinutes,
-    })
-    .returning();
-  return row;
-}
-
-export async function updateMarketAlert(
-  userId: string,
-  alertId: string,
-  patch: Partial<{
-    enabled: boolean;
-    threshold: number;
-    cooldownMinutes: number;
-    channelIds: string[];
-    region: MarketRegion | null;
-  }>,
-) {
-  const [row] = await db
-    .update(marketAlerts)
-    .set({ ...patch, updatedAt: new Date() })
-    .where(
-      and(
-        eq(marketAlerts.id, alertId),
-        eq(marketAlerts.userId, userId),
-        eq(marketAlerts.auto, false),
-      ),
-    )
-    .returning();
-  return row ?? null;
-}
-
-export async function deleteMarketAlert(userId: string, alertId: string) {
-  const [row] = await db
-    .delete(marketAlerts)
-    .where(
-      and(
-        eq(marketAlerts.id, alertId),
-        eq(marketAlerts.userId, userId),
-        eq(marketAlerts.auto, false),
-      ),
-    )
-    .returning({ id: marketAlerts.id });
-  return Boolean(row);
-}
-
-export async function markAlertTriggered(alertId: string, now = new Date()) {
-  await db
-    .update(marketAlerts)
-    .set({ lastTriggeredAt: now, updatedAt: now })
-    .where(
-      and(
-        eq(marketAlerts.id, alertId),
-        or(isNull(marketAlerts.lastTriggeredAt), lte(marketAlerts.lastTriggeredAt, now)),
-      ),
-    );
 }

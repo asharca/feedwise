@@ -350,25 +350,8 @@ struct HotBoardDTO: Decodable, Identifiable {
     let items: [HotItemDTO]
 }
 
-struct HotTrendingResponseDTO: Decodable {
-    let rising: [HotRisingItemDTO]
-    let crossPlatform: [HotClusterDTO]
-}
-
-struct HotRisingItemDTO: Decodable, Identifiable {
-    var id: String { "\(source.key)-\(itemId)-\(rank)" }
-    let itemId: String
-    let title: String
-    let url: String
-    let rank: Int
-    let rankDelta: Int?
-    let isNew: Bool
-    let source: HotSourceDTO
-
-    enum CodingKeys: String, CodingKey {
-        case itemId = "id"
-        case title, url, rank, rankDelta, isNew, source
-    }
+struct HotEventsDTO: Decodable {
+    let events: [HotClusterDTO]
 }
 
 struct HotClusterSourceDTO: Decodable, Identifiable {
@@ -380,9 +363,10 @@ struct HotClusterSourceDTO: Decodable, Identifiable {
 }
 
 struct HotClusterDTO: Decodable, Identifiable {
-    var id: String { title }
+    let id: String
     let title: String
     let sources: [HotClusterSourceDTO]
+    var followed: Bool
 }
 
 // MARK: - Market
@@ -463,123 +447,24 @@ struct MarketHistoryPointDTO: Decodable, Identifiable {
     let priceCny: Double
 }
 
-// MARK: - Rules & Hot-Topic Push
-
-struct RuleConditionDTO: Codable, Equatable, Hashable {
-    var field: String
-    var op: String
-    var value: String
+struct MarketInterestDTO: Decodable {
+    let followed, excluded: Bool
 }
 
-enum RuleActionDTO: Codable, Equatable, Hashable {
-    case markRead
-    case star
-    case hide
-    case fetchFullText
-    case addTag(tagId: String)
-    case notify(channelIds: [String])
-
-    private enum CodingKeys: String, CodingKey {
-        case type, tagId, channelIds
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        let type = try container.decode(String.self, forKey: .type)
-        switch type {
-        case "markRead":
-            self = .markRead
-        case "star":
-            self = .star
-        case "hide":
-            self = .hide
-        case "fetchFullText":
-            self = .fetchFullText
-        case "addTag":
-            let tagId = try container.decode(String.self, forKey: .tagId)
-            self = .addTag(tagId: tagId)
-        case "notify":
-            let channelIds = try container.decode([String].self, forKey: .channelIds)
-            self = .notify(channelIds: channelIds)
-        default:
-            throw DecodingError.dataCorruptedError(
-                forKey: .type,
-                in: container,
-                debugDescription: "Unknown rule action type: \(type)"
-            )
-        }
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        switch self {
-        case .markRead:
-            try container.encode("markRead", forKey: .type)
-        case .star:
-            try container.encode("star", forKey: .type)
-        case .hide:
-            try container.encode("hide", forKey: .type)
-        case .fetchFullText:
-            try container.encode("fetchFullText", forKey: .type)
-        case .addTag(let tagId):
-            try container.encode("addTag", forKey: .type)
-            try container.encode(tagId, forKey: .tagId)
-        case .notify(let channelIds):
-            try container.encode("notify", forKey: .type)
-            try container.encode(channelIds, forKey: .channelIds)
-        }
-    }
+enum MarketInterestAction: String {
+    case follow, unfollow, dismiss, restore
 }
 
-struct RuleDTO: Decodable, Identifiable, Equatable {
-    let id: String
-    let name: String
-    let enabled: Bool
-    let scope: String
-    let matchMode: String
-    let conditions: [RuleConditionDTO]
-    let actions: [RuleActionDTO]
-    let position: Int
-    let createdAt: Date?
-    let updatedAt: Date?
+// MARK: - Instant notifications
 
-    var notifyChannelIds: [String] {
-        actions.flatMap { action in
-            if case .notify(let ids) = action { return ids }
-            return []
-        }
-    }
+struct InstantStatusDTO: Decodable {
+    let enabled, ignored, available: Bool
+
+    var shouldPrompt: Bool { !enabled && !ignored }
 }
 
-struct RuleCreateRequest: Encodable {
-    let name: String
-    let enabled: Bool
-    let scope: String
-    let matchMode: String
-    let conditions: [RuleConditionDTO]
-    let actions: [RuleActionDTO]
-}
-
-struct RulePatchRequest: Encodable {
-    let name: String?
-    let enabled: Bool?
-    let matchMode: String?
-    let conditions: [RuleConditionDTO]?
-    let actions: [RuleActionDTO]?
-
-    init(
-        name: String? = nil,
-        enabled: Bool? = nil,
-        matchMode: String? = nil,
-        conditions: [RuleConditionDTO]? = nil,
-        actions: [RuleActionDTO]? = nil
-    ) {
-        self.name = name
-        self.enabled = enabled
-        self.matchMode = matchMode
-        self.conditions = conditions
-        self.actions = actions
-    }
+enum InstantAction: String {
+    case enable, ignore, disable
 }
 
 // MARK: - Notification Channels

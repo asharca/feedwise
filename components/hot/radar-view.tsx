@@ -268,7 +268,7 @@ export function RadarView({ batch }: { batch?: string | null }) {
             <div className="space-y-2 rounded-xl border bg-card px-4 py-16 text-center text-sm">
               <p className="font-medium">暂时没有匹配的热点</p>
               <p className="text-muted-foreground">
-                在规则中开启「热点」并填写关注方向，匹配的报道会在这里汇总。
+                这里会汇总与你的阅读兴趣相关的报道，也可以在「兴趣推送」中填写关注方向。
               </p>
             </div>
           ))}
@@ -276,15 +276,14 @@ export function RadarView({ batch }: { batch?: string | null }) {
       <aside className="min-w-0 space-y-4">
         <div className="space-y-2 rounded-xl border bg-card p-4">
           <Link
-            href="/hot?tab=radar&settings=rules"
+            href={`/hot?tab=radar&settings=interests${batch ? `&batch=${encodeURIComponent(batch)}` : ""}`}
             className="inline-flex items-center gap-2 text-sm font-medium hover:underline"
           >
             <SlidersHorizontal className="size-4" />
             设置个性化热点
           </Link>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            不选通知渠道或将每日上限设为
-            0，即可只在站内看。点击「不感兴趣」隐藏单条热点，「减少此类」降低该话题的推荐频率并暂停该话题的通知。
+            关闭即时提醒后仍可在站内查看。点击「不感兴趣」隐藏单条热点，「减少此类」降低该话题的推荐频率并暂停该话题的通知。
           </p>
         </div>
         {data && data.recommendations.length > 0 && (

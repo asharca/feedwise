@@ -45,14 +45,9 @@ struct SettingsView: View {
 
                 Section("通知") {
                     NavigationLink {
-                        HotPushRulesView(apiClient: authManager.apiClient)
-                    } label: {
-                        Label("热点推送规则", systemImage: "flame.fill")
-                    }
-                    NavigationLink {
                         NotificationChannelsView(apiClient: authManager.apiClient)
                     } label: {
-                        Label("通知渠道", systemImage: "bell.and.waves.left.and.right")
+                        Label("即时提醒与通知渠道", systemImage: "bell.and.waves.left.and.right")
                     }
                 }
 

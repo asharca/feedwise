@@ -30,7 +30,6 @@ const ALIASES: Record<string, string[]> = {
 };
 const MIN_READS = 3;
 const MIN_VISITS = 2;
-const MAX_ASSETS = 10;
 
 export interface AssetInterest extends Interest {
   visits: number;
@@ -65,8 +64,7 @@ export function matchAssets(
       };
     })
     .filter((asset) => asset.reads >= MIN_READS || asset.visits >= MIN_VISITS)
-    .sort((a, b) => b.reads + b.visits * 2 - (a.reads + a.visits * 2))
-    .slice(0, MAX_ASSETS);
+    .sort((a, b) => b.reads + b.visits * 2 - (a.reads + a.visits * 2));
 }
 
 /** Without enough history of its own, an asset alerts on a 5% day. */

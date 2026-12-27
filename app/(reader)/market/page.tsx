@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { LayoutGrid, Plus, RefreshCw, Search, Table2, TrendingUp } from "lucide-react";
 import { OptionSelect } from "@/components/ui/option-select";
 import { Segmented } from "@/components/ui/segmented";
@@ -15,6 +16,7 @@ import type { DisplayCurrency } from "@/components/market/market-format";
 import { useMarketOverview, useRefreshMarket } from "@/lib/hooks/use-market";
 import type { AssetOverviewDto } from "@/lib/market/overview";
 import type { MarketCategory } from "@/lib/db/schema-types";
+import { shallowReplaceUrl } from "@/lib/reader/shallow-nav";
 import { toast } from "@/lib/toast";
 
 const categoryOptions: Array<{ value: MarketCategory | "all"; label: string }> = [
@@ -40,12 +42,20 @@ const currencyOptions: Array<{ value: DisplayCurrency; label: string }> = [
 ];
 
 export default function MarketPage() {
+  return (
+    <Suspense>
+      <MarketPageContent />
+    </Suspense>
+  );
+}
+
+function MarketPageContent() {
   const [category, setCategory] = useState<MarketCategory | "all">("all");
   const [region, setRegion] = useState<"all" | "intl" | "cn">("all");
   const [displayCurrency, setDisplayCurrency] = useState<DisplayCurrency>("native");
   const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
   const [query, setQuery] = useState("");
-  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+  const selectedSlug = useSearchParams().get("asset");
   const [addOpen, setAddOpen] = useState(false);
 
   const overview = useMarketOverview(category, region);
@@ -72,6 +82,13 @@ export default function MarketPage() {
       null
     );
   }, [selectedSlug, overview.data?.assets, pulseOverview.data?.assets]);
+
+  const setSelectedSlug = (slug: string | null) => {
+    const url = new URL(window.location.href);
+    if (slug) url.searchParams.set("asset", slug);
+    else url.searchParams.delete("asset");
+    shallowReplaceUrl(`${url.pathname}${url.search}${url.hash}`);
+  };
 
   const handleRefreshAll = () => {
     const id = toast.loading("正在抓取最新行情…");

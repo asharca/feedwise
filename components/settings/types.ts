@@ -1,12 +1,4 @@
-import type {
-  ContentView,
-  NotificationChannelType,
-  RuleAction,
-  RuleCondition,
-  RuleMatchMode,
-  RuleScope,
-  ShareFeedFilter,
-} from "@/lib/db/schema-types";
+import type { ContentView, NotificationChannelType, ShareFeedFilter } from "@/lib/db/schema-types";
 
 export interface GeneralSettings {
   theme?: "light" | "dark" | "system";
@@ -39,9 +31,6 @@ export interface TagItem {
 
 export interface EmailSettings {
   enabled: boolean;
-  sendTime: string;
-  frequency: "daily" | "weekly";
-  cronExpression: string | null;
   selectedTags: string[];
   selectedFeeds: string[];
   hasSmtpPass?: boolean;
@@ -93,29 +82,6 @@ export interface LlmConfig {
 export interface LlmModelItem {
   id: string;
   displayName: string;
-}
-
-export interface RuleDto {
-  id: string;
-  name: string;
-  enabled: boolean;
-  scope: RuleScope;
-  matchMode: RuleMatchMode;
-  conditions: RuleCondition[];
-  actions: RuleAction[];
-  /** Hot scope only. */
-  minHeat: number;
-  position: number;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface RulePreviewMatch {
-  id: string;
-  title: string;
-  source: string;
-  url: string | null;
-  at: string | null;
 }
 
 export interface NotificationChannelDto {

@@ -20,33 +20,26 @@ const DAY = 24 * HOUR;
 const HISTORY = 90 * DAY;
 const HEADLINES = 10_000;
 
-/** Derive the user's interests again and rewrite the rules built on them. */
+/** Derive the user's interests from their reading and browsing history. */
 export async function refreshAutoRules(userId: string, kinds: AutoRuleKind[] = ["hot", "market"]) {
   const since = new Date(Date.now() - HISTORY);
   const reads = await readTitles(userId, since);
   const refresh = {
     hot: async () => {
       const headlines = await recentHeadlines(HEADLINES);
-      return saveInterests(
-        userId,
-        "hot",
-        (excluded) => extractKeywords(reads, headlines, excluded),
-        new Map(),
+      return saveInterests(userId, "hot", (excluded) =>
+        extractKeywords(reads, headlines, excluded),
       );
     },
     market: async () => {
       const [assets, visits] = await Promise.all([alertableAssets(), assetVisits(userId, since)]);
       const bySlug = new Map(assets.map((asset) => [asset.slug, asset]));
       const changes = await dailyChanges(assets.map((asset) => asset.tickerId));
-      return saveInterests(
-        userId,
-        "market",
-        (excluded) =>
-          matchAssets(assets, reads, visits, excluded).map((interest) => ({
-            ...interest,
-            thresholdPct: unusualMovePct(changes.get(bySlug.get(interest.value)!.tickerId) ?? []),
-          })),
-        bySlug,
+      return saveInterests(userId, "market", (excluded) =>
+        matchAssets(assets, reads, visits, excluded).map((interest) => ({
+          ...interest,
+          thresholdPct: unusualMovePct(changes.get(bySlug.get(interest.value)!.tickerId) ?? []),
+        })),
       );
     },
   };

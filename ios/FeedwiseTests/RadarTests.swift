@@ -19,19 +19,12 @@ final class RadarTests: XCTestCase {
         let event = FeedwiseDeepLink.hot(sourceKey: nil, url: URL(string: "https://example.org/hot?event=a&ref=b"))
         router.handle(event.url)
         XCTAssertEqual(received.last, event)
-    }
-
-    func testDeliveryHistoryPersistsPerServerAndAccount() throws {
-        let suite = UUID().uuidString
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        func history(_ host: String, _ user: String) -> RadarDeliveryHistory {
-            RadarDeliveryHistory(server: host, account: user, defaults: defaults)
-        }
-        history("a", "1").record("batch")
-        XCTAssertTrue(history("a", "1").contains("batch"))
-        XCTAssertFalse(history("b", "1").contains("batch"))
-        XCTAssertFalse(history("a", "2").contains("batch"))
+        let asset = FeedwiseDeepLink.market(asset: "rtx-5090")
+        router.handleNotificationUserInfo(["feedwise": ["deepLink": "feedwise://market?asset=rtx-5090"]])
+        XCTAssertEqual(received.last, asset)
+        XCTAssertEqual(FeedwiseDeepLink.parse(asset.url), asset)
+        XCTAssertNil(FeedwiseDeepLink.parse(URL(string: "feedwise://market?asset=..%2Fbtc")!))
+        XCTAssertNil(FeedwiseDeepLink.parse(URL(string: "feedwise://market")!))
     }
 
     func testBatchAndFeedback() async throws {
@@ -85,21 +78,11 @@ final class RadarTests: XCTestCase {
         XCTAssertEqual(actions, ["open a", "reduce b", "restore b", "dismiss b"])
     }
 
-    func testExpiredBatchAndSuppressedFallback() async throws {
+    func testExpiredBatch() async throws {
         MockURLProtocol.handler = { request in
             let url = try XCTUnwrap(request.url)
-            let fallback = url.path == "/api/radar/fallback"
-            if fallback {
-                XCTAssertEqual(request.httpMethod, "POST")
-                let body = try JSONDecoder().decode([String: String].self, from: request.bodyData)
-                #if os(macOS)
-                XCTAssertEqual(body["platform"], "mac")
-                #else
-                XCTAssertEqual(body["platform"], "ios")
-                #endif
-            }
-            let response = HTTPURLResponse(url: url, statusCode: fallback ? 200 : 404, httpVersion: nil, headerFields: nil)!
-            return (response, Data(#"{"success":true,"data":null}"#.utf8))
+            let response = HTTPURLResponse(url: url, statusCode: 404, httpVersion: nil, headerFields: nil)!
+            return (response, Data(#"{"success":false,"error":"已过期"}"#.utf8))
         }
         defer { MockURLProtocol.handler = nil }
         let client = TestServer.makeClient()
@@ -107,7 +90,5 @@ final class RadarTests: XCTestCase {
         await model.refresh()
         XCTAssertTrue(model.expired)
         XCTAssertNil(model.feed)
-        let fallback = try await client.claimRadarFallback()
-        XCTAssertNil(fallback)
     }
 }

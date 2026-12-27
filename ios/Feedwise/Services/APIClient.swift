@@ -59,15 +59,6 @@ final class APIClient {
         body: Data? = nil,
         authenticated: Bool = true
     ) async throws -> T {
-        guard let result: T = try await requestOptional(method: method, path: path, query: query, body: body, authenticated: authenticated) else {
-            throw APIError.server(status: 200, message: "响应缺少 data 字段")
-        }
-        return result
-    }
-
-    private func requestOptional<T: Decodable>(
-        method: String, path: String, query: [URLQueryItem] = [], body: Data?, authenticated: Bool = true
-    ) async throws -> T? {
         let url = try makeURL(path: path, query: query)
         var req = URLRequest(url: url)
         req.httpMethod = method
@@ -109,7 +100,7 @@ final class APIClient {
             if let empty = EmptyData() as? T {
                 return empty
             }
-            return nil
+            throw APIError.server(status: http.statusCode, message: "响应缺少 data 字段")
         }
 
         if http.statusCode >= 400 {
@@ -294,14 +285,19 @@ final class APIClient {
         let _: Bool = try await request(method: "POST", path: "/api/radar", body: body)
     }
 
-    func claimRadarFallback() async throws -> RadarFallbackDTO? {
-        #if os(macOS)
-        let platform = "mac"
-        #else
-        let platform = "ios"
-        #endif
-        let body = try JSONEncoder().encode(["platform": platform])
-        return try await requestOptional(method: "POST", path: "/api/radar/fallback", body: body)
+    #if os(macOS)
+    private static let platform = "mac"
+    #else
+    private static let platform = "ios"
+    #endif
+
+    func fetchInstantStatus() async throws -> InstantStatusDTO {
+        try await request(path: "/api/instant", query: [URLQueryItem(name: "platform", value: Self.platform)])
+    }
+
+    func updateInstantStatus(_ action: InstantAction) async throws -> InstantStatusDTO {
+        let body = try JSONEncoder().encode(["action": action.rawValue, "platform": Self.platform])
+        return try await request(method: "POST", path: "/api/instant", body: body)
     }
 
     // MARK: - Hot Lists
@@ -310,8 +306,15 @@ final class APIClient {
         try await request(path: "/api/hot", query: [URLQueryItem(name: "category", value: category)])
     }
 
-    func fetchHotTrending() async throws -> HotTrendingResponseDTO {
-        try await request(path: "/api/hot/trending")
+    func fetchHotEvents() async throws -> HotEventsDTO {
+        try await request(path: "/api/hot/events")
+    }
+
+    func setHotEventFollowed(_ followed: Bool, id: String) async throws {
+        let _: EmptyData = try await request(
+            method: followed ? "PUT" : "DELETE",
+            path: "/api/hot/events/\(id)/follow"
+        )
     }
 
     // MARK: - Market
@@ -333,24 +336,13 @@ final class APIClient {
         )
     }
 
-    // MARK: - Rules & Hot-Topic Push
-
-    func fetchRules() async throws -> [RuleDTO] {
-        try await request(path: "/api/rules")
+    func fetchMarketInterest(slug: String) async throws -> MarketInterestDTO {
+        try await request(path: "/api/market/assets/\(slug)/interest")
     }
 
-    func createRule(_ payload: RuleCreateRequest) async throws -> RuleDTO {
-        let body = try JSONEncoder().encode(payload)
-        return try await request(method: "POST", path: "/api/rules", body: body)
-    }
-
-    func updateRule(id: String, patch: RulePatchRequest) async throws -> RuleDTO {
-        let body = try JSONEncoder().encode(patch)
-        return try await request(method: "PATCH", path: "/api/rules/\(id)", body: body)
-    }
-
-    func deleteRule(id: String) async throws {
-        let _: EmptyData = try await request(method: "DELETE", path: "/api/rules/\(id)")
+    func updateMarketInterest(slug: String, action: MarketInterestAction) async throws -> MarketInterestDTO {
+        let body = try JSONEncoder().encode(["action": action.rawValue])
+        return try await request(method: "POST", path: "/api/market/assets/\(slug)/interest", body: body)
     }
 
     // MARK: - Notification Channels

@@ -6,7 +6,6 @@ import { format, formatDistanceToNow } from "date-fns";
 import { zhCN } from "date-fns/locale";
 import { ArrowLeft } from "lucide-react";
 import { EventHeatChart } from "@/components/hot/event-heat-chart";
-import { EventPushSettings } from "@/components/hot/event-push-settings";
 import { FollowButton } from "@/components/hot/follow-button";
 import { LoadError } from "@/components/hot/load-error";
 import { useRecordVisit } from "@/lib/hooks/use-record-visit";
@@ -116,9 +115,6 @@ function EventContent({ event }: { event: HotEventDetail }) {
         </section>
 
         <div className="min-w-0 space-y-5">
-          {event.follow && (
-            <EventPushSettings eventId={event.id} channelIds={event.follow.channelIds} />
-          )}
           <section aria-labelledby="articles-heading" className="rounded-xl border bg-card p-4">
             <h2 id="articles-heading" className="mb-3 text-sm font-semibold">
               我的订阅

@@ -1,105 +1,118 @@
-// tests/jobs/digest-orchestration.test.ts
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/email/subscription-settings", () => ({
-  getAllActiveSubscriptions: vi.fn(),
-  getUserEmail: vi.fn(),
-  updateNextScheduledAt: vi.fn(async () => undefined),
+  getDueSubscriptions: vi.fn(),
+  claimWeeklyDigest: vi.fn(),
+  getUserSMTPConfig: vi.fn(),
 }));
-vi.mock("@/lib/email/digest-articles", () => ({
-  getArticlesForEmail: vi.fn(),
-}));
+vi.mock("@/lib/email/digest-articles", () => ({ getArticlesForEmail: vi.fn() }));
 vi.mock("@/lib/email/digest-log", () => ({
-  getLastDigestSentDate: vi.fn(),
-  recordDigestSent: vi.fn(async () => "log-1"),
-  logDigestSendWithArticles: vi.fn(async () => "log-1"),
+  recordDigestSent: vi.fn(),
+  logDigestSendWithArticles: vi.fn(),
 }));
-vi.mock("@/lib/email/sender", () => ({
-  sendDailyDigest: vi.fn(async () => undefined),
-}));
-vi.mock("@/lib/digest/tag-gate", () => ({
-  ensureArticlesTagged: vi.fn(async () => ({ status: "ready", retagged: false })),
-}));
+vi.mock("@/lib/email/sender", () => ({ sendDigest: vi.fn() }));
 
-import { getAllActiveSubscriptions, getUserEmail } from "@/lib/email/subscription-settings";
-import { getArticlesForEmail } from "@/lib/email/digest-articles";
 import {
-  getLastDigestSentDate,
-  recordDigestSent,
-  logDigestSendWithArticles,
-} from "@/lib/email/digest-log";
-import { sendDailyDigest } from "@/lib/email/sender";
-import { ensureArticlesTagged } from "@/lib/digest/tag-gate";
-import { processDailyDigests } from "@/lib/jobs/workers/digest-worker";
+  claimWeeklyDigest,
+  getDueSubscriptions,
+  getUserSMTPConfig,
+} from "@/lib/email/subscription-settings";
+import { getArticlesForEmail } from "@/lib/email/digest-articles";
+import { recordDigestSent, logDigestSendWithArticles } from "@/lib/email/digest-log";
+import { sendDigest } from "@/lib/email/sender";
+import { processWeeklyDigests } from "@/lib/jobs/workers/digest-worker";
 
-const SUB = {
-  id: "sub-1",
-  userId: "user-1",
-  sendTime: "08:00",
-  frequency: "daily" as const,
-  cronExpression: "0 * * * *", // hourly, keeps trigger math timezone-proof
-  nextScheduledAt: null,
-  lastSentAt: null,
-  smtpHost: null,
-  smtpPort: null,
-  smtpUser: null,
-  smtpPass: null,
-  smtpFrom: null,
-  autoSaveOnClick: false,
-  markReadOnClick: true,
+const cutoff = new Date("2026-12-28T08:00:00+08:00");
+const next = new Date("2027-01-04T08:00:00+08:00");
+const sub = { id: "sub-1", userId: "user-1", email: "u@example.com" };
+const story = {
+  id: "a1",
+  title: "A weekly story",
+  url: "https://example.com/news",
+  summary: null,
+  aiSummary: "The key development",
+  importance: "high" as const,
+  feedTitle: "f",
+  feedId: "feed-1",
+  publishedAt: cutoff,
 };
 
-function digestArticle(id: string) {
-  return {
-    id,
-    title: `T-${id}`,
-    url: `https://e.com/${id}`,
-    summary: null,
-    aiSummary: null,
-    importance: null,
-    feedTitle: "f",
-    feedId: "feed-1",
-    publishedAt: new Date(),
-    tags: [{ id: "t1", name: "ai" }],
-  };
-}
-
 beforeEach(() => {
-  vi.useFakeTimers();
-  // 12:30 local: exactly one hourly trigger (12:00) since lastSent 11:29.
-  vi.setSystemTime(new Date(2026, 5, 10, 12, 30, 0));
-  vi.mocked(getAllActiveSubscriptions).mockResolvedValue([SUB]);
-  vi.mocked(getUserEmail).mockResolvedValue("u@example.com");
-  vi.mocked(getLastDigestSentDate).mockResolvedValue(new Date(2026, 5, 10, 11, 29, 0));
-  vi.mocked(getArticlesForEmail)
-    .mockClear()
-    .mockResolvedValue([digestArticle("a1")]);
-  vi.mocked(ensureArticlesTagged)
-    .mockClear()
-    .mockResolvedValue({ status: "ready", retagged: false });
-  vi.mocked(sendDailyDigest).mockClear().mockResolvedValue(undefined);
-  vi.mocked(recordDigestSent).mockClear().mockResolvedValue("log-1");
-  vi.mocked(logDigestSendWithArticles).mockClear().mockResolvedValue("log-1");
+  vi.clearAllMocks();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(cutoff);
+  vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://app.example.com");
+  vi.mocked(getDueSubscriptions).mockResolvedValue([sub]);
+  vi.mocked(claimWeeklyDigest).mockResolvedValue({
+    markReadOnClick: false,
+    autoSaveOnClick: false,
+  });
+  vi.mocked(getUserSMTPConfig).mockResolvedValue(null);
+  vi.mocked(getArticlesForEmail).mockResolvedValue([story, { ...story, id: "duplicate" }]);
+  vi.mocked(sendDigest).mockResolvedValue(undefined);
 });
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllEnvs();
 });
 
-describe("processDailyDigests orchestration", () => {
-  it("sends one digest for one missed trigger and records it atomically", async () => {
-    await processDailyDigests();
-    expect(ensureArticlesTagged).toHaveBeenCalledTimes(1); // gate is unconditional
-    expect(sendDailyDigest).toHaveBeenCalledTimes(1);
-    expect(recordDigestSent).toHaveBeenCalledWith("user-1", ["a1"], 1);
-    expect(logDigestSendWithArticles).not.toHaveBeenCalled(); // no failure log
+describe("processWeeklyDigests", () => {
+  it.each(["2026-12-28T07:59:59+08:00", "2026-12-29T00:00:00+08:00", "2027-01-01T08:00:00+08:00"])(
+    "does not run outside the Shanghai Monday window (%s)",
+    async (date) => {
+      vi.setSystemTime(new Date(date));
+      await processWeeklyDigests();
+      expect(sendDigest).not.toHaveBeenCalled();
+      expect(getDueSubscriptions).not.toHaveBeenCalled();
+    },
+  );
+
+  it("sends a single issue at the Shanghai cutoff and logs only the selected source", async () => {
+    await processWeeklyDigests();
+    expect(claimWeeklyDigest).toHaveBeenCalledWith(sub.id, cutoff, next);
+    expect(sendDigest).toHaveBeenCalledTimes(1);
+    const email = vi.mocked(sendDigest).mock.calls[0][0];
+    expect(email.subject).toContain("每周精选");
+    expect(email.html).toContain("The key development");
+    expect(email.html).toContain('href="https://example.com/news"');
+    expect(email.html).not.toContain("/api/r?");
+    expect(recordDigestSent).toHaveBeenCalledWith(sub.userId, ["a1"], 1);
   });
 
-  it("logs a failed send and does NOT record articles as sent", async () => {
-    vi.mocked(sendDailyDigest).mockRejectedValue(new Error("smtp down"));
-    const run = processDailyDigests();
-    await vi.advanceTimersByTimeAsync(60_000); // burn through retry backoff
-    await run;
+  it("only covers the latest closed week after downtime and honors signed click preferences", async () => {
+    vi.setSystemTime(new Date("2026-12-28T11:37:00+08:00"));
+    vi.stubEnv("ENCRYPTION_KEY", Buffer.alloc(32, 1).toString("base64"));
+    vi.mocked(claimWeeklyDigest).mockResolvedValue({
+      markReadOnClick: false,
+      autoSaveOnClick: true,
+    });
+    await processWeeklyDigests();
+    expect(getArticlesForEmail).toHaveBeenCalledExactlyOnceWith(sub.userId, cutoff);
+    expect(vi.mocked(sendDigest).mock.calls[0][0].html).toContain(
+      "https://app.example.com/api/r?t=",
+    );
+  });
+
+  it("skips an empty issue without sending or logging a success", async () => {
+    vi.mocked(getArticlesForEmail).mockResolvedValue([]);
+    await processWeeklyDigests();
+    expect(sendDigest).not.toHaveBeenCalled();
+    expect(recordDigestSent).not.toHaveBeenCalled();
+    expect(logDigestSendWithArticles).not.toHaveBeenCalled();
+  });
+
+  it("does not send a second copy if a concurrent tick already claimed this issue", async () => {
+    vi.mocked(claimWeeklyDigest).mockResolvedValueOnce(undefined);
+    await processWeeklyDigests();
+    expect(sendDigest).not.toHaveBeenCalled();
+    expect(recordDigestSent).not.toHaveBeenCalled();
+  });
+
+  it("logs an SMTP failure without sending a second copy or marking the article delivered", async () => {
+    vi.mocked(sendDigest).mockRejectedValue(new Error("smtp down"));
+    await processWeeklyDigests();
+    expect(sendDigest).toHaveBeenCalledTimes(1);
     expect(recordDigestSent).not.toHaveBeenCalled();
     expect(logDigestSendWithArticles).toHaveBeenCalledWith(
       "user-1",
@@ -108,26 +121,5 @@ describe("processDailyDigests orchestration", () => {
       "failed",
       "smtp down",
     );
-  });
-
-  it("postponed gate: no send, no logs, later windows not attempted", async () => {
-    // Two missed triggers: 11:00 and 12:00.
-    vi.mocked(getLastDigestSentDate).mockResolvedValue(new Date(2026, 5, 10, 10, 29, 0));
-    vi.mocked(ensureArticlesTagged).mockResolvedValue({
-      status: "postponed",
-      reason: "tagging incomplete: rate-limited",
-    });
-    await processDailyDigests();
-    expect(sendDailyDigest).not.toHaveBeenCalled();
-    expect(recordDigestSent).not.toHaveBeenCalled();
-    expect(logDigestSendWithArticles).not.toHaveBeenCalled();
-    expect(getArticlesForEmail).toHaveBeenCalledTimes(1); // only first window tried
-  });
-
-  it("re-fetches articles when the gate tagged inline", async () => {
-    vi.mocked(ensureArticlesTagged).mockResolvedValue({ status: "ready", retagged: true });
-    await processDailyDigests();
-    expect(getArticlesForEmail).toHaveBeenCalledTimes(2);
-    expect(sendDailyDigest).toHaveBeenCalledTimes(1);
   });
 });

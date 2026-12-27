@@ -75,7 +75,7 @@ export function feedback(state: RadarState, key: string, action: Feedback, at: n
       for (const item of batch.items) if (item.key === key) item.opened = true;
     }
   } else if (action === "dismiss") {
-    state.dismissed = [...state.dismissed.slice(-199), { key, seen, at }];
+    state.dismissed.push({ key, seen, at });
     state.stories = state.stories.filter((item) => item !== story);
   } else {
     state.reduced = state.reduced.filter((topic) => topic !== card.topic);

@@ -82,10 +82,10 @@ internal class RadarModel(private val api: ApiClient, private val batch: String?
         val current = feed ?: return
         feed = current.copy(cards = current.cards.mapNotNull {
             when {
-                it.key != card.key -> it
-                action == "dismiss" -> null
-                action == "open" -> it.copy(opened = true)
-                else -> it.copy(reduced = action == "reduce")
+                action == "dismiss" && it.key == card.key -> null
+                action == "open" && it.key == card.key -> it.copy(opened = true)
+                it.topic == card.topic && (action == "reduce" || action == "restore") -> it.copy(reduced = action == "reduce")
+                else -> it
             }
         })
     }
@@ -127,7 +127,7 @@ fun RadarScreen(graph: Graph, batch: String?, onBack: () -> Unit) {
                         if (expanded) RadarDetails(card)
                         Row {
                             TextButton({ scope.launch { model.feedback(card, if (card.reduced) "restore" else "reduce") } }, enabled = !model.busy) {
-                                Text(if (card.reduced) "恢复推荐" else "减少推荐")
+                                Text(if (card.reduced) "恢复推荐" else "不感兴趣")
                             }
                             TextButton({ scope.launch { model.feedback(card, "dismiss") } }, enabled = !model.busy) { Text("不再显示") }
                         }
@@ -139,7 +139,7 @@ fun RadarScreen(graph: Graph, batch: String?, onBack: () -> Unit) {
                     Note(recommendation.reason)
                 }
             }
-            item { ActionRow("在网页管理兴趣和设备偏好") { context.openWeb("${graph.preferences.serverUrl}/settings") } }
+            item { ActionRow("在网页管理兴趣") { context.openWeb("${graph.preferences.serverUrl}/settings") } }
         }
     }
 }

@@ -24,18 +24,15 @@ import { SectionErrorState, SectionLoadingState } from "@/components/settings/se
 import { ChannelEditorDialog } from "@/components/settings/channel-editor-dialog";
 import { CHANNEL_TYPE_MAP } from "@/components/settings/channel-schema";
 import type { NotificationChannelDto } from "@/components/settings/types";
-import {
-  ensureServiceWorkerReady,
-  getCurrentPushSubscription,
-  isPushSupported,
-  serializePushSubscription,
-  urlBase64ToUint8Array,
-} from "@/lib/push/client";
+import { getCurrentPushSubscription, isPushSupported } from "@/lib/push/client";
 import { ApiError, apiFetch } from "@/lib/query/api";
 import { queryKeys } from "@/lib/query/keys";
-import { RadarDevices, radarDevicesKey } from "./radar-devices";
-
-const BROWSER_PUSH_KEY = ["push", "browser-subscription"] as const;
+import {
+  notificationChannels,
+  refreshDelivery,
+  registerBrowserPush,
+} from "@/lib/query/notifications";
+import { RadarDevices } from "./radar-devices";
 const emptySubscribe = () => () => {};
 
 export function NotificationsSection() {
@@ -51,13 +48,10 @@ export function NotificationsSection() {
   );
   const pushSupported = isClient && isPushSupported();
 
-  const channelsQuery = useQuery({
-    queryKey: queryKeys.notificationChannels.all,
-    queryFn: () => apiFetch<NotificationChannelDto[]>("/api/notification-channels"),
-  });
+  const channelsQuery = useQuery(notificationChannels);
 
   const browserPushQuery = useQuery({
-    queryKey: BROWSER_PUSH_KEY,
+    queryKey: queryKeys.push.subscription(),
     queryFn: getCurrentPushSubscription,
     enabled: pushSupported,
     staleTime: 0,
@@ -74,6 +68,7 @@ export function NotificationsSection() {
         queryKeys.notificationChannels.all,
         (prev) => prev?.map((c) => (c.id === updated.id ? updated : c)),
       );
+      refreshDelivery(queryClient);
     },
     onError: (err) => {
       toast.error(err instanceof Error ? err.message : "切换渠道状态失败");
@@ -88,6 +83,7 @@ export function NotificationsSection() {
         queryKeys.notificationChannels.all,
         (prev) => prev?.filter((c) => c.id !== id),
       );
+      refreshDelivery(queryClient);
       toast.success("通知渠道已删除");
     },
     onError: (err) => {
@@ -109,43 +105,10 @@ export function NotificationsSection() {
   });
 
   const enableBrowserPushMutation = useMutation({
-    mutationFn: async () => {
-      if (!isPushSupported()) {
-        throw new Error("当前浏览器不支持通知");
-      }
-
-      const { publicKey } = await queryClient.fetchQuery({
-        queryKey: queryKeys.push.vapidKey(),
-        queryFn: () => apiFetch<{ publicKey: string }>("/api/push/vapid-public-key"),
-        retry: false,
-      });
-
-      const permission = await Notification.requestPermission();
-      if (permission !== "granted") {
-        throw new Error("浏览器未授予通知权限，请在浏览器站点设置中允许通知");
-      }
-
-      const registration = await ensureServiceWorkerReady();
-      const existing = await registration.pushManager.getSubscription();
-      const subscription =
-        existing ??
-        (await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(publicKey),
-        }));
-
-      const serialized = serializePushSubscription(subscription);
-      await apiFetch<{ id: string }>("/api/push/subscriptions", {
-        method: "POST",
-        json: serialized,
-      });
-      return subscription;
-    },
-    onSuccess: (subscription) => {
+    mutationFn: () => registerBrowserPush(queryClient),
+    onSuccess: () => {
       setVapidMissingHelp(false);
-      queryClient.setQueryData(BROWSER_PUSH_KEY, subscription);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.notificationChannels.all });
-      void queryClient.invalidateQueries({ queryKey: radarDevicesKey });
+      refreshDelivery(queryClient);
       toast.success("已在此设备启用浏览器推送");
     },
     onError: (err) => {
@@ -169,8 +132,9 @@ export function NotificationsSection() {
       });
     },
     onSuccess: () => {
-      queryClient.setQueryData(BROWSER_PUSH_KEY, null);
-      void queryClient.invalidateQueries({ queryKey: radarDevicesKey });
+      queryClient.setQueryData(queryKeys.push.subscription(), null);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.push.devices() });
+      refreshDelivery(queryClient);
       toast.success("已停用此设备的浏览器推送");
     },
     onError: (err) => {
@@ -308,7 +272,7 @@ export function NotificationsSection() {
             <div className="rounded-lg border border-dashed border-border p-6 text-center space-y-2">
               <p className="text-sm font-medium">还没有配置通知渠道</p>
               <p className="text-xs text-muted-foreground">
-                添加通知渠道后，即可在「规则」中将重要文章或热榜动态实时推送到你的设备。
+                添加通知渠道后，即可在「兴趣推送」中接收热点和行情即时提醒。
               </p>
             </div>
           ) : (

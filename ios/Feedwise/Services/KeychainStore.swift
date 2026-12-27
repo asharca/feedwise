@@ -159,7 +159,6 @@ enum AppPreferences {
     private static let articleHorizonKey = "feedwise.articleHorizon"
     private static let userKey = "feedwise.currentUser"
     private static let fontSizeKey = "feedwise.readerFontSize"
-    private static let localHotPushEnabledKey = "feedwise.localHotPushEnabled"
     private static let apnsTokenKey = "feedwise.apnsTokenHex"
 
     static func normalizeServerURL(_ raw: String) -> String {
@@ -242,11 +241,6 @@ enum AppPreferences {
             defaults.set(newValue.lineHeight, forKey: "feedwise.readerLineHeight")
             defaults.set(newValue.contentWidth, forKey: "feedwise.readerContentWidth")
         }
-    }
-
-    static var localHotPushEnabled: Bool {
-        get { UserDefaults.standard.bool(forKey: localHotPushEnabledKey) }
-        set { UserDefaults.standard.set(newValue, forKey: localHotPushEnabledKey) }
     }
 
     static var savedApnsTokenHex: String? {

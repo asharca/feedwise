@@ -2,10 +2,9 @@ import { and, eq, exists, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { apnsDevices, pushSubscriptions, users } from "@/lib/db/schema";
 import { apnsConfigStatus } from "@/lib/notify/channels/apns";
-import { allows, preferences, type Slot } from "@/lib/notify/radar-targets";
+import { allows, preferences } from "@/lib/notify/radar-targets";
 import { vapidDetails } from "@/lib/notify/vapid";
 import { listChannels } from "./notification-channels";
-import { readRadarRule } from "./radar";
 
 type Platform = "android" | "ios" | "mac";
 
@@ -38,7 +37,7 @@ async function webDevices(userId: string) {
       id,
       name: native ? "Feedwise Android" : os ? `${browser} · ${os}` : browser,
       type: "webpush" as const,
-      platform: native || os === "Android" ? "android" : "web",
+      platform: native ? "android" : "web",
     };
   });
 }
@@ -49,26 +48,26 @@ export async function listRadarDevices(userId: string): Promise<RadarDevice[]> {
     webDevices(userId),
     preferences(userId),
   ]);
-  return [...apple, ...web].map(({ id, name, type }) => ({
+  return [...apple, ...web].map(({ id, name, type, platform }) => ({
+    platform,
     id,
     name,
     type,
     instant: allows(prefs, id, "instant"),
-    brief: allows(prefs, id, "morning"),
   }));
 }
 
 export interface RadarDevice {
+  platform: string;
   id: string;
   name: string;
   type: "webpush" | "apns";
   instant: boolean;
-  brief: boolean;
 }
 export interface DeviceChange {
   id: string;
   type: RadarDevice["type"];
-  kind: "instant" | "brief";
+  kind: "instant";
   enabled: boolean;
 }
 
@@ -93,19 +92,18 @@ export async function updateRadarDevice(userId: string, { id, type, kind, enable
   return Boolean(row);
 }
 
-/** A muted registration also suppresses local fallback. Clients identify only their platform. */
-export async function hasRemote(userId: string, platform: Platform, slot: Slot): Promise<boolean> {
-  const android = platform === "android";
-  const devices = await (android ? webDevices(userId) : appleDevices(userId));
-  const matches = devices.filter((device) => device.platform === platform);
-  if (!matches.length) return false;
-  const prefs = await preferences(userId);
-  if (matches.some(({ id }) => !allows(prefs, id, slot))) return true;
-  if (android ? !vapidDetails() : !apnsConfigStatus().configured) return false;
-  const rule = await readRadarRule(userId);
-  if (!rule?.channelIds.length) return false;
-  const type = android ? "webpush" : "apns";
-  return (await listChannels(userId)).some(
-    (channel) => channel.enabled && channel.type === type && rule.channelIds.includes(channel.id),
-  );
+export async function instantChannels(userId: string, platform: Platform | "web") {
+  const [channels, devices] = await Promise.all([listChannels(userId), listRadarDevices(userId)]);
+  const type = platform === "ios" || platform === "mac" ? "apns" : "webpush";
+  const configured = type === "apns" ? apnsConfigStatus().configured : !!vapidDetails();
+  const enabled = channels.filter((channel) => channel.enabled);
+  const native =
+    configured &&
+    devices.some((item) => item.type === type && item.instant && item.platform === platform)
+      ? enabled.find((channel) => channel.type === type)
+      : undefined;
+  return {
+    native,
+    others: enabled.filter((channel) => channel.type !== "apns" && channel.type !== "webpush"),
+  };
 }

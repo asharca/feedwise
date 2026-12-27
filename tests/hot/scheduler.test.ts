@@ -23,9 +23,9 @@ beforeEach(() => {
 });
 
 describe("hot scheduling", () => {
-  it("queues every configured source initially and requests clustering", async () => {
+  it("only queues fetches until new data arrives", async () => {
     expect(await scheduleHotRefreshes(now)).toBe(HOT_SOURCES.length);
-    expect(enqueueHotTrends).toHaveBeenCalledOnce();
+    expect(enqueueHotTrends).not.toHaveBeenCalled();
     expect(vi.mocked(enqueueHotFetch).mock.calls.map(([key]) => key)).toEqual(
       HOT_SOURCES.map((source) => source.key),
     );

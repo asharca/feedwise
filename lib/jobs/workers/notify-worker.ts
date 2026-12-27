@@ -12,17 +12,12 @@ export function startNotifyWorker(): Worker {
     NOTIFY_QUEUE,
     async (job) => {
       const { channelId, userId, message } = job.data;
+      if (message.radarSlot && message.radarSlot !== "instant") return;
       const channel = await getChannel(userId, channelId);
       if (!channel?.enabled) return;
       if (job.data.radarBatch) {
-        const [rule, { state, settings }] = await Promise.all([
-          readRadarRule(userId),
-          readRadar(userId),
-        ]);
-        if (
-          !rule?.channelIds.includes(channelId) ||
-          !canDeliver(settings, state, job.data.radarBatch, new Date())
-        )
+        const [rule, { state }] = await Promise.all([readRadarRule(userId), readRadar(userId)]);
+        if (!rule?.channelIds.includes(channelId) || !canDeliver(state, job.data.radarBatch))
           return;
       }
       try {

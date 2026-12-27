@@ -52,7 +52,7 @@ struct RadarView: View {
             .toolbar {
                 ToolbarItem(placement: .navigation) {
                     Button {
-                        DeepLinkRouter.shared.hotDestination = .boards(source: nil, url: nil, rules: false)
+                        DeepLinkRouter.shared.hotDestination = .boards(source: nil, url: nil, notifications: false)
                     } label: {
                         Label("返回热榜", systemImage: "chevron.backward")
                     }
@@ -127,7 +127,7 @@ struct RadarView: View {
                 Task { await model.send(card.reduced ? .restore : .reduce, for: card) }
             }
             Spacer()
-            Button("忽略事件", role: .destructive) { Task { await model.send(.dismiss, for: card) } }
+            Button("不感兴趣", role: .destructive) { Task { await model.send(.dismiss, for: card) } }
         }
         .buttonStyle(.borderless)
         .disabled(model.saving)

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Bell, ExternalLink, RefreshCw, Trash2 } from "lucide-react";
+import { ExternalLink, RefreshCw, Star, Trash2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -13,25 +13,20 @@ import { Segmented } from "@/components/ui/segmented";
 import { SelectField } from "@/components/ui/select";
 import { Input } from "@/components/motion/input";
 import { Button } from "@/components/motion/button";
-import { Switch } from "@/components/motion/switch";
 import {
-  useCreateMarketAlert,
-  useDeleteMarketAlert,
+  useChangeMarketInterest,
   useIngestQuote,
-  useMarketAlerts,
   useMarketHistory,
-  useNotificationChannels,
+  useMarketInterest,
   useRefreshMarket,
   useRemoveMarketAsset,
-  useToggleMarketAlert,
 } from "@/lib/hooks/use-market";
 import { useRecordVisit } from "@/lib/hooks/use-record-visit";
 import type { AssetOverviewDto } from "@/lib/market/overview";
-import type { MarketAlertKind, MarketCurrency, MarketRegion } from "@/lib/db/schema-types";
+import type { MarketCurrency, MarketRegion } from "@/lib/db/schema-types";
 import { toast } from "@/lib/toast";
 import { InteractivePriceChart } from "./interactive-price-chart";
 import {
-  ALERT_KIND_LABELS,
   CATEGORY_LABELS,
   type DisplayCurrency,
   formatPct,
@@ -50,9 +45,8 @@ const rangeOptions: Array<{ value: "24h" | "7d" | "30d" | "90d"; label: string }
   { value: "90d", label: "90天" },
 ];
 
-const tabOptions: Array<{ value: "chart" | "alerts" | "manual"; label: string }> = [
+const tabOptions: Array<{ value: "chart" | "manual"; label: string }> = [
   { value: "chart", label: "走势与对比" },
-  { value: "alerts", label: "到价提醒" },
   { value: "manual", label: "手动录入" },
 ];
 
@@ -63,7 +57,7 @@ interface MarketDetailDialogProps {
 }
 
 export function MarketDetailDialog({ asset, displayCurrency, onClose }: MarketDetailDialogProps) {
-  const [tab, setTab] = useState<"chart" | "alerts" | "manual">("chart");
+  const [tab, setTab] = useState<"chart" | "manual">("chart");
   const [range, setRange] = useState<"24h" | "7d" | "30d" | "90d">("30d");
   const [chartMode, setChartMode] = useState<"price" | "pct">("price");
 
@@ -72,29 +66,13 @@ export function MarketDetailDialog({ asset, displayCurrency, onClose }: MarketDe
   const [manualRegion, setManualRegion] = useState<MarketRegion>("cn");
   const [manualCurrency, setManualCurrency] = useState<MarketCurrency>("CNY");
 
-  // Alert creation state
-  const [alertKind, setAlertKind] = useState<MarketAlertKind>("price_below");
-  const [alertThreshold, setAlertThreshold] = useState("");
-  const [alertCurrency, setAlertCurrency] = useState<MarketCurrency>("CNY");
-  const [alertRegion, setAlertRegion] = useState<string>("all");
-  const [alertChannelId, setAlertChannelId] = useState("");
-
   const history = useMarketHistory(asset?.slug ?? null, range);
   useRecordVisit("marketAsset", asset?.slug);
-  const alertsQuery = useMarketAlerts();
-  const channelsQuery = useNotificationChannels();
+  const { data: interest, error: interestError, refetch } = useMarketInterest(asset?.slug ?? null);
+  const feedback = useChangeMarketInterest();
   const refreshMutation = useRefreshMarket();
   const ingestMutation = useIngestQuote();
-  const createAlertMutation = useCreateMarketAlert();
-  const toggleAlertMutation = useToggleMarketAlert();
-  const deleteAlertMutation = useDeleteMarketAlert();
   const removeAssetMutation = useRemoveMarketAsset();
-
-  const assetAlerts = (alertsQuery.data ?? []).filter(
-    (a) => a.assetSlug === asset?.slug && (a.enabled || !a.auto),
-  );
-  const channels = channelsQuery.data ?? [];
-  const selectedChannelId = alertChannelId || channels[0]?.id || "";
   const isFx = asset ? isFxAssetSlug(asset.slug) : false;
 
   const handleManualSubmit = (e: React.FormEvent) => {
@@ -119,32 +97,11 @@ export function MarketDetailDialog({ asset, displayCurrency, onClose }: MarketDe
     );
   };
 
-  const handleCreateAlert = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleFeedback = (action: "follow" | "unfollow" | "dismiss" | "restore") => {
     if (!asset) return;
-    const threshold = Number.parseFloat(alertThreshold);
-    if (!Number.isFinite(threshold)) return;
-    if (!selectedChannelId) {
-      toast.error("请先在设置中配置至少一个通知渠道");
-      return;
-    }
-    createAlertMutation.mutate(
-      {
-        assetSlug: asset.slug,
-        region: alertRegion === "all" ? null : (alertRegion as MarketRegion),
-        kind: alertKind,
-        threshold,
-        currency: alertCurrency,
-        channelIds: [selectedChannelId],
-        cooldownMinutes: 360,
-      },
-      {
-        onSuccess: () => {
-          setAlertThreshold("");
-          toast.success("已创建到价提醒");
-        },
-        onError: (err) => toast.error(`创建失败：${err.message}`),
-      },
+    feedback.mutate(
+      { slug: asset.slug, action },
+      { onError: (err) => toast.error(`保存失败：${err.message}`) },
     );
   };
 
@@ -187,7 +144,6 @@ export function MarketDetailDialog({ asset, displayCurrency, onClose }: MarketDe
                     {asset.cnUsSpreadPct != null
                       ? ` · 国内外价差 ${formatPct(asset.cnUsSpreadPct)}`
                       : ""}
-                    {assetAlerts.length > 0 ? ` · ${assetAlerts.length} 条提醒` : ""}
                   </DialogDescription>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
@@ -219,6 +175,53 @@ export function MarketDetailDialog({ asset, displayCurrency, onClose }: MarketDe
                 </div>
               </div>
             </DialogHeader>
+
+            {interest && (
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                {interest.excluded ? (
+                  <>
+                    <span>已不再推送这个标的的行情</span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={feedback.isPending}
+                      onClick={() => handleFeedback("restore")}
+                    >
+                      恢复推荐
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={feedback.isPending}
+                      aria-pressed={interest.followed}
+                      onClick={() => handleFeedback(interest.followed ? "unfollow" : "follow")}
+                    >
+                      <Star
+                        className={`mr-1 size-3.5 ${interest.followed ? "fill-current" : ""}`}
+                      />
+                      {interest.followed ? "取消关注" : "关注标的"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={feedback.isPending}
+                      onClick={() => handleFeedback("dismiss")}
+                    >
+                      不感兴趣
+                    </Button>
+                    <span>开启即时提醒后，关注或常看的标的有明显涨跌时会通知你。</span>
+                  </>
+                )}
+              </div>
+            )}
+            {interestError && (
+              <button type="button" onClick={() => refetch()} className="text-xs">
+                无法读取关注状态，点击重试
+              </button>
+            )}
 
             <Segmented value={tab} options={tabOptions} onChange={setTab} aria-label="详情标签" />
 
@@ -325,157 +328,6 @@ export function MarketDetailDialog({ asset, displayCurrency, onClose }: MarketDe
               </div>
             )}
 
-            {tab === "alerts" && (
-              <div className="space-y-4">
-                {assetAlerts.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-border/70 p-6 text-center text-xs text-muted-foreground">
-                    <Bell className="mx-auto mb-2 size-5 opacity-40" />
-                    当前标的尚未配置到价提醒
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {assetAlerts.map((alert) => (
-                      <div
-                        key={alert.id}
-                        className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-card px-3.5 py-2.5 text-xs"
-                      >
-                        <div className="min-w-0">
-                          <div className="font-medium">
-                            {ALERT_KIND_LABELS[alert.kind]}{" "}
-                            <span className="tabular-nums font-semibold">
-                              {alert.kind.startsWith("pct_") ||
-                              alert.kind === "msrp_premium_below" ||
-                              alert.kind === "cn_us_spread_above"
-                                ? `${alert.threshold}%`
-                                : `${alert.currency} ${alert.threshold}`}
-                            </span>
-                          </div>
-                          <div className="mt-0.5 text-[11px] text-muted-foreground">
-                            {alert.region ? regionBadgeLabel(alert.region) : "任意地区"} · 冷却{" "}
-                            {alert.cooldownMinutes} 分钟
-                            {alert.lastTriggeredAt
-                              ? ` · 上次触发 ${formatRelativeTime(alert.lastTriggeredAt)}`
-                              : ""}
-                          </div>
-                        </div>
-                        {alert.auto ? (
-                          <span className="shrink-0 text-[11px] text-muted-foreground">
-                            自动生成 · 在「设置 → 规则」中管理
-                          </span>
-                        ) : (
-                          <div className="flex shrink-0 items-center gap-3">
-                            <Switch
-                              checked={alert.enabled}
-                              onCheckedChange={(enabled) =>
-                                toggleAlertMutation.mutate({ id: alert.id, enabled })
-                              }
-                              ariaLabel="切换提醒开关"
-                            />
-                            <button
-                              type="button"
-                              onClick={() =>
-                                deleteAlertMutation.mutate(alert.id, {
-                                  onSuccess: () => toast.success("已删除提醒"),
-                                })
-                              }
-                              className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-rose-500"
-                              aria-label="删除提醒"
-                            >
-                              <Trash2 className="size-3.5" />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                <form
-                  onSubmit={handleCreateAlert}
-                  className="space-y-3 rounded-xl border bg-muted/30 p-3.5"
-                >
-                  <div className="text-xs font-medium">新建到价 / 涨跌提醒</div>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <SelectField
-                      aria-label="告警条件"
-                      value={alertKind}
-                      onChange={(e) => setAlertKind(e.target.value as MarketAlertKind)}
-                    >
-                      {(Object.keys(ALERT_KIND_LABELS) as MarketAlertKind[]).map((k) => (
-                        <option key={k} value={k}>
-                          {ALERT_KIND_LABELS[k]}
-                        </option>
-                      ))}
-                    </SelectField>
-                    <Input
-                      type="number"
-                      step="any"
-                      placeholder={
-                        alertKind.startsWith("pct_") ||
-                        alertKind.includes("spread") ||
-                        alertKind.includes("msrp")
-                          ? "输入百分比（如 5）"
-                          : "输入目标价格"
-                      }
-                      aria-label="阈值"
-                      value={alertThreshold}
-                      onChange={(val) => setAlertThreshold(val)}
-                      classNames={{ field: "h-10 rounded-lg bg-background", input: "text-xs" }}
-                      required
-                    />
-                    <SelectField
-                      aria-label="币种"
-                      value={alertCurrency}
-                      onChange={(e) => setAlertCurrency(e.target.value as MarketCurrency)}
-                    >
-                      <option value="CNY">CNY (¥)</option>
-                      <option value="USD">USD ($)</option>
-                      <option value="JPY">JPY (¥)</option>
-                      <option value="HKD">HKD (HK$)</option>
-                    </SelectField>
-                    <SelectField
-                      aria-label="监控地区"
-                      value={alertRegion}
-                      onChange={(e) => setAlertRegion(e.target.value)}
-                    >
-                      <option value="all">任意地区</option>
-                      <option value="cn">国内 (CN)</option>
-                      <option value="us">美国 (US)</option>
-                      <option value="jp">日本 (JP)</option>
-                      <option value="hk">港股 (HK)</option>
-                      <option value="global">全球</option>
-                    </SelectField>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <SelectField
-                      aria-label="通知渠道"
-                      value={selectedChannelId}
-                      onChange={(e) => setAlertChannelId(e.target.value)}
-                      className="min-w-[180px] flex-1"
-                    >
-                      {channels.length === 0 ? (
-                        <option value="">暂无通知渠道（请前往设置添加）</option>
-                      ) : (
-                        channels.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name} ({c.type})
-                          </option>
-                        ))
-                      )}
-                    </SelectField>
-                    <Button
-                      type="submit"
-                      size="sm"
-                      disabled={createAlertMutation.isPending || channels.length === 0}
-                    >
-                      {createAlertMutation.isPending ? "创建中…" : "添加提醒"}
-                    </Button>
-                  </div>
-                </form>
-              </div>
-            )}
-
             {tab === "manual" && (
               <form
                 onSubmit={handleManualSubmit}
@@ -483,7 +335,7 @@ export function MarketDetailDialog({ asset, displayCurrency, onClose }: MarketDe
               >
                 <div className="text-xs font-medium">补充 / 录入实时报价</div>
                 <p className="text-[11px] text-muted-foreground">
-                  录入的报价将作为 Webhook / 手动数据源持久化，并立即参与 24H/7D 与到价提醒计算。
+                  录入的报价会保存在手动数据源中，参与涨跌幅计算。
                 </p>
                 <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-4">
                   <SelectField

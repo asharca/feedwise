@@ -10,78 +10,61 @@ import {
   Section,
   Text,
 } from "@react-email/components";
-import type { DigestArticle, OrganizedDigest, TopHeadline, TopicGroup } from "@/lib/digest/types";
+import type { DigestArticle, OrganizedDigest } from "@/lib/digest/types";
+import { WEEK_MS } from "@/lib/digest/weekly";
 import { briefText } from "@/lib/email/brief";
 import { emailFont, emailTheme } from "@/lib/email/theme";
 
 export type LinkFn = (article: DigestArticle) => string;
 const defaultLink: LinkFn = (a) => a.url ?? "";
 
-function fmtDate(d: Date | null): string {
-  if (!d) return "";
-  return d.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
+const formatDate = new Intl.DateTimeFormat("zh-CN", {
+  timeZone: "Asia/Shanghai",
+  month: "long",
+  day: "numeric",
+});
 
 interface DigestEmailProps {
   digest: OrganizedDigest;
   buildLink?: LinkFn;
 }
 
-/**
- * Clustered digest email. Designed with `@react-email/components` so the
- * markup is email-client-safe (tables under the hood, inlined CSS via the
- * render() call) while reading like normal React on the app side.
- */
 export function DigestEmail({ digest, buildLink = defaultLink }: DigestEmailProps) {
-  const dateStr = digest.date.toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-  });
+  const start = formatDate.format(digest.date.getTime() - WEEK_MS);
+  const end = formatDate.format(digest.date);
+  const heading = `${start}至${end} · ${digest.articleIds.length} 篇订阅重点`;
 
   return (
-    <Html lang="en">
+    <Html lang="zh-CN">
       <Head />
-      <Preview>
-        {`Feedwise · ${dateStr} · ${digest.totalArticles} article${digest.totalArticles === 1 ? "" : "s"}`}
-      </Preview>
+      <Preview>{`Feedwise 每周精选 · ${heading}`}</Preview>
       <Body style={styles.body}>
         <Container style={styles.container}>
           <Section style={styles.header}>
             <Heading as="h1" style={styles.h1}>
-              Feedwise Digest
+              Feedwise 每周精选
             </Heading>
-            <Text style={styles.headerMeta}>
-              {dateStr} · {digest.totalArticles} article{digest.totalArticles === 1 ? "" : "s"} ·{" "}
-              {digest.topicCount} topic
-              {digest.topicCount === 1 ? "" : "s"}
-            </Text>
+            <Text style={styles.headerMeta}>{heading}</Text>
           </Section>
 
           <Section style={styles.body2}>
-            {digest.topHeadlines.length > 0 && (
-              <>
-                <Text style={styles.sectionLabel}>TOP STORIES</Text>
-                {digest.topHeadlines.map((h, i) => (
-                  <HeadlineRow key={i} index={i} headline={h} link={buildLink} />
+            {digest.groups.map(({ label, articles }) => (
+              <Section key={label}>
+                <Heading as="h2" style={styles.h2}>
+                  {label} <span style={styles.h2Count}>（{articles.length}）</span>
+                </Heading>
+                {articles.map((article) => (
+                  <ArticleItem key={article.id} article={article} link={buildLink} />
                 ))}
-              </>
-            )}
-
-            {digest.topicGroups.map((g) => (
-              <TopicSection key={g.topic} group={g} link={buildLink} />
+              </Section>
             ))}
-
-            <Ungrouped articles={digest.ungrouped} link={buildLink} />
           </Section>
 
           <Hr style={styles.hr} />
           <Section style={styles.footer}>
-            <Text style={styles.footerText}>Feedwise daily digest.</Text>
+            <Text style={styles.footerText}>
+              可在 Feedwise 的邮件摘要设置中调整订阅范围或关闭周报。
+            </Text>
           </Section>
         </Container>
       </Body>
@@ -89,79 +72,17 @@ export function DigestEmail({ digest, buildLink = defaultLink }: DigestEmailProp
   );
 }
 
-function HeadlineRow({
-  index,
-  headline,
-  link,
-}: {
-  index: number;
-  headline: TopHeadline;
-  link: LinkFn;
-}) {
-  return (
-    <Text style={styles.headlineRow}>
-      <span style={styles.headlineNumber}>({index + 1})</span>{" "}
-      <Link href={link(headline.primaryArticle)} style={styles.headlineLink}>
-        {headline.cluster.headline}
-      </Link>{" "}
-      <span style={styles.headlineMeta}>
-        · {headline.cluster.topic} · {headline.sourceCount} source
-        {headline.sourceCount === 1 ? "" : "s"} · ★ {headline.cluster.importance}
-      </span>
-    </Text>
-  );
-}
-
-function TopicSection({ group, link }: { group: TopicGroup; link: LinkFn }) {
-  return (
-    <Section style={styles.group}>
-      <Heading as="h2" style={styles.h2}>
-        {group.topic} <span style={styles.h2Count}>({group.totalCount})</span>
-      </Heading>
-      {group.clusters.map((c, idx) => (
-        <ArticleItem key={idx} article={c.primary} dupCount={c.duplicates.length} link={link} />
-      ))}
-    </Section>
-  );
-}
-
-function Ungrouped({ articles, link }: { articles: DigestArticle[]; link: LinkFn }) {
-  if (articles.length === 0) return null;
-  return (
-    <Section style={styles.group}>
-      <Heading as="h2" style={styles.h2}>
-        More <span style={styles.h2Count}>({articles.length})</span>
-      </Heading>
-      {articles.map((a, idx) => (
-        <ArticleItem key={idx} article={a} dupCount={0} link={link} />
-      ))}
-    </Section>
-  );
-}
-
-function ArticleItem({
-  article,
-  dupCount,
-  link,
-}: {
-  article: DigestArticle;
-  dupCount: number;
-  link: LinkFn;
-}) {
-  // Prefer the LLM-generated summary when the background worker has produced
-  // one; fall back to the (often messy) raw RSS summary otherwise.
-  const brief = briefText(article.aiSummary ?? article.summary, 200);
-  const sources = dupCount > 0 ? ` · ${dupCount + 1} sources` : "";
+function ArticleItem({ article, link }: { article: DigestArticle; link: LinkFn }) {
+  const brief = briefText(article.aiSummary) || briefText(article.summary);
+  const title = briefText(article.title, 90) || brief || "无标题";
+  const date = article.publishedAt ? formatDate.format(article.publishedAt) : "";
   return (
     <Section style={styles.item}>
       <Link href={link(article)} style={styles.itemTitle}>
-        {article.title ?? "(untitled)"}
+        {title}
       </Link>
-      <Text style={styles.itemMeta}>
-        {article.feedTitle} · {fmtDate(article.publishedAt)}
-        {sources}
-      </Text>
-      {brief && <Text style={styles.itemBrief}>{brief}</Text>}
+      <Text style={styles.itemMeta}>{[article.feedTitle, date].filter(Boolean).join(" · ")}</Text>
+      {brief && brief !== title && <Text style={styles.itemBrief}>{brief}</Text>}
     </Section>
   );
 }
@@ -200,35 +121,6 @@ const styles = {
   } as React.CSSProperties,
   body2: {
     padding: "24px 28px",
-  } as React.CSSProperties,
-  sectionLabel: {
-    margin: "0 0 14px 0",
-    fontSize: 12,
-    color: emailTheme.mutedForeground,
-    letterSpacing: "0.08em",
-    fontWeight: 600,
-    textTransform: "uppercase",
-  } as React.CSSProperties,
-  headlineRow: {
-    margin: "0 0 10px 0",
-    fontSize: 14,
-    lineHeight: 1.5,
-  } as React.CSSProperties,
-  headlineNumber: {
-    color: emailTheme.mutedForeground,
-    fontVariantNumeric: "tabular-nums",
-  } as React.CSSProperties,
-  headlineLink: {
-    color: emailTheme.primary,
-    textDecoration: "none",
-    fontWeight: 500,
-  } as React.CSSProperties,
-  headlineMeta: {
-    color: emailTheme.mutedForeground,
-    fontSize: 12,
-  } as React.CSSProperties,
-  group: {
-    marginTop: 24,
   } as React.CSSProperties,
   h2: {
     margin: "0 0 12px 0",

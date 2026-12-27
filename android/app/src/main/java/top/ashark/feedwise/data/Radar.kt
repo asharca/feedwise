@@ -34,6 +34,3 @@ data class RadarReport(val title: String, val source: String, val url: String, v
 
 @Serializable
 data class RadarRecommendation(val title: String, val url: String, val reason: String)
-
-@Serializable
-data class RadarNotification(val id: String, val title: String, val body: String, val deepLink: String)

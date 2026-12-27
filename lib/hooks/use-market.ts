@@ -5,12 +5,10 @@ import { apiFetch } from "@/lib/query/api";
 import { queryKeys } from "@/lib/query/keys";
 import type { AssetOverviewDto } from "@/lib/market/overview";
 import type {
-  MarketAlertKind,
   MarketCategory,
   MarketCurrency,
   MarketProvider,
   MarketRegion,
-  NotificationChannelType,
 } from "@/lib/db/schema-types";
 
 export interface MarketOverviewResponse {
@@ -38,29 +36,9 @@ export interface MarketHistoryResponse {
   }>;
 }
 
-export interface MarketAlertDto {
-  id: string;
-  assetId: string;
-  assetSlug: string;
-  assetName: string;
-  assetCategory: MarketCategory;
-  region: MarketRegion | null;
-  kind: MarketAlertKind;
-  threshold: number;
-  currency: MarketCurrency;
-  channelIds: string[];
-  cooldownMinutes: number;
-  lastTriggeredAt: string | null;
-  enabled: boolean;
-  /** Derived from reading history; managed in settings. */
-  auto: boolean;
-}
-
-export interface NotificationChannelSummary {
-  id: string;
-  type: NotificationChannelType;
-  name: string;
-  enabled: boolean;
+interface MarketInterest {
+  followed: boolean;
+  excluded: boolean;
 }
 
 export function useMarketOverview(category: MarketCategory | "all", region: "all" | "cn" | "intl") {
@@ -87,18 +65,35 @@ export function useMarketHistory(slug: string | null, range: "24h" | "7d" | "30d
   });
 }
 
-export function useMarketAlerts() {
+export function useMarketInterest(slug: string | null) {
   return useQuery({
-    queryKey: queryKeys.market.alerts(),
-    queryFn: ({ signal }) => apiFetch<MarketAlertDto[]>("/api/market/alerts", { signal }),
+    queryKey: queryKeys.market.interest(slug ?? ""),
+    enabled: Boolean(slug),
+    queryFn: ({ signal }) =>
+      apiFetch<MarketInterest>(`/api/market/assets/${encodeURIComponent(slug!)}/interest`, {
+        signal,
+      }),
   });
 }
 
-export function useNotificationChannels() {
-  return useQuery({
-    queryKey: queryKeys.notificationChannels.all,
-    queryFn: ({ signal }) =>
-      apiFetch<NotificationChannelSummary[]>("/api/notification-channels", { signal }),
+export function useChangeMarketInterest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      slug,
+      action,
+    }: {
+      slug: string;
+      action: "follow" | "unfollow" | "dismiss" | "restore";
+    }) =>
+      apiFetch<MarketInterest>(`/api/market/assets/${encodeURIComponent(slug)}/interest`, {
+        method: "POST",
+        json: { action },
+      }),
+    onSuccess: (data, { slug }) => {
+      qc.setQueryData(queryKeys.market.interest(slug), data);
+      void qc.invalidateQueries({ queryKey: queryKeys.settings.interests() });
+    },
   });
 }
 
@@ -174,55 +169,6 @@ export function useRemoveMarketAsset() {
       ),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.market.all });
-    },
-  });
-}
-
-export function useCreateMarketAlert() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (payload: {
-      assetSlug: string;
-      region: MarketRegion | null;
-      kind: MarketAlertKind;
-      threshold: number;
-      currency: MarketCurrency;
-      channelIds: string[];
-      cooldownMinutes: number;
-    }) =>
-      apiFetch("/api/market/alerts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      }),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: queryKeys.market.alerts() });
-    },
-  });
-}
-
-export function useToggleMarketAlert() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) =>
-      apiFetch(`/api/market/alerts/${encodeURIComponent(id)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled }),
-      }),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: queryKeys.market.alerts() });
-    },
-  });
-}
-
-export function useDeleteMarketAlert() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) =>
-      apiFetch(`/api/market/alerts/${encodeURIComponent(id)}`, { method: "DELETE" }),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: queryKeys.market.alerts() });
     },
   });
 }

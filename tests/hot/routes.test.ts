@@ -6,11 +6,9 @@ vi.mock("@/lib/db/queries/hot", () => ({ getHotSourceState: vi.fn() }));
 vi.mock("@/lib/jobs/queue", () => ({ enqueueHotFetch: vi.fn() }));
 vi.mock("@/lib/hot/event-feed", () => ({ getHotEvent: vi.fn(), getHotEvents: vi.fn() }));
 vi.mock("@/lib/db/queries/hot-events", () => ({ followEvent: vi.fn(), unfollowEvent: vi.fn() }));
-vi.mock("@/lib/db/queries/market", () => ({ ownsNotificationChannels: vi.fn() }));
 import { DELETE as unfollow, PUT as follow } from "@/app/api/hot/events/[id]/follow/route";
 import { GET as getEvent } from "@/app/api/hot/events/[id]/route";
 import { followEvent, unfollowEvent } from "@/lib/db/queries/hot-events";
-import { ownsNotificationChannels } from "@/lib/db/queries/market";
 import { getHotEvent } from "@/lib/hot/event-feed";
 import { requireSession } from "@/lib/auth/session";
 import { getHotSourceState } from "@/lib/db/queries/hot";
@@ -124,14 +122,10 @@ describe("event API", () => {
     expect(getHotEvent).toHaveBeenCalledExactlyOnceWith("u1", id);
   });
 
-  it("follows with the caller's own channels only", async () => {
+  it("follows without allowing a legacy client to override the user's instant channels", async () => {
     vi.mocked(followEvent).mockResolvedValue(true);
-    vi.mocked(ownsNotificationChannels).mockResolvedValue(false);
-    expect((await put({ channelIds: [channel] })).status).toBe(400);
-    expect(followEvent).not.toHaveBeenCalled();
-    vi.mocked(ownsNotificationChannels).mockResolvedValue(true);
-    expect((await put({ channelIds: [channel, channel] })).status).toBe(200);
-    expect(followEvent).toHaveBeenCalledExactlyOnceWith("u1", id, [channel]);
+    expect((await put({channelIds:[channel]})).status).toBe(200);
+    expect(followEvent).toHaveBeenCalledExactlyOnceWith("u1",id,[]);
     vi.mocked(followEvent).mockResolvedValue(false);
     expect((await put({ channelIds: [] })).status).toBe(404);
   });

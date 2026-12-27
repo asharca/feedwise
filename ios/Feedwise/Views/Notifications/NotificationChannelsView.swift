@@ -1,5 +1,42 @@
 import SwiftUI
 
+@MainActor
+struct InstantPrompt: View {
+    private let manager = PushNotificationManager.shared
+
+    var body: some View {
+        if manager.instant?.shouldPrompt == true {
+            VStack(alignment: .leading, spacing: 8) {
+                Label("启用即时提醒", systemImage: "bell.badge.fill")
+                    .font(.headline)
+                    .foregroundStyle(Color.accentColor)
+                Text(manager.unavailableReason ?? "关注的热点有新进展、感兴趣的行情有变化时，立即收到通知。")
+                    .font(.subheadline)
+                if let error = manager.errorMessage {
+                    Text(error).foregroundStyle(Color.fwWarning).font(.footnote)
+                }
+                HStack {
+                    Button(manager.isWorking ? "处理中…" : "启用即时提醒") {
+                        Task { await manager.updateInstant(.enable) }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(manager.unavailableReason != nil)
+                    Button("忽略，不再提示") {
+                        Task { await manager.updateInstant(.ignore) }
+                    }
+                    .buttonStyle(.bordered)
+                }
+                .disabled(manager.isWorking)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+            .padding(.horizontal)
+            .padding(.vertical, 6)
+        }
+    }
+}
+
 struct NotificationChannelsView: View {
     let apiClient: APIClient
 
@@ -29,28 +66,42 @@ struct NotificationChannelsView: View {
                 }
             }
 
-            Section("本机通知") {
-                LabeledContent("通知权限", value: pushManager.statusLabel)
-                if pushManager.apnsServerConfigured {
-                    if pushManager.apnsRegistrationError != nil {
-                        Text("无法开启通知，请检查系统通知权限后重试。")
-                            .font(.caption)
-                            .foregroundStyle(Color.fwWarning)
+            Section("即时提醒") {
+                if let status = pushManager.instant {
+                    LabeledContent("热点与行情", value: status.enabled ? "已开启" : "已关闭")
+                    if status.enabled && !status.available {
+                        Text("暂无可用的推送渠道，请检查设备注册和通知渠道。")
+                            .font(.footnote).foregroundStyle(Color.fwWarning)
                     }
-                    Button {
+                    Button(status.enabled ? "关闭即时提醒" : "启用即时提醒") {
                         Task {
-                            await pushManager.requestAuthorizationAndRegister(apiClient: apiClient)
+                            await pushManager.updateInstant(status.enabled ? .disable : .enable)
                             await loadChannels()
                         }
-                    } label: {
-                        Label(pushManager.isWorking ? "正在开启…" : "开启本机推送", systemImage: "bell.badge.fill")
                     }
-                    .disabled(pushManager.isWorking)
-                } else if !isLoading {
-                    Text("本机远程推送暂不可用，可选择其他通知渠道。")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                    .disabled(pushManager.isWorking || (!status.enabled && pushManager.unavailableReason != nil))
+                } else if pushManager.errorMessage == nil {
+                    ProgressView("正在获取提醒状态…")
                 }
+                if let reason = pushManager.unavailableReason {
+                    Text(reason).foregroundStyle(.secondary).font(.footnote)
+                }
+                if let message = pushManager.errorMessage {
+                    Text(message).foregroundStyle(Color.fwWarning).font(.footnote)
+                    Button("重新获取通知状态") { Task { await pushManager.refresh() } }
+                }
+            }
+            Section("本机通知") {
+                LabeledContent("通知权限", value: pushManager.statusLabel)
+                Button {
+                    Task {
+                        await pushManager.registerDevice()
+                        await loadChannels()
+                    }
+                } label: {
+                    Label("注册本机推送", systemImage: "bell.badge.fill")
+                }
+                .disabled(pushManager.isWorking || pushManager.unavailableReason != nil)
             }
             Section {
                 if isLoading && channels.isEmpty {
@@ -82,7 +133,7 @@ struct NotificationChannelsView: View {
             }
         }
         .fwInsetGroupedListStyle()
-        .navigationTitle("通知渠道")
+        .navigationTitle("即时提醒与通知渠道")
         .fwInlineNavigationTitle()
         .toolbar {
             ToolbarItem(placement: .fwTrailing) {
@@ -190,8 +241,7 @@ struct NotificationChannelsView: View {
     }
 
     private func loadAll() async {
-        await pushManager.refreshStatus()
-        await pushManager.refreshServerDevices(apiClient: apiClient)
+        await pushManager.refresh()
         await loadChannels()
     }
 
@@ -216,6 +266,7 @@ struct NotificationChannelsView: View {
             if let idx = channels.firstIndex(where: { $0.id == updated.id }) {
                 channels[idx] = updated
             }
+            await pushManager.refresh()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -226,6 +277,7 @@ struct NotificationChannelsView: View {
         do {
             try await apiClient.deleteNotificationChannel(id: channel.id)
             channels.removeAll { $0.id == channel.id }
+            await pushManager.refresh()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -307,7 +359,7 @@ struct AddChannelSheet: View {
                     }
                 case "apns":
                     Section {
-                        Text("先在设备上开启推送，再在热点推送规则中选择此渠道。")
+                        Text("启用即时提醒时会自动注册本机并配置 Apple 推送渠道。")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }

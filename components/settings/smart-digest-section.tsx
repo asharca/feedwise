@@ -176,7 +176,7 @@ export function SmartDigestSection() {
         <div className="divide-y divide-border">
           <SettingRow
             title="启用智能摘要"
-            description="发送邮件摘要前按主题分组并排序"
+            description="生成文章摘要和重要性评级，每周邮件优先展示重要内容"
             control={
               <Switch
                 checked={enabled}

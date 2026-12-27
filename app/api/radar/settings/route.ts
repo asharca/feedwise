@@ -2,6 +2,8 @@ import { withAuth } from "@/lib/api/with-auth";
 import { changeRadar, readRadar } from "@/lib/db/queries/radar";
 import { getUserLlmConfig } from "@/lib/digest/llm-config";
 import { radarSettings } from "@/lib/radar/types";
+import { enqueueRadar } from "@/lib/jobs/queues/radar";
+import { patchAutoRule } from "@/lib/db/queries/interests";
 
 export const GET = withAuth(async (_, { user }) => {
   const { settings } = await readRadar(user.id);
@@ -16,7 +18,6 @@ export const PUT = withAuth(async (req, { user }) => {
       { status: 400 },
     );
   }
-  if (!settings.ai) settings.instant = false;
   settings.topics = [...new Set(settings.topics)];
   await changeRadar(
     user.id,
@@ -30,5 +31,7 @@ export const PUT = withAuth(async (req, { user }) => {
     },
     settings,
   );
+  await patchAutoRule(user.id, "hot", { enabled: true });
+  await enqueueRadar([user.id]);
   return Response.json({ success: true, data: settings });
 });

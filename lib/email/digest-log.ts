@@ -1,4 +1,5 @@
-import { eq, and, sql, inArray } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
+import { articleIsVisibleTo } from "@/lib/db/queries/articles";
 import { db } from "@/lib/db";
 import {
   emailSentArticles,
@@ -6,29 +7,8 @@ import {
   emailDigestLogArticles,
   articles,
   feeds,
-  articleTags,
-  tags,
 } from "@/lib/db/schema";
-import type { EmailArticle } from "./sender";
-
-export async function logDigestSend(
-  userId: string,
-  articleCount: number,
-  status: "success" | "failed",
-  errorMessage?: string,
-): Promise<string> {
-  return logDigestSendWithArticles(userId, [], articleCount, status, errorMessage);
-}
-
-export async function getLastDigestSentDate(userId: string): Promise<Date | null> {
-  const [row] = await db
-    .select({ sentAt: emailDigestLogs.sentAt })
-    .from(emailDigestLogs)
-    .where(and(eq(emailDigestLogs.userId, userId), eq(emailDigestLogs.status, "success")))
-    .orderBy(sql`${emailDigestLogs.sentAt} desc`)
-    .limit(1);
-  return row?.sentAt ?? null;
-}
+import type { DigestArticle } from "@/lib/digest/types";
 
 export async function getDigestHistory(userId: string, limit: number = 30) {
   return db
@@ -100,9 +80,7 @@ export async function logDigestSendWithArticles(
  * the digest log, and link articles to the log — all in one transaction so a
  * crash can't leave articles marked sent without a corresponding log.
  *
- * Note: the SMTP send itself cannot be in the transaction. If the process
- * dies between send-success and this commit, the next tick re-sends that
- * window — we accept rare duplicate emails over silently lost articles.
+ * The worker has already claimed this weekly issue before contacting SMTP.
  */
 export async function recordDigestSent(
   userId: string,
@@ -130,7 +108,7 @@ export async function recordDigestSent(
   });
 }
 
-export async function getArticlesForLog(logId: string, userId: string): Promise<EmailArticle[]> {
+export async function getArticlesForLog(logId: string, userId: string): Promise<DigestArticle[]> {
   // Defensive ownership check: the join returns no rows if the log is owned
   // by a different user, even if the caller passes a guessed logId.
   const rows = await db
@@ -152,38 +130,7 @@ export async function getArticlesForLog(logId: string, userId: string): Promise<
       emailDigestLogs,
       and(eq(emailDigestLogs.id, emailDigestLogArticles.logId), eq(emailDigestLogs.userId, userId)),
     )
-    .where(eq(emailDigestLogArticles.logId, logId));
+    .where(and(eq(emailDigestLogArticles.logId, logId), articleIsVisibleTo(userId)));
 
-  if (rows.length === 0) return [];
-
-  const articleIds = rows.map((r) => r.id);
-  const tagRows = await db
-    .select({
-      articleId: articleTags.articleId,
-      tagId: tags.id,
-      tagName: tags.name,
-    })
-    .from(articleTags)
-    .innerJoin(tags, eq(articleTags.tagId, tags.id))
-    .where(inArray(articleTags.articleId, articleIds));
-
-  const tagsByArticle = new Map<string, { id: string; name: string }[]>();
-  for (const tr of tagRows) {
-    const list = tagsByArticle.get(tr.articleId) ?? [];
-    list.push({ id: tr.tagId, name: tr.tagName });
-    tagsByArticle.set(tr.articleId, list);
-  }
-
-  return rows.map((row) => ({
-    id: row.id,
-    title: row.title ?? "Untitled",
-    url: row.url ?? "",
-    summary: row.summary,
-    aiSummary: row.aiSummary,
-    importance: row.importance,
-    feedTitle: row.feedTitle,
-    feedId: row.feedId,
-    publishedAt: row.publishedAt,
-    tags: tagsByArticle.get(row.id) ?? [],
-  }));
+  return rows.map((row) => ({ ...row, title: row.title ?? "", url: row.url ?? "" }));
 }

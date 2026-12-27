@@ -21,7 +21,7 @@ export interface PreviewArticle {
   excerpt: string;
   unread: boolean;
   starred: boolean;
-  ruleBadge?: string;
+  badge?: string;
   aiSummary: string;
   tags: string[];
   paragraphs: string[];
@@ -58,7 +58,7 @@ export const PREVIEW_ARTICLES: PreviewArticle[] = [
     excerpt: "通过生成列与 CJK bigram 切分函数，把百万级文章的中文搜索查询延迟控制在 15ms 以内。",
     unread: true,
     starred: true,
-    ruleBadge: "规则命中 · 已推送 Telegram",
+    badge: "兴趣推荐 · 已推送 Telegram",
     aiSummary:
       "文章拆解了在 PostgreSQL 中利用生成列与 GIN 索引实现中文双字切分检索的方案：无需额外维护 Elasticsearch 集群，支持短语顺序匹配与排除词语法，适合中小型自托管信息库。",
     tags: ["PostgreSQL", "中文搜索", "架构"],
@@ -77,7 +77,7 @@ export const PREVIEW_ARTICLES: PreviewArticle[] = [
     excerpt: "由 CSS 选择器自动提取列表并抓取正文，通过 ETag 条件请求避免重复下载。",
     unread: true,
     starred: false,
-    ruleBadge: "HTML 抓取 · 已提取全文",
+    badge: "HTML 抓取 · 已提取全文",
     aiSummary:
       "本次维护版本修复了查询规划器在分区表连接下的边界问题，并改进了逻辑复制槽同步性能；建议生产环境按常规窗口滚动升级。",
     tags: ["Release", "HTML 源", "数据库"],
@@ -96,13 +96,13 @@ export const PREVIEW_ARTICLES: PreviewArticle[] = [
     excerpt: "GitHub Trending、Hacker News、V2EX、知乎热榜 2 小时内交叉升温，已自动归并去重。",
     unread: true,
     starred: true,
-    ruleBadge: "热榜规则 · SimHash 去重 3 条",
+    badge: "跨平台热点 · SimHash 去重 3 条",
     aiSummary:
       "新版推理引擎针对 4-bit KV Cache 引入融合算子，显著降低长上下文显存占用；社区实测在单卡 16GB 环境下即可流畅运行长文档摘要任务。",
     tags: ["热榜聚类", "端侧推理", "开源"],
     paragraphs: [
       "面对同一事件在多个热榜和科技媒体反复刷屏，Feedwise 先通过 URL 规范化与 SimHash 指纹收敛重复条目，再聚合各平台排名走势。",
-      "命中你设定的热榜关键词规则后，系统可立刻经由飞书、Bark 或 Web Push 发送提醒，不必手动刷新多个榜单。",
+      "开启即时提醒后，与你兴趣相关的热点有新进展时，系统可经由飞书、Bark 或 Web Push 发送提醒，不必手动刷新多个榜单。",
     ],
   },
   {

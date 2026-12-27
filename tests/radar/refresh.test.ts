@@ -69,7 +69,6 @@ beforeEach(() => {
   };
   spies.rule.mockResolvedValue({
     channelIds: ["c"],
-    minHeat: 20,
     interests: [{ label: "隐式兴趣" }],
     excluded: [],
   });
@@ -112,14 +111,14 @@ it("does not browse or call AI without permission and sends only one edition to 
     expect.objectContaining({
       userId: "u",
       channelId: "c",
-      message: expect.objectContaining({ title: "兴趣早报 · 1 条" }),
+      message: expect.objectContaining({ title: board.title, radarSlot: "instant" }),
     }),
   );
 });
 
 it("reuses citations after rank changes and sends only explicit interests to discovery", async () => {
   settings.ai = settings.search = true;
-  settings.dailyLimit = 0;
+  spies.rule.mockResolvedValue({ channelIds: [], interests: [], excluded: [] });
   await refreshRadar("u", now);
   board.reports.reverse();
   board.heat++;
@@ -132,6 +131,21 @@ it("reuses citations after rank changes and sends only explicit interests to dis
   await refreshRadar("u", now);
   expect(spies.analyze.mock.calls[1][2]).toMatchObject({ summary: "修复回归" });
   expect(state.stories[0].compared).toBe(true);
+});
+
+it("enqueues before analysis and never waits for urgency scoring", async () => {
+  settings.ai = true;
+  spies.analyze.mockImplementationOnce(async () => {
+    expect(spies.notify).toHaveBeenCalledOnce();
+    return null;
+  });
+  await refreshRadar("u", now);
+  expect(spies.analyze).toHaveBeenCalledOnce();
+  expect(spies.notify).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      message: expect.objectContaining({ title: board.title, radarSlot: "instant" }),
+    }),
+  );
 });
 
 it("drops a dispatch on concurrent feedback and stops work on opt-out", async () => {

@@ -6,9 +6,9 @@ import { pruneHotHistory } from "@/lib/db/queries/hot";
 import { startFullTextWorker } from "@/lib/jobs/workers/fulltext-worker";
 import { startNotifyWorker } from "@/lib/jobs/workers/notify-worker";
 import { startFeedWorker } from "./workers/feed-worker";
-import { scheduleRadar, startRadarWorker } from "./workers/radar-worker";
+import { startRadarWorker } from "./workers/radar-worker";
 import { scheduleFeedRefreshes } from "./scheduler";
-import { processDailyDigests } from "./workers/digest-worker";
+import { processWeeklyDigests } from "./workers/digest-worker";
 import { runAutoTagging, runAutoSummarizing } from "./workers/enrichment-worker";
 import { scheduleHotRefreshes, startHotTrendsWorker, startHotWorker } from "./workers/hot-worker";
 import { scheduleMarketRefreshes, startMarketWorker } from "./workers/market-worker";
@@ -25,9 +25,8 @@ const tasks = new Map<string, { every: number; run: () => Promise<unknown> }>([
   ["market-schedule", { every: minute, run: scheduleMarketRefreshes }],
   ["market-fx", { every: 12 * 60 * minute, run: refreshFxRates }],
   ["auto-rules", { every: 60 * minute, run: refreshStaleAutoRules }],
-  ["radar", { every: 5 * minute, run: scheduleRadar }],
   ["unread-expiry", { every: 60 * minute, run: expireAllUnread }],
-  ["digest", { every: minute, run: processDailyDigests }],
+  ["digest", { every: minute, run: processWeeklyDigests }],
   ["auto-tag", { every: 5 * minute, run: runAutoTagging }],
   ["auto-summary", { every: 5 * minute, run: runAutoSummarizing }],
 ]);
@@ -38,6 +37,7 @@ async function start() {
   const queue = getMaintenanceQueue();
   // A slow tick must not overlap the next one on another replica.
   await queue.setGlobalConcurrency(1);
+  await queue.removeJobScheduler("radar");
   for (const [name, { every }] of tasks) {
     await queue.upsertJobScheduler(
       name,
@@ -71,7 +71,7 @@ async function start() {
   ]) {
     workers.push(create());
   }
-  console.log("[workers] Feed, hot, full text, notify and maintenance workers started");
+  console.info("[workers] Feed, hot, full text, notify and maintenance workers started");
 }
 
 const startup = start();

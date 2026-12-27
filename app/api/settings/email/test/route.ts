@@ -6,9 +6,9 @@ import {
   getSubscriptionSettings,
 } from "@/lib/email/subscription-settings";
 import { getArticlesForEmail } from "@/lib/email/digest-articles";
-import { sendDailyDigest } from "@/lib/email/sender";
-import { renderFallbackHtml } from "@/lib/email/templates/digest-fallback-html";
-import { buildFallback } from "@/lib/digest/fallback";
+import { sendDigest } from "@/lib/email/sender";
+import { renderDigestHtml } from "@/lib/email/templates/digest-html";
+import { buildWeeklyDigest } from "@/lib/digest/weekly";
 import { buildEmailLinkFn } from "@/lib/email/click-link";
 import { mapSmtpError } from "@/lib/email/smtp-error";
 
@@ -18,7 +18,6 @@ export const POST = withAuth(async (req, session) => {
     return NextResponse.json({ success: false, error: "No email found" }, { status: 400 });
   }
 
-  const articles = await getArticlesForEmail(session.user.id);
   const smtpConfig = await getUserSMTPConfig(session.user.id);
 
   if (!smtpConfig) {
@@ -31,18 +30,10 @@ export const POST = withAuth(async (req, session) => {
     );
   }
 
-  console.log(`[test-digest] Sending test email to ${email} with ${articles.length} articles`);
-  console.log(`[test-digest] SMTP config: ${smtpConfig.host}:${smtpConfig.port}`);
-
-  const subject =
-    articles.length === 0
-      ? "📰 Your Feedwise Digest - No new articles today"
-      : `📰 Your Feedwise Digest - ${articles.length} article${articles.length === 1 ? "" : "s"} today`;
-
-  const digest = buildFallback(
-    articles.map((a) => ({ primary: a, duplicates: [] })),
-    "no-config",
-  );
+  const now = new Date();
+  const articles = await getArticlesForEmail(session.user.id, now);
+  const digest = buildWeeklyDigest(articles, now);
+  const articleCount = digest.articleIds.length;
 
   // Honor the user's click-behavior settings (mark-read / star). When
   // NEXT_PUBLIC_APP_URL isn't configured we fall back to the request's
@@ -56,12 +47,14 @@ export const POST = withAuth(async (req, session) => {
     autoSaveOnClick: settings?.autoSaveOnClick,
   });
 
-  const html = await renderFallbackHtml(digest, buildLink);
+  const html = articleCount
+    ? await renderDigestHtml(digest, buildLink)
+    : "<p>Feedwise SMTP 测试成功。每周一上午 8 点（上海时间）有新内容时将发送每周精选。</p>";
 
   try {
-    await sendDailyDigest({
+    await sendDigest({
       to: email,
-      subject,
+      subject: articleCount ? "Feedwise 每周精选 · 测试邮件" : "Feedwise SMTP 测试",
       html,
       smtpConfig,
     });
@@ -70,7 +63,7 @@ export const POST = withAuth(async (req, session) => {
       success: true,
       data: {
         sentTo: email,
-        articleCount: articles.length,
+        articleCount,
         smtpHost: smtpConfig.host,
         smtpPort: smtpConfig.port,
       },

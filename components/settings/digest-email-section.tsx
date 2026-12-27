@@ -23,7 +23,6 @@ import type { DigestPreviewResult, EmailSettings, Sub } from "@/components/setti
 import { apiFetch } from "@/lib/query/api";
 import { queryKeys } from "@/lib/query/keys";
 import { cn } from "@/lib/utils";
-import CronBuilder from "@/components/cron-builder";
 
 const HOST_REGEX =
   /^([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)*[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/;
@@ -40,7 +39,6 @@ function isSmtpConfigValid(settings: EmailSettings | null): boolean {
 
 const SUB_TABS: SettingsSubTab[] = [
   { key: "general", label: "常规" },
-  { key: "schedule", label: "发送计划" },
   { key: "smtp", label: "SMTP 发信" },
   { key: "feeds", label: "包含订阅源" },
 ];
@@ -50,7 +48,6 @@ export function DigestEmailSection() {
   const [tab, setTab] = useState("general");
   const [emailError, setEmailError] = useState<string | null>(null);
   const [smtpPassDraft, setSmtpPassDraft] = useState("");
-  const [pendingCron, setPendingCron] = useState<string | null>(null);
   const [smtpDrafts, setSmtpDrafts] = useState<{
     smtpHost?: string;
     smtpPort?: string;
@@ -76,7 +73,6 @@ export function DigestEmailSection() {
       queryClient.setQueryData(queryKeys.settings.email(), updated);
       setEmailError(null);
       if ("smtpPass" in vars) setSmtpPassDraft("");
-      if ("cronExpression" in vars) setPendingCron(null);
       if ("smtpHost" in vars || "smtpPort" in vars || "smtpFrom" in vars || "smtpUser" in vars) {
         setSmtpDrafts({});
       }
@@ -182,9 +178,11 @@ export function DigestEmailSection() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Mail className="size-4" />
-              每日邮件摘要
+              每周邮件摘要
             </CardTitle>
-            <CardDescription>按计划将订阅文章汇总发送到你的邮箱</CardDescription>
+            <CardDescription>
+              每周一上午 8 点（上海时间）发送过去七天的订阅重点。没有新内容时跳过本周。
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {emailQuery.isPending || !emailSettings ? (
@@ -201,7 +199,7 @@ export function DigestEmailSection() {
                   <div className="divide-y divide-border">
                     <SettingRow
                       title="启用邮件摘要"
-                      description="定时接收订阅文章汇总邮件"
+                      description="合并重复报道，按重要性分组，每期精选最多 12 篇"
                       control={
                         <Switch
                           checked={enabled}
@@ -244,36 +242,6 @@ export function DigestEmailSection() {
                           }
                         />
                       </>
-                    )}
-                  </div>
-                )}
-
-                {enabled && tab === "schedule" && (
-                  <div className="pt-1">
-                    <CronBuilder
-                      value={pendingCron ?? emailSettings.cronExpression}
-                      onChange={setPendingCron}
-                      disabled={busy}
-                    />
-                    {pendingCron !== null && pendingCron !== emailSettings.cronExpression && (
-                      <div className="flex items-center gap-2 mt-3">
-                        <Button
-                          size="sm"
-                          disabled={updateEmailMutation.isPending}
-                          onClick={() =>
-                            updateEmailMutation.mutate({ cronExpression: pendingCron })
-                          }
-                        >
-                          {updateEmailMutation.isPending ? "保存中…" : "保存发送计划"}
-                        </Button>
-                        <button
-                          type="button"
-                          className="text-xs text-muted-foreground hover:text-foreground"
-                          onClick={() => setPendingCron(null)}
-                        >
-                          取消
-                        </button>
-                      </div>
                     )}
                   </div>
                 )}
@@ -395,7 +363,7 @@ export function DigestEmailSection() {
                         variant="outline"
                         size="sm"
                         onClick={openPreview}
-                        title="预览下一封摘要邮件的渲染效果"
+                        title="预览最近七天的订阅重点"
                       >
                         <Eye className="size-4 mr-2" />
                         预览邮件
@@ -452,9 +420,11 @@ export function DigestEmailSection() {
                         })}
                       </div>
                       <p className="text-[11px] text-muted-foreground mt-1.5">
-                        {(emailSettings.selectedFeeds ?? []).length === 0
-                          ? "未单独选择时默认包含全部订阅源"
-                          : `已选择 ${(emailSettings.selectedFeeds ?? []).length} 个订阅源`}
+                        {emailSettings.selectedTags.length > 0
+                          ? `包含所选订阅源或匹配已选 ${emailSettings.selectedTags.length} 个标签的文章`
+                          : emailSettings.selectedFeeds.length === 0
+                            ? "未单独选择时默认包含全部订阅源"
+                            : `已选择 ${emailSettings.selectedFeeds.length} 个订阅源`}
                       </p>
                     </div>
                   ) : (

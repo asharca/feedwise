@@ -3,9 +3,8 @@ import { NextResponse } from "next/server";
 import { withAuth } from "@/lib/api/with-auth";
 import { getArticlesForLog, getDigestLogById } from "@/lib/email/digest-log";
 import { getSubscriptionSettings } from "@/lib/email/subscription-settings";
-import { assembleDigestForSubscription } from "@/lib/jobs/workers/digest-worker";
+import { buildWeeklyDigest } from "@/lib/digest/weekly";
 import { renderDigestHtml } from "@/lib/email/templates/digest-html";
-import { renderFallbackHtml } from "@/lib/email/templates/digest-fallback-html";
 import { buildEmailLinkFn } from "@/lib/email/click-link";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -36,7 +35,7 @@ export const GET = withAuth(async (req, session, ctx) => {
     });
   }
 
-  const { digest } = await assembleDigestForSubscription(session.user.id, articles);
+  const digest = buildWeeklyDigest(articles, log.sentAt);
   const settings = await getSubscriptionSettings(session.user.id);
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || new URL(req.url).origin;
   const buildLink = buildEmailLinkFn(session.user.id, appUrl, {
@@ -44,17 +43,14 @@ export const GET = withAuth(async (req, session, ctx) => {
     autoSaveOnClick: settings?.autoSaveOnClick,
   });
 
-  const html =
-    digest.mode === "clustered"
-      ? await renderDigestHtml(digest, buildLink)
-      : await renderFallbackHtml(digest, buildLink);
+  const html = await renderDigestHtml(digest, buildLink);
 
   return NextResponse.json({
     success: true,
     data: {
-      mode: digest.mode,
+      mode: "weekly",
       html,
-      articleCount: articles.length,
+      articleCount: digest.articleIds.length,
       sentAt: log.sentAt,
       status: log.status,
     },

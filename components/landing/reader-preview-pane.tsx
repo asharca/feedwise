@@ -43,10 +43,10 @@ export function ReaderPreviewPane({ article, visibleOnMobile }: ReaderPreviewPan
           {article.title}
         </p>
 
-        {article.ruleBadge && (
+        {article.badge && (
           <div className="inline-flex items-center gap-1.5 rounded-lg bg-muted px-2 py-1 text-[11px] font-medium text-foreground">
             <Bell className="size-3 text-primary" aria-hidden="true" />
-            <span>{article.ruleBadge}</span>
+            <span>{article.badge}</span>
           </div>
         )}
 

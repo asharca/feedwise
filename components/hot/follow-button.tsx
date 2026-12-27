@@ -27,7 +27,7 @@ export function FollowButton({ event, followed, compact, className }: FollowButt
       aria-label={compact ? `关注：${event.title}` : undefined}
       onClick={() =>
         follow.mutate(
-          { id: event.id, channelIds: followed ? null : [] },
+          { id: event.id, follow: !followed },
           { onError: (error) => toast.error(`操作失败：${error.message}`) },
         )
       }

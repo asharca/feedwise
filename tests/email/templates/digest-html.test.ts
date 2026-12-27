@@ -13,42 +13,20 @@ function art(id: string, title: string): DigestArticle {
     feedTitle: "Reuters",
     feedId: "00000000-0000-4000-a000-000000000001",
     publishedAt: new Date("2026-05-25T08:00:00Z"),
-    tags: [],
   };
 }
 
 function digest(): OrganizedDigest {
   const a = art("a", "Ceasefire talks resume");
   const b = art("b", "Earthquake hits coast");
-  const cluster = (topic: string, headline: string, importance: number) => ({
-    topic,
-    headline,
-    importance,
-    articleIds: [] as string[],
-  });
   return {
-    date: new Date("2026-05-25T08:00:00Z"),
-    totalArticles: 2,
-    topicCount: 1,
-    topHeadlines: [
-      { cluster: cluster("World", "Ceasefire talks resume", 9), primaryArticle: a, sourceCount: 3 },
-    ],
-    topicGroups: [
-      {
-        topic: "World",
-        totalCount: 2,
-        clusters: [
-          { cluster: cluster("World", "Ceasefire talks resume", 9), primary: a, duplicates: [] },
-          { cluster: cluster("World", "Earthquake hits coast", 8), primary: b, duplicates: [] },
-        ],
-      },
-    ],
-    ungrouped: [],
-    mode: "clustered",
+    date: new Date("2026-05-25T00:00:00Z"),
+    articleIds: [a.id, b.id],
+    groups: [{ label: "本周要闻", articles: [a, b] }],
   };
 }
 
-describe("renderDigestHtml (layout A)", () => {
+describe("renderDigestHtml", () => {
   it("renders multiple event items under a topic", async () => {
     const html = await renderDigestHtml(digest());
     expect(html).toContain("Ceasefire talks resume");
@@ -76,9 +54,15 @@ describe("renderDigestHtml (layout A)", () => {
   it("contains no <img> tags", async () => {
     expect(await renderDigestHtml(digest())).not.toContain("<img");
   });
-  it("omits the TOP STORIES header when there are no headlines", async () => {
+  it("renders each headline once and uses a concise AI summary when available", async () => {
     const d = digest();
-    d.topHeadlines = [];
-    expect(await renderDigestHtml(d)).not.toContain("TOP STORIES");
+    d.groups[0].articles[0].aiSummary = `Key point ${"x".repeat(250)} hidden ending`;
+    const html = await renderDigestHtml(d);
+    expect(html).toContain("每周精选");
+    expect(html).toContain("本周要闻");
+    expect(html).toContain("5月18日至5月25日");
+    expect(html.match(/Ceasefire talks resume/g)).toHaveLength(1);
+    expect(html).toContain("Key point");
+    expect(html).not.toContain("hidden ending");
   });
 });

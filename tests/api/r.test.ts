@@ -35,9 +35,6 @@ describe("GET /api/r", () => {
     vi.mocked(getArticleUrlById).mockResolvedValue("https://news.example/story");
     vi.mocked(getSubscriptionSettings).mockResolvedValue({
       enabled: true,
-      sendTime: "08:00",
-      frequency: "daily",
-      cronExpression: null,
       selectedTags: [],
       selectedFeeds: [],
       markReadOnClick: true,
@@ -52,9 +49,6 @@ describe("GET /api/r", () => {
     vi.mocked(getArticleUrlById).mockResolvedValue("https://news.example/story");
     vi.mocked(getSubscriptionSettings).mockResolvedValue({
       enabled: true,
-      sendTime: "08:00",
-      frequency: "daily",
-      cronExpression: null,
       selectedTags: [],
       selectedFeeds: [],
       markReadOnClick: false,

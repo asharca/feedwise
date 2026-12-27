@@ -91,7 +91,13 @@ private struct RootView: View {
             case .unauthenticated:
                 LoginView(authManager: authManager)
             case .authenticated:
-                main.onAppear { workspace.start() }
+                main
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        if workspace.isReading, workspace.selectedArticleId == nil, !workspace.isShowingSettings {
+                            InstantPrompt()
+                        }
+                    }
+                    .onAppear { workspace.start() }
             }
         }
         .onChange(of: authManager.state) { _, state in

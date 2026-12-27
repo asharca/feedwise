@@ -1,102 +1,59 @@
-import type { MarketAlertKind, MarketCurrency, MarketRegion } from "@/lib/db/schema-types";
+import type { MarketCurrency } from "@/lib/db/schema-types";
 import type { NotifyMessage } from "@/lib/notify/message";
+import { pctChange } from "./stats";
 
-export interface AlertCandidate {
-  id: string;
-  userId: string;
-  assetId: string;
-  region: MarketRegion | null;
-  kind: MarketAlertKind;
-  threshold: number;
+interface Quote {
+  price: number;
   currency: MarketCurrency;
-  channelIds: string[];
-  cooldownMinutes: number;
-  lastTriggeredAt: Date | null;
-}
-
-export interface AlertEvalContext {
-  assetName: string;
-  assetSlug: string;
-  region: MarketRegion;
-  label: string;
-  priceUsd: number;
-  priceCny: number;
   change24hPct: number | null;
-  change7dPct: number | null;
-  msrpPremiumPct: number | null;
-  cnUsSpreadPct: number | null;
-  now: Date;
-  appUrl: string;
+  capturedAt: Date;
 }
 
-export function isAlertInCooldown(
-  alert: Pick<AlertCandidate, "cooldownMinutes" | "lastTriggeredAt">,
-  now: Date,
-): boolean {
-  if (!alert.lastTriggeredAt) return false;
-  return now.getTime() - alert.lastTriggeredAt.getTime() < alert.cooldownMinutes * 60_000;
+interface Move {
+  period: "24 小时" | "较上次报价";
+  pct: number;
 }
 
-export function alertPriceInCurrency(
-  currency: MarketCurrency,
-  priceUsd: number,
-  priceCny: number,
-): number {
-  return currency === "CNY" ? priceCny : priceUsd;
-}
-
-export function matchesAlertCondition(alert: AlertCandidate, ctx: AlertEvalContext): boolean {
-  if (alert.region && alert.region !== ctx.region) return false;
-  if (isAlertInCooldown(alert, ctx.now)) return false;
-
-  const targetPrice = alertPriceInCurrency(alert.currency, ctx.priceUsd, ctx.priceCny);
-
-  switch (alert.kind) {
-    case "price_below":
-      return targetPrice <= alert.threshold;
-    case "price_above":
-      return targetPrice >= alert.threshold;
-    case "pct_drop_24h":
-      return ctx.change24hPct != null && ctx.change24hPct <= -Math.abs(alert.threshold);
-    case "pct_rise_24h":
-      return ctx.change24hPct != null && ctx.change24hPct >= Math.abs(alert.threshold);
-    case "pct_drop_7d":
-      return ctx.change7dPct != null && ctx.change7dPct <= -Math.abs(alert.threshold);
-    case "msrp_premium_below":
-      return ctx.msrpPremiumPct != null && ctx.msrpPremiumPct <= alert.threshold;
-    case "cn_us_spread_above":
-      return ctx.cnUsSpreadPct != null && ctx.cnUsSpreadPct >= alert.threshold;
-    default:
-      return false;
+/** Report a new daily range or a sharp move between samples, including reversals. */
+export function marketMove(
+  point: Quote,
+  previous: Quote | undefined,
+  threshold: number,
+): Move | null {
+  if (previous && previous.capturedAt > point.capturedAt) return null;
+  const comparable = previous?.currency === point.currency ? previous : undefined;
+  if (comparable?.price === point.price) return null;
+  const change = point.change24hPct;
+  if (change != null && Math.abs(change) >= threshold) {
+    // Each further half of a typical large move is news, even on the same day.
+    const step = threshold / 2;
+    const before = comparable?.change24hPct ?? 0;
+    if (
+      Math.sign(change) !== Math.sign(before) ||
+      Math.floor(Math.abs(change) / step) > Math.floor(Math.abs(before) / step)
+    ) {
+      return { period: "24 小时", pct: change };
+    }
   }
+  const jump = pctChange(point.price, comparable?.price ?? null);
+  return jump != null && Math.abs(jump) >= threshold ? { period: "较上次报价", pct: jump } : null;
 }
 
-export function formatAlertMessage(alert: AlertCandidate, ctx: AlertEvalContext): NotifyMessage {
-  const regionLabelMap: Record<MarketRegion, string> = {
-    cn: "国内",
-    us: "美区",
-    jp: "日本",
-    hk: "港股",
-    eu: "欧洲",
-    global: "全球",
-  };
-  const regionTag = regionLabelMap[ctx.region] ?? "全球";
-  const priceText = `¥${ctx.priceCny.toLocaleString("zh-CN", { maximumFractionDigits: 2 })} / $${ctx.priceUsd.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
-
-  const reasonMap: Record<MarketAlertKind, string> = {
-    price_below: `价格已跌破 ${alert.currency === "CNY" ? "¥" : "$"}${alert.threshold}`,
-    price_above: `价格已突破 ${alert.currency === "CNY" ? "¥" : "$"}${alert.threshold}`,
-    pct_drop_24h: `24h 跌幅达 ${ctx.change24hPct ?? 0}%（阈值 -${Math.abs(alert.threshold)}%）`,
-    pct_rise_24h: `24h 涨幅达 +${ctx.change24hPct ?? 0}%（阈值 +${Math.abs(alert.threshold)}%）`,
-    pct_drop_7d: `7d 跌幅达 ${ctx.change7dPct ?? 0}%（阈值 -${Math.abs(alert.threshold)}%）`,
-    msrp_premium_below: `相对 MSRP 溢价降至 ${ctx.msrpPremiumPct ?? 0}%（阈值 ≤${alert.threshold}%）`,
-    cn_us_spread_above: `国内外价差达 ${ctx.cnUsSpreadPct ?? 0}%（阈值 ≥${alert.threshold}%）`,
-  };
-
+export function formatMarketMessage(
+  asset: { name: string; slug: string },
+  label: string,
+  point: Quote,
+  move: Move,
+): NotifyMessage {
+  const slug = encodeURIComponent(asset.slug);
+  const price = point.price.toLocaleString("zh-CN", { maximumSignificantDigits: 8 });
+  const pct = `${move.pct > 0 ? "+" : ""}${Number(move.pct.toFixed(2))}%`;
   return {
-    title: `[行情告警] ${ctx.assetName} (${regionTag})`,
-    body: `${reasonMap[alert.kind]}\n当前报价：${priceText}\n来源：${ctx.label}`,
-    url: `${ctx.appUrl.replace(/\/$/, "")}/market?asset=${encodeURIComponent(ctx.assetSlug)}`,
-    source: "Feedwise 行情",
+    title: `${asset.name} · ${move.period} ${pct}`,
+    body: `最新报价 ${price} ${point.currency} · ${label}`,
+    url: `${(process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "")}/market?asset=${slug}`,
+    deepLink: `feedwise://market?asset=${slug}`,
+    source: `行情 · ${asset.name}`,
+    radarSlot: "instant",
   };
 }

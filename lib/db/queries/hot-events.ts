@@ -2,6 +2,8 @@ import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lt, notInArray, sql } 
 import { db } from "@/lib/db";
 import {
   articles,
+  autoRules,
+  radar,
   feeds,
   hotEventFollows,
   hotEventItems,
@@ -266,16 +268,26 @@ export async function readDueFollows(notifiedBefore: Date) {
     .select({
       userId: hotEventFollows.userId,
       eventId: hotEventFollows.eventId,
-      channelIds: hotEventFollows.channelIds,
+      channelIds: autoRules.channelIds,
       notifiedAt: hotEventFollows.notifiedAt,
       title: hotEvents.title,
     })
     .from(hotEventFollows)
     .innerJoin(hotEvents, eq(hotEvents.id, hotEventFollows.eventId))
+    .innerJoin(
+      autoRules,
+      and(
+        eq(autoRules.userId, hotEventFollows.userId),
+        eq(autoRules.kind, "hot"),
+        eq(autoRules.enabled, true),
+      ),
+    )
+    .leftJoin(radar, eq(radar.userId, hotEventFollows.userId))
     .where(
       and(
         gt(hotEvents.score, 0),
-        sql`jsonb_array_length(${hotEventFollows.channelIds}) > 0`,
+        sql`jsonb_array_length(${autoRules.channelIds}) > 0`,
+        sql`not exists (select 1 from jsonb_array_elements(${radar.state}->'dismissed') d where d->>'key' = 'event:' || ${hotEvents.id}::text)`,
         lt(hotEventFollows.notifiedAt, notifiedBefore),
       ),
     );

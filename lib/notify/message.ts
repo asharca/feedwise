@@ -3,7 +3,7 @@ export interface NotifyMessage {
   body: string;
   url?: string;
   deepLink?: string;
-  radarSlot?: "instant" | "morning" | "evening";
+  radarSlot?: "instant";
   source?: string;
 }
 

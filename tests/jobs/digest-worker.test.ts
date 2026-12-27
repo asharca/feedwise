@@ -1,10 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { assembleDigestForSubscription } from "@/lib/jobs/workers/digest-worker";
+import { buildWeeklyDigest } from "@/lib/digest/weekly";
 import type { DigestArticle } from "@/lib/digest/types";
+
+const cutoff = new Date("2026-12-28T00:00:00Z");
 
 function art(n: number, opts: Partial<DigestArticle> = {}): DigestArticle {
   return {
-    id: `f47ac10b-58cc-4372-a567-${String(n).padStart(12, "0")}`,
+    id: `article-${n}`,
     title: `T-${n}`,
     url: `https://e.com/${n}`,
     summary: null,
@@ -12,61 +14,47 @@ function art(n: number, opts: Partial<DigestArticle> = {}): DigestArticle {
     importance: null,
     feedTitle: "f",
     feedId: "feed-1",
-    publishedAt: new Date(),
-    tags: [],
+    publishedAt: new Date(cutoff.getTime() - n * 60_000),
     ...opts,
   };
 }
 
-describe("assembleDigestForSubscription (tag-based, LLM-free)", () => {
-  it("groups articles by primary tag, untagged → ungrouped", async () => {
+describe("buildWeeklyDigest", () => {
+  it("groups by importance and keeps unscored stories ahead of low priority ones", () => {
     const articles = [
-      art(1, { tags: [{ id: "t-ai", name: "ai" }] }),
-      art(2, { tags: [{ id: "t-ai", name: "ai" }] }),
-      art(3, { tags: [{ id: "t-news", name: "news" }] }),
-      art(4, { tags: [] }),
+      art(1, { importance: "low" }),
+      art(2),
+      art(3, { importance: "high" }),
+      art(4, { importance: "med" }),
+      art(5, { importance: "high" }),
     ];
-    const out = await assembleDigestForSubscription("user", articles);
-    expect(out.digest.mode).toBe("clustered");
-    expect(out.digest.topicGroups.map((g) => g.topic).sort()).toEqual(["ai", "news"]);
-    const ai = out.digest.topicGroups.find((g) => g.topic === "ai")!;
-    expect(ai.totalCount).toBe(2);
-    expect(out.digest.ungrouped).toHaveLength(1);
-    expect(out.digest.ungrouped[0].id).toBe(articles[3].id);
+    const digest = buildWeeklyDigest(articles, cutoff);
+    expect(digest.groups.map((group) => group.articles.map((a) => a.id))).toEqual([
+      ["article-3", "article-5"],
+      ["article-4"],
+      ["article-2"],
+      ["article-1"],
+    ]);
   });
 
-  it("orders tag groups by article count desc", async () => {
+  it("merges URL and title duplicates, preserving the most important source for clicks and history", () => {
     const articles = [
-      art(1, { tags: [{ id: "small", name: "small" }] }),
-      art(2, { tags: [{ id: "big", name: "big" }] }),
-      art(3, { tags: [{ id: "big", name: "big" }] }),
-      art(4, { tags: [{ id: "big", name: "big" }] }),
+      art(1, { importance: "high", title: "本周大事" }),
+      art(2, { importance: "low", url: "https://e.com/1?utm_source=feed" }),
+      art(3, { importance: "med", title: "本周大事！" }),
     ];
-    const out = await assembleDigestForSubscription("user", articles);
-    expect(out.digest.topicGroups.map((g) => g.topic)).toEqual(["big", "small"]);
+    const digest = buildWeeklyDigest(articles, cutoff);
+    expect(digest.articleIds).toEqual(["article-1"]);
+    expect(digest.groups[0].articles).toEqual([articles[0]]);
   });
 
-  it("returns articles with importance=high as top headlines, capped at 5", async () => {
-    const articles = Array.from({ length: 7 }, (_, i) =>
-      art(i + 1, {
-        importance: "high",
-        tags: [{ id: "x", name: "x" }],
-      }),
-    );
-    const out = await assembleDigestForSubscription("user", articles);
-    expect(out.digest.topHeadlines).toHaveLength(5);
-  });
-
-  it("preserves all article ids in allArticleIds", async () => {
-    const articles = [art(1), art(2), art(3)];
-    const out = await assembleDigestForSubscription("user", articles);
-    expect(out.allArticleIds.sort()).toEqual(articles.map((a) => a.id).sort());
-  });
-
-  it("returns empty digest for empty input (no crash)", async () => {
-    const out = await assembleDigestForSubscription("user", []);
-    expect(out.digest.topicGroups).toHaveLength(0);
-    expect(out.digest.ungrouped).toHaveLength(0);
-    expect(out.allArticleIds).toEqual([]);
+  it("selects a concise set only after ranking and deduplication", () => {
+    const articles = Array.from({ length: 30 }, (_, i) => art(i, { importance: "low" }));
+    articles.push(art(31, { importance: "high" }), art(32, { importance: "high", title: "T-31" }));
+    const digest = buildWeeklyDigest(articles, cutoff);
+    expect(digest.articleIds[0]).toBe("article-32");
+    expect(digest.articleIds).toHaveLength(12);
+    expect(digest.articleIds).not.toContain("article-29");
+    expect(digest.articleIds).toEqual(digest.groups.flatMap((g) => g.articles.map((a) => a.id)));
   });
 });

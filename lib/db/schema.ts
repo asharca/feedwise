@@ -828,6 +828,22 @@ export const fxRates = pgTable("fx_rates", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
+export const marketFollows = pgTable(
+  "market_follows",
+  {
+    userId: text("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    assetId: uuid("asset_id")
+      .references(() => marketAssets.id, { onDelete: "cascade" })
+      .notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.assetId] }),
+    index("market_follows_asset_idx").on(t.assetId),
+  ],
+);
+
 export const marketAlerts = pgTable(
   "market_alerts",
   {

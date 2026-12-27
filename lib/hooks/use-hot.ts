@@ -52,18 +52,17 @@ export function useHotEvent(id: string) {
   });
 }
 
-/** `channelIds: null` unfollows. */
 export function useFollowHotEvent() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, channelIds }: { id: string; channelIds: string[] | null }) => {
-      const url = `/api/hot/events/${encodeURIComponent(id)}/follow`;
-      return channelIds
-        ? apiFetch(url, { method: "PUT", json: { channelIds } })
-        : apiFetch(url, { method: "DELETE" });
+    mutationFn: ({ id, follow }: { id: string; follow: boolean }) =>
+      apiFetch(`/api/hot/events/${encodeURIComponent(id)}/follow`, {
+        method: follow ? "PUT" : "DELETE",
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.settings.interests() });
+      return queryClient.invalidateQueries({ queryKey: queryKeys.hot.events() });
     },
-    // Awaited, so the control stays pending until it shows the new state.
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.hot.events() }),
   });
 }
 

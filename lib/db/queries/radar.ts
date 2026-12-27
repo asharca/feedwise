@@ -1,14 +1,43 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { autoRules, radar } from "@/lib/db/schema";
 import { defaults, type RadarSettings } from "@/lib/radar/types";
 import { initialState, type RadarState } from "@/lib/radar/state";
 
-export function activeReaders() {
+export function activeReaders(ids?: string[]) {
   return db
     .select({ userId: autoRules.userId })
     .from(autoRules)
-    .where(and(eq(autoRules.kind, "hot"), eq(autoRules.enabled, true)));
+    .where(
+      and(
+        eq(autoRules.kind, "hot"),
+        eq(autoRules.enabled, true),
+        ids ? inArray(autoRules.userId, ids) : undefined,
+      ),
+    );
+}
+
+export async function setInstantChannels(userId: string, channelId: string | null) {
+  await db.transaction(async (tx) => {
+    for (const kind of ["hot", "market"] as const) {
+      await tx
+        .insert(autoRules)
+        .values({ userId, kind, enabled: !!channelId, channelIds: channelId ? [channelId] : [] })
+        .onConflictDoUpdate({
+          target: [autoRules.userId, autoRules.kind],
+          set: channelId
+            ? {
+                enabled: true,
+                channelIds: sql`case when ${autoRules.channelIds} ? ${channelId} then ${autoRules.channelIds} else ${autoRules.channelIds} || ${JSON.stringify([channelId])}::jsonb end`,
+              }
+            : { channelIds: [] },
+        });
+    }
+    await tx
+      .update(radar)
+      .set({ revision: sql`${radar.revision}+1` })
+      .where(eq(radar.userId, userId));
+  });
 }
 
 export async function readRadar(userId: string) {

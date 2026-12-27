@@ -5,13 +5,13 @@ import { ownsNotificationChannels } from "@/lib/db/queries/market";
 import { autoRuleDto } from "@/lib/interests/dto";
 import { refreshAutoRules } from "@/lib/interests/refresh";
 import { changeRadar } from "@/lib/db/queries/radar";
+import { enqueueRadar } from "@/lib/jobs/queues/radar";
 
 const kindSchema = z.enum(["hot", "market"]);
 const patchSchema = z
   .strictObject({
     enabled: z.boolean(),
     channelIds: z.array(z.uuid()).max(50),
-    minHeat: z.number().int().min(0).max(1000),
     excluded: z.array(z.string().min(1).max(80)).max(500),
   })
   .partial()
@@ -26,14 +26,14 @@ export const PATCH = withAuth(async (req, { user }, ctx) => {
   const [row] = await refreshAutoRules(user.id, [kind]);
   if (kind === "hot") {
     await changeRadar(user.id, (state) => {
-      if (patch.excluded || patch.minHeat !== undefined || patch.enabled === false)
-        state.stories = [];
+      if (patch.excluded || patch.enabled === false) state.stories = [];
       if (patch.enabled === false) {
         delete state.discovery;
         delete state.profile;
       }
       return true;
     });
+    if (row.enabled) await enqueueRadar([user.id]);
   }
   return Response.json({ success: true, data: autoRuleDto(row) });
 });

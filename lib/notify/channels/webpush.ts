@@ -17,7 +17,7 @@ export const webpush = defineChannel(
     const subs = await radarTargets(userId, registered, radarSlot);
     if (!subs.length) return;
     // Browsers open `url`; the Android app subscribes here too and prefers `deepLink`.
-    const payload = JSON.stringify({ title, body, url, deepLink, tag });
+    const payload = JSON.stringify({ title, body, url, deepLink, tag: radarSlot ? undefined : tag });
     let failed = false;
     for (const sub of subs) {
       try {

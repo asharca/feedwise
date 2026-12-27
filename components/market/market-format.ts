@@ -1,4 +1,4 @@
-import type { MarketAlertKind, MarketCategory } from "@/lib/db/schema-types";
+import type { MarketCategory } from "@/lib/db/schema-types";
 import type { TickerOverviewDto } from "@/lib/market/overview";
 
 export type DisplayCurrency = "native" | "CNY" | "USD";
@@ -18,16 +18,6 @@ export const CATEGORY_LABELS: Record<MarketCategory, string> = {
   storage: "存储",
   equity: "股票与指数",
   macro: "宏观与汇率",
-};
-
-export const ALERT_KIND_LABELS: Record<MarketAlertKind, string> = {
-  price_below: "价格低于",
-  price_above: "价格高于",
-  pct_drop_24h: "24H 跌幅 ≥",
-  pct_rise_24h: "24H 涨幅 ≥",
-  pct_drop_7d: "7D 跌幅 ≥",
-  msrp_premium_below: "MSRP 溢价 ≤",
-  cn_us_spread_above: "国内外价差 ≥",
 };
 
 export function regionBadgeLabel(region: string): string {

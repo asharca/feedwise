@@ -5,7 +5,7 @@ import { listRadarDevices, updateRadarDevice } from "@/lib/db/queries/radar-devi
 const change = z.strictObject({
   id: z.uuid(),
   type: z.enum(["webpush", "apns"]),
-  kind: z.enum(["instant", "brief"]),
+  kind: z.literal("instant"),
   enabled: z.boolean(),
 });
 

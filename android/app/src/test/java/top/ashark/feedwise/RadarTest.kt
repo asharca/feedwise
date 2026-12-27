@@ -49,6 +49,18 @@ class RadarTest {
     }
 
     @Test
+    fun `market notification replaces previous notification and leaves no pending asset after leaving`() = runApp {
+        workspace.open(DeepLink.Radar(batch))
+        val link = DeepLink.Market("btc")
+        workspace.open(link)
+        assertEquals(Page.Market, workspace.selection)
+        assertTrue(workspace.overlays.isEmpty())
+        assertEquals(link, workspace.pendingMarket)
+        workspace.select(Page.Hot)
+        assertNull(workspace.pendingMarket)
+    }
+
+    @Test
     fun `single notification opens precisely its card and records the read once`() = runBlocking {
         val model = RadarModel(api, batch)
         model.refresh()
@@ -76,9 +88,18 @@ class RadarTest {
     }
 
     @Test
-    fun `empty claim sends no payload and duplicate deliveries survive preference reload per account`() = runBlocking {
-        assertNull(api.claimRadar())
-        assertEquals("POST /api/radar/fallback {\"platform\":\"android\"}", requests.single())
+    fun `not interested and restore affect all cards on that topic only`() = runBlocking {
+        cards += ",${card("two")},${card("three").replace("兴趣", "其他")}"
+        val model = RadarModel(api, null)
+        model.refresh()
+        model.feedback(model.feed!!.cards.first(), "reduce")
+        assertEquals(listOf(true, true, false), model.feed!!.cards.map { it.reduced })
+        model.feedback(model.feed!!.cards[1], "restore")
+        assertFalse(model.feed!!.cards.any { it.reduced })
+    }
+
+    @Test
+    fun `duplicate deliveries survive preference reload per account`() {
         val context = ApplicationProvider.getApplicationContext<Application>()
         assertTrue(Preferences(context).recordRadarNotification("one", batch))
         assertFalse(Preferences(context).recordRadarNotification("one", batch))

@@ -33,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,9 +53,11 @@ import kotlinx.coroutines.launch
 import top.ashark.feedwise.Graph
 import top.ashark.feedwise.data.ApiException
 import top.ashark.feedwise.data.MarketAsset
+import top.ashark.feedwise.data.MarketInterest
 import top.ashark.feedwise.data.MarketPoint
 import top.ashark.feedwise.data.MarketSeries
 import top.ashark.feedwise.data.MarketTicker
+import top.ashark.feedwise.reading.ReadingWorkspace
 
 class MarketModel(private val graph: Graph) {
     var category by mutableStateOf("all")
@@ -90,6 +93,9 @@ class MarketModel(private val graph: Graph) {
     }
 
     suspend fun history(asset: MarketAsset, range: String) = graph.api.marketHistory(asset.slug, range).series
+
+    suspend fun interest(asset: MarketAsset, action: String?) = if (action == null) graph.api.marketInterest(asset.slug)
+        else graph.api.setMarketInterest(asset.slug, action)
 }
 
 private val marketCategories = listOf("all" to "全部", "crypto" to "加密", "gpu" to "显卡", "ram" to "内存")
@@ -98,9 +104,22 @@ private val ranges = listOf("24h" to "24 小时", "7d" to "7 天", "30d" to "30 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MarketScreen(model: MarketModel) {
+fun MarketScreen(workspace: ReadingWorkspace, model: MarketModel) {
     var selected by remember { mutableStateOf<MarketAsset?>(null) }
-    LaunchedEffect(model) { if (model.assets.isEmpty()) model.load() }
+    val link = workspace.pendingMarket
+    LaunchedEffect(model, link) {
+        if (link != null) {
+            selected = null
+            model.show("all", "all")
+        } else if (model.assets.isEmpty() && !model.isLoading) model.load()
+    }
+    LaunchedEffect(link, model.isLoading, model.assets) {
+        if (link != null && !model.isLoading && model.errorMessage == null) {
+            selected = model.assets.find { it.slug == link.asset }
+            if (selected == null) workspace.errorMessage = "此行情标的已不可用"
+            workspace.pendingMarket = null
+        }
+    }
     Screen("行情") { padding ->
         PullToRefreshBox(model.isLoading, model::load, Modifier.fillMaxSize().padding(padding)) {
             LazyVerticalGrid(
@@ -196,6 +215,42 @@ private val hourFormat = DateTimeFormatter.ofPattern("HH:mm")
 private val dayFormat = DateTimeFormatter.ofPattern("M月d日")
 
 @Composable
+private fun InterestButtons(model: MarketModel, asset: MarketAsset) {
+    val scope = rememberCoroutineScope()
+    var state by remember { mutableStateOf<MarketInterest?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    suspend fun update(action: String? = null) {
+        saving = true
+        error = null
+        try {
+            state = model.interest(asset, action)
+        } catch (e: ApiException) {
+            error = e.message
+        } finally {
+            saving = false
+        }
+    }
+
+    LaunchedEffect(asset.slug) { update() }
+    state?.let { current ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!current.excluded) TextButton(
+                { scope.launch { update(if (current.followed) "unfollow" else "follow") } }, enabled = !saving,
+            ) { Text(if (current.followed) "取消关注" else "关注") }
+            TextButton(
+                { scope.launch { update(if (current.excluded) "restore" else "dismiss") } }, enabled = !saving,
+            ) { Text(if (current.excluded) "恢复推荐" else "不感兴趣") }
+        }
+    }
+    error?.let {
+        Text(it, color = MaterialTheme.colorScheme.error)
+        if (state == null) TextButton({ scope.launch { update() } }, enabled = !saving) { Text("重试") }
+    }
+}
+
+@Composable
 private fun History(model: MarketModel, asset: MarketAsset) {
     var range by remember { mutableStateOf("30d") }
     var series by remember { mutableStateOf<List<MarketSeries>?>(null) }
@@ -214,6 +269,7 @@ private fun History(model: MarketModel, asset: MarketAsset) {
         Arrangement.spacedBy(16.dp),
     ) {
         Text(asset.name, style = MaterialTheme.typography.titleLarge)
+        InterestButtons(model, asset)
         Segments(ranges, range) { range = it }
         val shown = series?.filter { it.points.size >= 2 }
         when {

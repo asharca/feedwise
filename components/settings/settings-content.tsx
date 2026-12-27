@@ -5,8 +5,8 @@ import { cn } from "@/lib/utils";
 import { AppearanceSection } from "@/components/settings/appearance-section";
 import { ReadingSection } from "@/components/settings/reading-section";
 import { FeedsSection } from "@/components/settings/feeds-section";
-import { AutoRulesSection } from "@/components/settings/auto-rules-section";
-import { RulesSection } from "@/components/settings/rules-section";
+import { InterestsSection } from "@/components/settings/interests-section";
+import { InstantAlerts } from "@/components/settings/instant-alerts";
 import { NotificationsSection } from "@/components/settings/notifications-section";
 import { DigestEmailSection } from "@/components/settings/digest-email-section";
 import { SmartDigestSection } from "@/components/settings/smart-digest-section";
@@ -28,7 +28,7 @@ const groups = [
     ],
   },
   { label: "订阅源", sections: [{ key: "feeds", label: "订阅源" }] },
-  { label: "规则", sections: [{ key: "rules", label: "规则" }] },
+  { label: "兴趣推送", sections: [{ key: "interests", label: "兴趣推送" }] },
   { label: "通知渠道", sections: [{ key: "notifications", label: "通知渠道" }] },
   {
     label: "摘要与 AI",
@@ -105,12 +105,12 @@ export function SettingsContent({
         );
       case "feeds":
         return <FeedsSection />;
-      case "rules":
+      case "interests":
         return (
-          <div className="space-y-6">
-            <AutoRulesSection />
-            <RulesSection />
-          </div>
+          <>
+            <InstantAlerts />
+            <InterestsSection />
+          </>
         );
       case "notifications":
         return <NotificationsSection />;

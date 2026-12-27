@@ -21,7 +21,9 @@ cd android
 
 ## 推送
 
-在「设置 → 推送与通知渠道」中开启。App 通过 [UnifiedPush](https://unifiedpush.org) 接收服务端的 Web Push：装有 ntfy 等分发器时由它送达，否则使用 Google 服务。服务端需配置 `VAPID_PUBLIC_KEY` 和 `VAPID_PRIVATE_KEY`。两种服务都没有时，可开启「本机热点提醒」，由 App 定期在后台检查热榜。
+在首页开启「即时提醒」并允许系统通知，服务端会根据兴趣即时推送热点和行情。点击「忽略」后首页不再提示，可在「设置 → 通知」中重新开启或关闭。行情详情支持关注和标记「不感兴趣」。
+
+App 通过 [UnifiedPush](https://unifiedpush.org) 接收服务端的 Web Push：装有 ntfy 等分发器时由它送达，否则使用 Google 服务。服务端需配置 `VAPID_PUBLIC_KEY` 和 `VAPID_PRIVATE_KEY`。
 
 ## 自动更新
 

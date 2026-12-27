@@ -17,6 +17,7 @@ import type { NotificationChannelDto } from "@/components/settings/types";
 import type { NotificationChannelType } from "@/lib/db/schema-types";
 import { apiFetch } from "@/lib/query/api";
 import { queryKeys } from "@/lib/query/keys";
+import { refreshDelivery } from "@/lib/query/notifications";
 import { SelectField } from "@/components/ui/select";
 
 interface ChannelEditorDialogProps {
@@ -59,6 +60,7 @@ function ChannelEditorForm({
     onSuccess: () => {
       toast.success(isEdit ? "通知渠道已更新" : "通知渠道已创建");
       void queryClient.invalidateQueries({ queryKey: queryKeys.notificationChannels.all });
+      refreshDelivery(queryClient);
       onClose();
     },
     onError: (err) => {

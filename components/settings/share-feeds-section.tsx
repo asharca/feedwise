@@ -216,7 +216,7 @@ function CreateShareFeedForm({
         <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
           <div>
             <p className="text-sm font-medium">仅包含加星文章</p>
-            <p className="text-xs text-muted-foreground">只输出你手动或通过规则收藏的文章</p>
+            <p className="text-xs text-muted-foreground">只输出你收藏的文章</p>
           </div>
           <Switch checked={starred} onCheckedChange={setStarred} ariaLabel="仅包含加星文章" />
         </div>

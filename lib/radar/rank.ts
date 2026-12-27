@@ -54,13 +54,9 @@ export function rankStories(
   profile: Profile,
   state: RadarState,
   known: Set<string>,
-  minHeat: number,
   now: Date,
 ) {
   const prior = new Map(state.stories.map((story) => [story.card.key, story]));
-  const past = state.history
-    .filter((batch) => +now - batch.at >= DAY)
-    .flatMap((batch) => batch.items);
   const ranked: Array<{ story: Story; candidate: Candidate }> = [];
   for (const candidate of candidates) {
     const { key, title, heat, kind, reports, rising, createdAt } = candidate;
@@ -85,8 +81,6 @@ export function rankStories(
     // Keep citations in their original order when only board ranks changed.
     const insight = cached ? old.card.insight : null;
     const reduced = state.reduced.includes(topic);
-    const exposures = past.filter((i) => i.topic === topic);
-    const ignored = exposures.length >= 3 && exposures.every((i) => !i.opened);
     const read = known.has(key) || reports.some((r) => known.has(canonicalizeUrl(r.url)));
     const score = Math.round(
       relevance * 0.75 +
@@ -94,11 +88,8 @@ export function rankStories(
         (rising ? 7 : 0) +
         (reports.length >= 2 ? 5 : 0) +
         (now.getTime() - createdAt.getTime() < 6 * HOUR ? 5 : 0) -
-        (reduced ? 35 : 0) -
-        (ignored ? 20 : 0),
+        (reduced ? 35 : 0),
     );
-    const silent =
-      ignored || read || (kind === "event" ? heat < minHeat : relevance < 85 || minHeat >= 40);
     const story: Story = {
       card: {
         key,
@@ -119,7 +110,7 @@ export function rankStories(
       score,
       relevance,
       published: +createdAt,
-      silent,
+      silent: read,
       analyzed: cached ? old.analyzed : undefined,
       attempted: cached ? old.attempted : undefined,
       previous: cached ? old.previous : (old?.card.insight ?? old?.previous),
@@ -137,7 +128,6 @@ export function rankStories(
     if (index >= 0) continue;
     tokens.push(words);
     selected.push(row);
-    if (selected.length === 30) break;
   }
   return selected;
 }

@@ -49,8 +49,10 @@ macOS 与 Android 使用同一个日历版本和发布标签，详见[客户端�
 
 未读列表里读过的文章会留在原位，切换栏目、重新进入列表或刷新（`⌘R` / 下拉）后才移除。
 
-## 推送说明（APNs / 本地提醒）
+## 即时提醒（APNs）
+
+首页可以启用热点与行情即时提醒。选择「忽略，不再提示」后仍可在设置的通知页面启用或关闭。系统允许通知、设备成功注册 Apple 推送后，服务器会按兴趣发送提醒。点击通知可直达热点简报或对应的行情详情。
 
 - `FeedwiseMac/FeedwiseMac.entitlements` 默认仅开启 App Sandbox 与出站网络权限，以便免费个人签名团队也能直接编译运行。
 - 若使用付费 Apple Developer 账号并已在服务端配置 `APNS_KEY_ID` / `APNS_TEAM_ID` / `APNS_PRIVATE_KEY`，可取消 `FeedwiseMac/FeedwiseMac.entitlements` 中 `com.apple.developer.aps-environment` 的注释以启用 macOS 远程 APNs 推送。
-- 未配置远程推送时，macOS 客户端会在开启「本机后台兜底提醒」后定时在后台轮询热榜并发送系统通知（或直接搭配 Bark 等渠道使用）。
+- 未配置 Apple 推送时，仍可在应用内查看热点和行情、管理其他通知渠道。

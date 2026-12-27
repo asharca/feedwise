@@ -4,10 +4,7 @@ import { embedTexts } from "@/lib/hot/embeddings";
 import { DAY, HOUR } from "./state";
 import type { Candidate } from "./types";
 
-// A worker handles readers sequentially. Don't pull the same board vectors for every reader.
-let boards: { at: number; items: Candidate[] } | undefined;
 export async function boardCandidates(now: Date) {
-  if (boards && +now - boards.at < 5 * 60_000) return boards.items;
   const rows = await radarBoards(
     HOT_SOURCES.map((s) => s.key),
     new Date(+now - 6 * HOUR),
@@ -42,8 +39,7 @@ export async function boardCandidates(now: Date) {
       description: row.description,
     });
   }
-  boards = { at: +now, items: [...candidates.values()] };
-  return boards.items;
+  return [...candidates.values()];
 }
 
 export async function articleCandidates(userId: string, now: Date): Promise<Candidate[]> {

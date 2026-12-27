@@ -84,9 +84,9 @@ class Preferences(context: Context) {
             store.edit { putStringSet("collapsedFolders", value) }
         }
 
-    var localHotEnabled: Boolean
-        get() = store.getBoolean("localHotEnabled", false)
-        set(value) = store.edit { putBoolean("localHotEnabled", value) }
+    init {
+        if (store.contains("localHotEnabled")) store.edit { remove("localHotEnabled") }
+    }
 
     @Synchronized
     fun recordRadarNotification(account: String, id: String): Boolean {

@@ -9,10 +9,8 @@ const mocks = vi.hoisted(() => ({
   getUserSMTPConfig: vi.fn(),
   getUserEmail: vi.fn(),
   logDigestSendWithArticles: vi.fn(),
-  assembleDigestForSubscription: vi.fn(),
-  sendDailyDigestWithRetry: vi.fn(),
+  sendDigest: vi.fn(),
   renderDigestHtml: vi.fn(),
-  renderFallbackHtml: vi.fn(),
   buildEmailLinkFn: vi.fn(),
 }));
 
@@ -27,14 +25,8 @@ vi.mock("@/lib/email/subscription-settings", () => ({
   getUserSMTPConfig: mocks.getUserSMTPConfig,
   getUserEmail: mocks.getUserEmail,
 }));
-vi.mock("@/lib/jobs/workers/digest-worker", () => ({
-  assembleDigestForSubscription: mocks.assembleDigestForSubscription,
-  sendDailyDigestWithRetry: mocks.sendDailyDigestWithRetry,
-}));
+vi.mock("@/lib/email/sender", () => ({ sendDigest: mocks.sendDigest }));
 vi.mock("@/lib/email/templates/digest-html", () => ({ renderDigestHtml: mocks.renderDigestHtml }));
-vi.mock("@/lib/email/templates/digest-fallback-html", () => ({
-  renderFallbackHtml: mocks.renderFallbackHtml,
-}));
 vi.mock("@/lib/email/click-link", () => ({ buildEmailLinkFn: mocks.buildEmailLinkFn }));
 
 import { POST } from "@/app/api/settings/email/history/[logId]/resend/route";
@@ -51,7 +43,6 @@ const article = {
   feedTitle: "F",
   feedId: "f",
   publishedAt: null,
-  tags: [],
 };
 
 function call() {
@@ -82,12 +73,8 @@ beforeEach(() => {
   mocks.getUserEmail.mockResolvedValue("user@example.com");
   mocks.getSubscriptionSettings.mockResolvedValue(null);
   mocks.buildEmailLinkFn.mockReturnValue(((a: { url: string | null }) => a.url ?? "") as never);
-  mocks.assembleDigestForSubscription.mockResolvedValue({
-    digest: { mode: "clustered" } as never,
-    allArticleIds: ["a1"],
-  });
   mocks.renderDigestHtml.mockResolvedValue("<html>x</html>");
-  mocks.sendDailyDigestWithRetry.mockResolvedValue(undefined);
+  mocks.sendDigest.mockResolvedValue(undefined);
   mocks.logDigestSendWithArticles.mockResolvedValue("new-log-id");
 });
 
@@ -125,7 +112,7 @@ describe("POST /api/settings/email/history/[logId]/resend", () => {
   });
 
   it("500 + new failed log row on SMTP error", async () => {
-    mocks.sendDailyDigestWithRetry.mockRejectedValue(new Error("connect ETIMEDOUT"));
+    mocks.sendDigest.mockRejectedValue(new Error("connect ETIMEDOUT"));
     const res = await call();
     expect(res.status).toBe(500);
     const body = await res.json();

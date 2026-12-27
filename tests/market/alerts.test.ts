@@ -1,67 +1,56 @@
-import { describe, expect, it } from "vitest";
-import {
-  formatAlertMessage,
-  isAlertInCooldown,
-  matchesAlertCondition,
-  type AlertCandidate,
-  type AlertEvalContext,
-} from "@/lib/market/alerts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { formatMarketMessage, marketMove } from "@/lib/market/alerts";
 
-const now = new Date("2026-12-13T10:00:00Z");
-
-const baseAlert: AlertCandidate = {
-  id: "a1",
-  userId: "u1",
-  assetId: "asset1",
-  region: "cn",
-  kind: "price_below",
-  threshold: 12000,
-  currency: "CNY",
-  channelIds: ["ch1"],
-  cooldownMinutes: 60,
-  lastTriggeredAt: null,
+const previous = {
+  price: 106,
+  currency: "USD" as const,
+  change24hPct: 6,
+  capturedAt: new Date("2026-12-13T10:00:00Z"),
 };
+const next = { ...previous, capturedAt: new Date("2026-12-13T10:01:00Z") };
 
-const baseCtx: AlertEvalContext = {
-  assetName: "GeForce RTX 5080",
-  assetSlug: "rtx-5080",
-  region: "cn",
-  label: "国内 (闲鱼中位数)",
-  priceUsd: 1600,
-  priceCny: 11600,
-  change24hPct: -7.5,
-  change7dPct: -12.4,
-  msrpPremiumPct: 39.78,
-  cnUsSpreadPct: -15.2,
-  now,
-  appUrl: "https://feedwise.example.com",
-};
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
-describe("market alerts", () => {
-  it("matches price_below in target currency and region", () => {
-    expect(matchesAlertCondition(baseAlert, baseCtx)).toBe(true);
-    expect(matchesAlertCondition({ ...baseAlert, region: "us" }, baseCtx)).toBe(false);
-    expect(matchesAlertCondition({ ...baseAlert, threshold: 10000 }, baseCtx)).toBe(false);
+describe("instant market moves", () => {
+  it("ignores repeated prices, minor drift, and late quotes", () => {
+    expect(marketMove({ ...next, change24hPct: 10 }, previous, 5)).toBeNull();
+    expect(marketMove({ ...next, price: 106.1, change24hPct: 6.1 }, previous, 5)).toBeNull();
+    expect(marketMove({ ...previous, price: 90, change24hPct: -10 }, next, 5)).toBeNull();
   });
 
-  it("respects cooldown window", () => {
-    const recent = new Date(now.getTime() - 30 * 60_000);
-    const expired = new Date(now.getTime() - 90 * 60_000);
-    expect(isAlertInCooldown({ cooldownMinutes: 60, lastTriggeredAt: recent }, now)).toBe(true);
-    expect(isAlertInCooldown({ cooldownMinutes: 60, lastTriggeredAt: expired }, now)).toBe(false);
-    expect(matchesAlertCondition({ ...baseAlert, lastTriggeredAt: recent }, baseCtx)).toBe(false);
+  it("reports a further advance and reversal within minutes on the same day", () => {
+    const advance = { ...next, price: 108, change24hPct: 8 };
+    expect(marketMove(advance, previous, 5)).toEqual({ period: "24 小时", pct: 8 });
+    const reversal = { ...advance, price: 94, change24hPct: -6 };
+    expect(marketMove(reversal, advance, 5)).toEqual({ period: "24 小时", pct: -6 });
   });
 
-  it("matches percentage drop and formats notification message", () => {
-    const dropAlert: AlertCandidate = {
-      ...baseAlert,
-      kind: "pct_drop_24h",
-      threshold: 5,
-    };
-    expect(matchesAlertCondition(dropAlert, baseCtx)).toBe(true);
-    const msg = formatAlertMessage(dropAlert, baseCtx);
-    expect(msg.title).toContain("GeForce RTX 5080");
-    expect(msg.body).toContain("-7.5%");
-    expect(msg.url).toBe("https://feedwise.example.com/market?asset=rtx-5080");
+  it("uses the native price move for a new ticker with no daily history", () => {
+    const point = { ...next, price: 95.4, change24hPct: null };
+    expect(marketMove(point, previous, 5)).toEqual({ period: "较上次报价", pct: -10 });
+    expect(marketMove({ ...point, currency: "CNY" }, previous, 5)).toBeNull();
+  });
+
+  it("takes the ticker's own volatility into account", () => {
+    const quote = { ...next, change24hPct: -3 };
+    expect(marketMove(quote, undefined, 2)).toEqual({ period: "24 小时", pct: -3 });
+    expect(marketMove(quote, undefined, 5)).toBeNull();
+  });
+
+  it("opens the specific asset on web and mobile and respects instant device preferences", () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://feedwise.example/");
+    const message = formatMarketMessage({ name: "黄金", slug: "gold" }, "全球", next, {
+      period: "24 小时",
+      pct: 6,
+    });
+    expect(message).toMatchObject({
+      title: "黄金 · 24 小时 +6%",
+      body: "最新报价 106 USD · 全球",
+      url: "https://feedwise.example/market?asset=gold",
+      deepLink: "feedwise://market?asset=gold",
+      radarSlot: "instant",
+    });
   });
 });

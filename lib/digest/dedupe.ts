@@ -1,8 +1,23 @@
 import { canonicalizeUrl } from "./normalize-url";
 import type { DigestArticle, DedupedArticle } from "./types";
 
+export function importanceRank(article: DigestArticle): number {
+  switch (article.importance) {
+    case "high":
+      return 3;
+    case "med":
+      return 2;
+    case "low":
+      return 0;
+    default:
+      return 1;
+  }
+}
+
 function pickPrimary(articles: DigestArticle[]): DigestArticle {
   return articles.reduce((earliest, a) => {
+    const rank = importanceRank(a) - importanceRank(earliest);
+    if (rank !== 0) return rank > 0 ? a : earliest;
     const ea = earliest.publishedAt?.getTime() ?? Infinity;
     const aa = a.publishedAt?.getTime() ?? Infinity;
     return aa < ea ? a : earliest;
@@ -55,40 +70,26 @@ function jaccard(a: Set<string>, b: Set<string>): number {
 export function dedupeByTitleSimilarity(
   items: DedupedArticle[],
   threshold: number,
+  limit = Infinity,
 ): DedupedArticle[] {
   const result: DedupedArticle[] = [];
+  const titles: Set<string>[] = [];
   for (const item of items) {
-    const title = item.primary.title?.trim() ?? "";
-    if (title === "") {
+    if (result.length >= limit) break;
+    const tokens = tokenize(item.primary.title);
+    const index = titles.findIndex((title) => jaccard(tokens, title) >= threshold);
+    if (index === -1) {
       result.push(item);
+      titles.push(tokens);
       continue;
     }
-    const tokens = tokenize(title);
-    let mergedAt = -1;
-    for (let i = 0; i < result.length; i++) {
-      const existingTitle = result[i].primary.title?.trim() ?? "";
-      if (existingTitle === "") continue;
-      const existingTokens = tokenize(existingTitle);
-      if (jaccard(tokens, existingTokens) >= threshold) {
-        mergedAt = i;
-        break;
-      }
-    }
-    if (mergedAt === -1) {
-      result.push(item);
-      continue;
-    }
-    const existing = result[mergedAt];
-    const combined: DigestArticle[] = [
-      existing.primary,
-      ...existing.duplicates,
-      item.primary,
-      ...item.duplicates,
-    ];
-    const newPrimary = pickPrimary(combined);
-    result[mergedAt] = {
-      primary: newPrimary,
-      duplicates: combined.filter((c) => c.id !== newPrimary.id),
+    const existing = result[index];
+    const primary = pickPrimary([existing.primary, item.primary]);
+    const other = primary === existing.primary ? item.primary : existing.primary;
+    if (primary === item.primary) titles[index] = tokens;
+    result[index] = {
+      primary,
+      duplicates: [...existing.duplicates, other, ...item.duplicates],
     };
   }
   return result;

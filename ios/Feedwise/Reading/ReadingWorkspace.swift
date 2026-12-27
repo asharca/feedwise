@@ -102,15 +102,9 @@ final class ReadingWorkspace {
     func start() {
         guard syncTask == nil else { return }
         DeepLinkRouter.shared.linkHandler = { [weak self] link in self?.open(link) }
-        PushNotificationManager.shared.bindAPIClient(apiClient)
-        #if os(macOS)
-        BackgroundHotMonitor.startMacPolling(apiClient: apiClient)
-        #endif
+        PushNotificationManager.shared.start(apiClient: apiClient)
         syncTask = Task { [weak self] in
             await self?.syncEngine.sync()
-            if let client = self?.apiClient {
-                await PushNotificationManager.shared.syncDeviceRegistrationIfPossible(apiClient: client)
-            }
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.syncInterval)
                 guard !Task.isCancelled else { return }
@@ -121,12 +115,11 @@ final class ReadingWorkspace {
 
     func stop() {
         DeepLinkRouter.shared.linkHandler = nil
-        DeepLinkRouter.shared.hotDestination = .boards(source: nil, url: nil, rules: false)
+        DeepLinkRouter.shared.hotDestination = .boards(source: nil, url: nil, notifications: false)
+        DeepLinkRouter.shared.marketAsset = nil
+        PushNotificationManager.shared.stop()
         syncTask?.cancel()
         syncTask = nil
-        #if os(macOS)
-        BackgroundHotMonitor.stopMacPolling()
-        #endif
     }
 
     func signOut(_ authManager: AuthManager) async {
@@ -142,11 +135,9 @@ final class ReadingWorkspace {
 
     func didBecomeActive() {
         let isFresh = syncEngine.lastSyncedAt.map { Date().timeIntervalSince($0) < 30 } ?? false
-        guard syncTask != nil, !isFresh else { return }
-        Task {
-            await syncEngine.sync()
-            await PushNotificationManager.shared.refreshStatus()
-        }
+        guard syncTask != nil else { return }
+        Task { await PushNotificationManager.shared.refresh() }
+        if !isFresh { Task { await syncEngine.sync() } }
     }
 
     #if os(iOS)
@@ -154,7 +145,6 @@ final class ReadingWorkspace {
     func didEnterBackground() {
         reader.flushProgress()
         syncEngine.updateWidgetSnapshot()
-        BackgroundHotMonitor.scheduleNextRefresh()
 
         let app = UIApplication.shared
         var assertion = UIBackgroundTaskIdentifier.invalid
@@ -249,12 +239,16 @@ final class ReadingWorkspace {
             subscribeDraft = nil
             router.hotDestination = .radar(batch)
             select(.hot)
+        case .market(let asset):
+            subscribeDraft = nil
+            router.marketAsset = asset
+            select(.market)
         case .hot(let sourceKey, let url):
             subscribeDraft = nil
-            router.hotDestination = .boards(source: sourceKey, url: url, rules: false)
+            router.hotDestination = .boards(source: sourceKey, url: url, notifications: false)
             select(.hot)
         case .hotPush:
-            router.hotDestination = .boards(source: nil, url: nil, rules: true)
+            router.hotDestination = .boards(source: nil, url: nil, notifications: true)
             select(.hot)
         case .reader:
             select(.reader(.unread))

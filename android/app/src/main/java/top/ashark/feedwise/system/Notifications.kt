@@ -17,20 +17,25 @@ import top.ashark.feedwise.R
 object Notifications {
     enum class Channel(val id: String, val title: String) {
         Push("push", "推送通知"),
-        Hot("hot", "本机热点提醒"),
         Update("update", "应用更新"),
     }
 
-    fun createChannels(context: Context) = NotificationManagerCompat.from(context).createNotificationChannelsCompat(
-        Channel.entries.map {
+    fun createChannels(context: Context) {
+        val manager = NotificationManagerCompat.from(context)
+        manager.deleteNotificationChannel("hot")
+        manager.createNotificationChannelsCompat(Channel.entries.map {
             NotificationChannelCompat.Builder(it.id, NotificationManagerCompat.IMPORTANCE_DEFAULT).setName(it.title).build()
-        },
-    )
+        })
+    }
 
     fun needsPermission(context: Context): Boolean = Build.VERSION.SDK_INT >= 33 &&
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
 
-    fun areEnabled(context: Context): Boolean = NotificationManagerCompat.from(context).areNotificationsEnabled()
+    fun canPush(context: Context): Boolean {
+        val manager = NotificationManagerCompat.from(context)
+        return !needsPermission(context) && manager.areNotificationsEnabled() &&
+            manager.getNotificationChannel(Channel.Push.id)?.importance != NotificationManagerCompat.IMPORTANCE_NONE
+    }
 
     fun show(context: Context, channel: Channel, tag: String, title: String, body: String, link: Uri?) {
         if (needsPermission(context)) return

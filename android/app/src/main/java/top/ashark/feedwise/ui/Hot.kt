@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -50,7 +49,6 @@ import top.ashark.feedwise.data.HotItem
 import top.ashark.feedwise.data.WidgetHotItem
 import top.ashark.feedwise.reading.Overlay
 import top.ashark.feedwise.reading.ReadingWorkspace
-import top.ashark.feedwise.reading.RuleSeed
 
 /** What the hot page shows, kept while other pages are open. */
 class HotModel(private val graph: Graph) {
@@ -127,17 +125,8 @@ fun HotScreen(workspace: ReadingWorkspace, model: HotModel) {
         }
         context.openWeb(link.url)
     }
-    fun createRule(title: String, sourceKey: String?) {
-        val snippet = title.take(12)
-        workspace.overlays += Overlay.RuleEditor(seed = RuleSeed(snippet, snippet, sourceKey))
-    }
 
-    Screen(
-        "热榜",
-        actions = {
-            IconAction("热点推送规则", Icons.Outlined.NotificationsActive) { workspace.overlays += Overlay.HotRules }
-        },
-    ) { padding ->
+    Screen("热榜") { padding ->
         PullToRefreshBox(model.isLoading, model::load, Modifier.fillMaxSize().padding(padding)) {
             val board = model.board
             LazyColumn(Modifier.fillMaxSize()) {
@@ -150,7 +139,7 @@ fun HotScreen(workspace: ReadingWorkspace, model: HotModel) {
                             contentPadding = PaddingValues(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            items(model.clusters.take(10)) { ClusterCard(it, ::createRule) }
+                            items(model.clusters.take(10)) { ClusterCard(it) }
                         }
                     }
                 }
@@ -166,7 +155,7 @@ fun HotScreen(workspace: ReadingWorkspace, model: HotModel) {
                     }
                     board == null -> Unit
                     board.items.isEmpty() -> item { Note(board.error ?: "暂无数据") }
-                    else -> items(board.items, { it.id }) { HotRow(it) { createRule(it.title, board.source.key) } }
+                    else -> items(board.items, { it.id }) { HotRow(it) }
                 }
             }
         }
@@ -182,10 +171,10 @@ fun <T> ChipRow(options: List<Pair<T, String>>, selected: T?, onSelect: (T) -> U
 }
 
 @Composable
-private fun ClusterCard(cluster: HotCluster, onCreateRule: (String, String?) -> Unit) {
+private fun ClusterCard(cluster: HotCluster) {
     val context = LocalContext.current
     val first = cluster.sources.firstOrNull()
-    HotMenu(first?.url, { onCreateRule(cluster.title, null) }) { onLongClick ->
+    HotMenu(first?.url) { onLongClick ->
         OutlinedCard(Modifier.width(230.dp).combinedClickable(onLongClick = onLongClick) { context.openWeb(first?.url) }) {
             Column(Modifier.padding(12.dp), Arrangement.spacedBy(6.dp)) {
                 Text(
@@ -204,10 +193,10 @@ private fun ClusterCard(cluster: HotCluster, onCreateRule: (String, String?) -> 
 }
 
 @Composable
-private fun HotRow(item: HotItem, onCreateRule: () -> Unit) {
+private fun HotRow(item: HotItem) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
-    HotMenu(item.url, onCreateRule) { onLongClick ->
+    HotMenu(item.url) { onLongClick ->
         Row(
             Modifier.fillMaxWidth().combinedClickable(onLongClick = onLongClick) { context.openWeb(item.url) }
                 .padding(horizontal = 16.dp, vertical = 10.dp),
@@ -238,14 +227,14 @@ private fun HotRow(item: HotItem, onCreateRule: () -> Unit) {
 }
 
 @Composable
-private fun HotMenu(url: String?, onCreateRule: () -> Unit, content: @Composable (onLongClick: () -> Unit) -> Unit) {
+private fun HotMenu(url: String?, content: @Composable (onLongClick: (() -> Unit)?) -> Unit) {
+    if (url.isNullOrEmpty()) return content(null)
     val context = LocalContext.current
     var isOpen by remember { mutableStateOf(false) }
     Box {
         content { isOpen = true }
         DropdownMenu(isOpen, { isOpen = false }) {
-            MenuItem("创建热点推送规则", { isOpen = false }, action = onCreateRule)
-            if (!url.isNullOrEmpty()) MenuItem("分享链接", { isOpen = false }) { context.shareText(url) }
+            MenuItem("分享链接", { isOpen = false }) { context.shareText(url) }
         }
     }
 }

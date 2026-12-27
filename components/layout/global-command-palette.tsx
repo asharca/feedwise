@@ -186,7 +186,7 @@ export function GlobalCommandPalette({
         label: "打开设置",
         group: "快捷操作",
         icon: Settings,
-        keywords: ["settings", "preferences", "外观", "规则"],
+        keywords: ["settings", "preferences", "外观", "兴趣推送", "即时提醒", "通知渠道"],
         onSelect: openSettings,
       },
       {

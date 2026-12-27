@@ -5,21 +5,65 @@ import UserNotifications
 import UIKit
 #elseif os(macOS)
 import AppKit
+import Security
 #endif
+
+@MainActor
+struct ApplePush {
+    let environment: String?
+    let status: () async -> UNAuthorizationStatus
+    let requestAuthorization: () async throws -> Bool
+    let register: () -> Void
+
+    static let system = ApplePush(
+        environment: environmentForBuild,
+        status: { await UNUserNotificationCenter.current().notificationSettings().authorizationStatus },
+        requestAuthorization: {
+            try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound])
+        },
+        register: {
+            #if os(iOS)
+            UIApplication.shared.registerForRemoteNotifications()
+            #elseif os(macOS)
+            NSApplication.shared.registerForRemoteNotifications()
+            #endif
+        }
+    )
+
+    private static var environmentForBuild: String? {
+        #if os(macOS)
+        guard let task = SecTaskCreateFromSelf(nil),
+              let value = SecTaskCopyValueForEntitlement(task, "com.apple.developer.aps-environment" as CFString, nil) as? String
+        else { return nil }
+        return value == "development" ? "sandbox" : "production"
+        #elseif DEBUG
+        return "sandbox"
+        #else
+        return "production"
+        #endif
+    }
+}
 
 @MainActor
 @Observable
 final class PushNotificationManager {
-    static let shared = PushNotificationManager()
+    static let shared = PushNotificationManager(apple: .system)
+    private let apple: ApplePush
 
-    var authorizationStatus: UNAuthorizationStatus = .notDetermined
-    var apnsTokenHex: String? = AppPreferences.savedApnsTokenHex
-    var apnsRegistrationError: String?
-    var apnsServerConfigured: Bool = false
-    var isWorking: Bool = false
+    init(apple: ApplePush) {
+        self.apple = apple
+    }
 
-    private weak var activeAPIClient: APIClient?
+    private(set) var authorizationStatus: UNAuthorizationStatus = .notDetermined
+    private(set) var instant: InstantStatusDTO?
+    private(set) var errorMessage: String?
+    private(set) var isWorking = false
+    private(set) var apnsServerConfigured: Bool?
     private var lastBadgeCount: Int?
+    private var apiClient: APIClient?
+    private var revision = 0
+    private var refreshing = false
+    private var pendingToken: CheckedContinuation<String, Error>?
 
     var statusLabel: String {
         switch authorizationStatus {
@@ -32,87 +76,192 @@ final class PushNotificationManager {
         }
     }
 
-    var isAuthorized: Bool {
+    private var isAuthorized: Bool {
         authorizationStatus == .authorized || authorizationStatus == .provisional
     }
 
-    func bindAPIClient(_ apiClient: APIClient) {
-        self.activeAPIClient = apiClient
+    var unavailableReason: String? {
+        if apnsServerConfigured == false { return "服务器尚未配置 Apple 推送，仍可在应用内查看热点和行情。" }
+        if apple.environment == nil { return "此版本未签署 Apple 推送权限，仍可在应用内查看热点和行情。" }
+        if authorizationStatus == .denied { return "请先在系统设置中允许 Feedwise 发送通知。" }
+        if apnsServerConfigured == nil { return "尚未确认服务器的 Apple 推送配置。" }
+        return nil
     }
 
-    func refreshStatus() async {
-        let settings = await UNUserNotificationCenter.current().notificationSettings()
-        authorizationStatus = settings.authorizationStatus
-    }
-
-    func refreshServerDevices(apiClient: APIClient) async {
-        activeAPIClient = apiClient
-        do {
-            let res = try await apiClient.fetchMobileDevices()
-            apnsServerConfigured = res.apnsConfigured
-        } catch {
-            // Keep prior state when offline.
+    @discardableResult
+    func start(apiClient: APIClient) -> Task<Void, Never> {
+        self.apiClient = apiClient
+        let request = revision
+        return Task {
+            guard request == revision else { return }
+            await refresh()
+            // Renew a previously registered device without changing the user's instant preference.
+            guard request == revision, isAuthorized, unavailableReason == nil,
+                  AppPreferences.savedApnsTokenHex != nil else { return }
+            apple.register()
         }
     }
 
-    func requestAuthorizationAndRegister(apiClient: APIClient) async {
-        activeAPIClient = apiClient
+    func stop() {
+        revision += 1
+        apiClient = nil
+        instant = nil
+        errorMessage = nil
+        apnsServerConfigured = nil
+        refreshing = false
+        isWorking = false
+        finishRegistration(.failure(CancellationError()))
+    }
+
+    func refresh() async {
+        guard let apiClient, !isWorking, !refreshing else { return }
+        refreshing = true
+        let request = revision
+        defer { if request == revision { refreshing = false } }
+        async let devices = apiClient.fetchMobileDevices()
+        async let status = apiClient.fetchInstantStatus()
+        let permission = await apple.status()
+        guard request == revision else { return }
+        authorizationStatus = permission
+        do {
+            let result = try await status
+            guard request == revision else { return }
+            instant = result
+            errorMessage = nil
+        } catch {
+            guard request == revision else { return }
+            errorMessage = "无法获取即时提醒状态：\(error.localizedDescription)"
+        }
+        do {
+            let result = try await devices
+            guard request == revision else { return }
+            apnsServerConfigured = result.apnsConfigured
+        } catch {
+            guard request == revision else { return }
+            apnsServerConfigured = nil
+            errorMessage = "无法获取 Apple 推送配置：\(error.localizedDescription)"
+        }
+    }
+
+    func updateInstant(_ action: InstantAction) async {
+        await perform(action)
+    }
+
+    func registerDevice() async {
+        await perform(nil)
+    }
+
+    // Standalone APNs registration is also available for other notification channels.
+    private func perform(_ action: InstantAction?) async {
+        guard let apiClient, !isWorking else { return }
+        revision += 1
+        let request = revision
+        refreshing = false
         isWorking = true
-        apnsRegistrationError = nil
-        defer { isWorking = false }
-
+        errorMessage = nil
+        defer { if request == revision { isWorking = false } }
         do {
-            let granted = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound])
-            await refreshStatus()
-            if !granted {
-                apnsRegistrationError = "未授予通知权限，请在系统设置中开启 Feedwise 通知。"
-                return
+            if action == nil || action == .enable {
+                guard let environment = apple.environment, unavailableReason == nil else {
+                    errorMessage = unavailableReason
+                    return
+                }
+                let granted = try await apple.requestAuthorization()
+                let permission = await apple.status()
+                guard request == revision else { return }
+                authorizationStatus = permission
+                guard granted, isAuthorized else {
+                    errorMessage = "未获得通知权限，请在系统设置中允许 Feedwise 发送通知。"
+                    return
+                }
+                let token = try await requestDeviceToken()
+                guard request == revision else { return }
+                let registration = try await apiClient.registerMobileDevice(deviceRequest(token, environment))
+                guard request == revision else { return }
+                apnsServerConfigured = registration.apnsConfigured
+                guard registration.apnsConfigured else { return }
+                AppPreferences.savedApnsTokenHex = token
             }
-            registerForRemoteNotificationsIfSupported()
-            await syncDeviceRegistrationIfPossible(apiClient: apiClient)
+            if let action {
+                let result = try await apiClient.updateInstantStatus(action)
+                guard request == revision else { return }
+                instant = result
+                if action == .enable && !result.enabled { errorMessage = "服务器未能启用即时提醒，请重试。" }
+            }
         } catch {
-            apnsRegistrationError = error.localizedDescription
+            guard request == revision else { return }
+            errorMessage = "通知设置未完成：\(error.localizedDescription)"
         }
+    }
+
+    private func requestDeviceToken() async throws -> String {
+        // Apple can leave registration pending when the device cannot reach APNs.
+        let timeout = Task {
+            try await Task.sleep(for: .seconds(20))
+            finishRegistration(.failure(URLError(.timedOut)))
+        }
+        defer { timeout.cancel() }
+        return try await withCheckedThrowingContinuation { continuation in
+            pendingToken = continuation
+            apple.register()
+        }
+    }
+
+    private func finishRegistration(_ result: Result<String, Error>) {
+        let continuation = pendingToken
+        pendingToken = nil
+        continuation?.resume(with: result)
     }
 
     func didRegisterForRemoteNotifications(deviceToken: Data) {
         let hex = deviceToken.map { String(format: "%02x", $0) }.joined()
-        apnsTokenHex = hex
-        apnsRegistrationError = nil
-        AppPreferences.savedApnsTokenHex = hex
-
-        if let apiClient = activeAPIClient {
-            Task {
-                await registerToken(hex, apiClient: apiClient)
+        if pendingToken != nil {
+            finishRegistration(.success(hex))
+            return
+        }
+        guard let apiClient, let environment = apple.environment, isAuthorized,
+              AppPreferences.savedApnsTokenHex != nil else { return }
+        let request = revision
+        Task {
+            guard request == revision else { return }
+            do {
+                let result = try await apiClient.registerMobileDevice(deviceRequest(hex, environment))
+                guard request == revision else { return }
+                apnsServerConfigured = result.apnsConfigured
+                AppPreferences.savedApnsTokenHex = hex
+            } catch {
+                if request == revision { errorMessage = "设备注册失败：\(error.localizedDescription)" }
             }
         }
     }
 
     func didFailToRegisterForRemoteNotifications(error: Error) {
-        #if targetEnvironment(simulator)
-        apnsRegistrationError = "模拟器或未签名构建暂无法获取 APNs Token；可使用「Bark」或「本地后台热点提醒」。"
-        #else
-        apnsRegistrationError = "APNs 注册失败：\(error.localizedDescription)"
-        #endif
-    }
-
-    func syncDeviceRegistrationIfPossible(apiClient: APIClient) async {
-        activeAPIClient = apiClient
-        await refreshStatus()
-        await refreshServerDevices(apiClient: apiClient)
-        if let token = apnsTokenHex, !token.isEmpty {
-            await registerToken(token, apiClient: apiClient)
-        } else if isAuthorized {
-            registerForRemoteNotificationsIfSupported()
+        if pendingToken != nil {
+            finishRegistration(.failure(error))
+        } else if apiClient != nil {
+            errorMessage = "Apple 推送注册失败：\(error.localizedDescription)"
         }
     }
 
-    private func registerForRemoteNotificationsIfSupported() {
+    private func deviceRequest(_ token: String, _ environment: String) -> RegisterDeviceRequest {
         #if os(iOS)
-        UIApplication.shared.registerForRemoteNotifications()
+        let deviceName = "iOS · " + UIDevice.current.name
         #elseif os(macOS)
-        NSApplication.shared.registerForRemoteNotifications()
+        let deviceName = "Mac · " + (Host.current().localizedName ?? "Mac")
         #endif
+        return RegisterDeviceRequest(
+            deviceToken: token,
+            environment: environment,
+            bundleId: Bundle.main.bundleIdentifier ?? "top.ashark.feedwise",
+            deviceName: deviceName,
+            ensureChannel: true
+        )
+    }
+
+    func unregisterCurrentDevice(apiClient: APIClient) async {
+        guard let token = AppPreferences.savedApnsTokenHex else { return }
+        AppPreferences.savedApnsTokenHex = nil
+        try? await apiClient.unregisterMobileDevice(token: token)
     }
 
     func updateAppBadge(unreadCount: Int) {
@@ -131,52 +280,5 @@ final class PushNotificationManager {
         Task {
             try? await UNUserNotificationCenter.current().setBadgeCount(clamped)
         }
-    }
-
-    private func registerToken(_ token: String, apiClient: APIClient) async {
-        #if DEBUG
-        let env = "sandbox"
-        #else
-        let env = "production"
-        #endif
-        let bundleId = Bundle.main.bundleIdentifier ?? "top.ashark.feedwise"
-        #if os(iOS)
-        let deviceName = "iOS · " + UIDevice.current.name
-        #elseif os(macOS)
-        let deviceName = "Mac · " + (Host.current().localizedName ?? "Mac")
-        #else
-        let deviceName = "Apple Device"
-        #endif
-        do {
-            let res = try await apiClient.registerMobileDevice(
-                RegisterDeviceRequest(
-                    deviceToken: token,
-                    environment: env,
-                    bundleId: bundleId,
-                    deviceName: deviceName,
-                    ensureChannel: true
-                )
-            )
-            apnsServerConfigured = res.apnsConfigured
-            await refreshServerDevices(apiClient: apiClient)
-        } catch {
-            apnsRegistrationError = "设备 Token 上报失败：\(error.localizedDescription)"
-        }
-    }
-
-    func unregisterCurrentDevice(apiClient: APIClient) async {
-        guard let token = apnsTokenHex, !token.isEmpty else { return }
-        try? await apiClient.unregisterMobileDevice(token: token)
-    }
-
-    func scheduleLocalHotNotification(id: String, title: String, body: String, deepLink: URL) async throws {
-        let content = UNMutableNotificationContent()
-        content.title = title
-        content.body = body
-        content.sound = .default
-        content.userInfo = ["deepLink": deepLink.absoluteString]
-
-        let request = UNNotificationRequest(identifier: "feedwise-hot-\(id)", content: content, trigger: nil)
-        try await UNUserNotificationCenter.current().add(request)
     }
 }

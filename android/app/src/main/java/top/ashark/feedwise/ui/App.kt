@@ -105,9 +105,7 @@ private fun OverlayScreen(graph: Graph, overlay: Overlay) {
     when (overlay) {
         Overlay.Settings -> SettingsScreen(graph, onBack = close)
         is Overlay.Radar -> RadarScreen(graph, overlay.batch, close)
-        Overlay.HotRules -> HotRulesScreen(graph, close)
         Overlay.Channels -> ChannelsScreen(graph, close)
-        is Overlay.RuleEditor -> RuleEditorScreen(graph, overlay, close)
         Overlay.AddChannel -> AddChannelScreen(graph, close)
     }
 }
@@ -199,5 +197,5 @@ private fun PageContent(graph: Graph, page: Page, hot: HotModel, market: MarketM
         is Page.Reader, Page.Picks -> reading()
         Page.Hot -> HotScreen(graph.workspace, hot)
         Page.Ai -> ChatScreen(graph)
-        Page.Market -> MarketScreen(market)
+        Page.Market -> MarketScreen(graph.workspace, market)
     }

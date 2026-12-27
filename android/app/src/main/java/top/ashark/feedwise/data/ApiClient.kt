@@ -213,9 +213,6 @@ class ApiClient(
         call("POST", "/api/radar", body = buildJsonObject { put("key", key); put("action", action) })
     }
 
-    suspend fun claimRadar(): RadarNotification? =
-        call("POST", "/api/radar/fallback", body = buildJsonObject { put("platform", "android") }).decode()
-
     suspend fun hotBoards(category: String = "all"): HotBoardsResponse =
         call("GET", "/api/hot", "category" to category).decode()
 
@@ -227,18 +224,19 @@ class ApiClient(
     suspend fun marketHistory(slug: String, range: String): MarketHistory =
         call("GET", "/api/market/assets/$slug/history", "range" to range).decode()
 
-    // Rules and notifications
+    suspend fun marketInterest(slug: String): MarketInterest = call("GET", "/api/market/assets/$slug/interest").decode()
 
-    suspend fun rules(): List<Rule> = call("GET", "/api/rules").decode()
+    suspend fun setMarketInterest(slug: String, action: String): MarketInterest = call(
+        "POST", "/api/market/assets/$slug/interest", body = buildJsonObject { put("action", action) },
+    ).decode()
 
-    suspend fun createRule(rule: RuleCreateRequest): Rule = call("POST", "/api/rules", body = json(rule)).decode()
+    // Notifications
 
-    suspend fun updateRule(id: String, patch: RulePatchRequest): Rule =
-        call("PATCH", "/api/rules/$id", body = json(patch)).decode()
+    suspend fun instant(): InstantSettings = call("GET", "/api/instant", "platform" to "android").decode()
 
-    suspend fun deleteRule(id: String) {
-        call("DELETE", "/api/rules/$id")
-    }
+    suspend fun setInstant(action: String): InstantSettings = call(
+        "POST", "/api/instant", body = buildJsonObject { put("action", action); put("platform", "android") },
+    ).decode()
 
     suspend fun channels(): List<NotificationChannel> = call("GET", "/api/notification-channels").decode()
 

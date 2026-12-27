@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lt, notInArray, or, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, lt, or, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   autoRules,
@@ -6,20 +6,13 @@ import {
   hotEventFollows,
   hotEvents,
   hotItems,
-  marketAlerts,
   marketAssets,
   marketTickers,
 } from "@/lib/db/schema";
-import type {
-  AutoRuleInterest,
-  AutoRuleKind,
-  BrowseKind,
-  MarketRegion,
-} from "@/lib/db/schema-types";
+import type { AutoRuleInterest, AutoRuleKind, BrowseKind } from "@/lib/db/schema-types";
 import type { ReadTitle } from "@/lib/interests/keywords";
 
 export type AutoRule = typeof autoRules.$inferSelect;
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 const EVENTS = "hot-events";
 
 /**
@@ -92,7 +85,7 @@ export async function assetVisits(userId: string, since: Date): Promise<Map<stri
   return new Map(rows.map((row) => [row.slug, row.visits]));
 }
 
-/** Assets that still have a live quote, with the market their alerts follow. */
+/** A representative live ticker per asset for the interest summary. */
 export async function alertableAssets() {
   const rows = await db
     .selectDistinctOn([marketAssets.id], {
@@ -100,7 +93,6 @@ export async function alertableAssets() {
       slug: marketAssets.slug,
       name: marketAssets.name,
       symbol: marketAssets.symbol,
-      region: marketTickers.region,
       tickerId: marketTickers.id,
     })
     .from(marketAssets)
@@ -129,9 +121,7 @@ export function listAutoRules(userId: string): Promise<AutoRule[]> {
   return db.select().from(autoRules).where(eq(autoRules.userId, userId));
 }
 
-export type AutoRulePatch = Partial<
-  Pick<AutoRule, "enabled" | "channelIds" | "minHeat" | "excluded">
->;
+export type AutoRulePatch = Partial<Pick<AutoRule, "enabled" | "channelIds" | "excluded">>;
 
 export async function patchAutoRule(userId: string, kind: AutoRuleKind, patch: AutoRulePatch) {
   await db
@@ -140,12 +130,11 @@ export async function patchAutoRule(userId: string, kind: AutoRuleKind, patch: A
     .onConflictDoUpdate({ target: [autoRules.userId, autoRules.kind], set: patch });
 }
 
-/** Recompute one kind and bring the rule or alerts it stands for in line. */
+/** Recompute against the latest exclusions without overwriting concurrent feedback. */
 export function saveInterests(
   userId: string,
   kind: AutoRuleKind,
   compute: (excluded: ReadonlySet<string>) => AutoRuleInterest[],
-  assets: ReadonlyMap<string, { id: string; region: MarketRegion }>,
 ) {
   return db.transaction(async (tx) => {
     await tx.insert(autoRules).values({ userId, kind }).onConflictDoNothing();
@@ -157,62 +146,8 @@ export function saveInterests(
       .set({ interests, refreshedAt: new Date() })
       .where(where)
       .returning();
-    if (kind === "market") await writeMarketAlerts(tx, row, assets);
     return row;
   });
-}
-
-async function writeMarketAlerts(
-  tx: Tx,
-  row: AutoRule,
-  assets: ReadonlyMap<string, { id: string; region: MarketRegion }>,
-) {
-  const active = row.enabled && row.channelIds.length > 0;
-  const alerts = (active ? row.interests : []).flatMap(({ value, thresholdPct }) => {
-    const asset = assets.get(value);
-    if (!asset || thresholdPct === undefined) return [];
-    return (["pct_drop_24h", "pct_rise_24h"] as const).map((kind) => ({
-      userId: row.userId,
-      assetId: asset.id,
-      region: asset.region,
-      kind,
-      threshold: thresholdPct,
-      channelIds: row.channelIds,
-      cooldownMinutes: 24 * 60,
-      auto: true,
-    }));
-  });
-  const mine = and(eq(marketAlerts.userId, row.userId), eq(marketAlerts.auto, true));
-  // Turning it off keeps the rows, and with them the cooldown.
-  await tx
-    .update(marketAlerts)
-    .set({ enabled: false })
-    .where(
-      alerts.length
-        ? and(
-            mine,
-            notInArray(
-              marketAlerts.assetId,
-              alerts.map((alert) => alert.assetId),
-            ),
-          )
-        : mine,
-    );
-  if (!alerts.length) return;
-  await tx
-    .insert(marketAlerts)
-    .values(alerts)
-    .onConflictDoUpdate({
-      target: [marketAlerts.userId, marketAlerts.assetId, marketAlerts.kind],
-      targetWhere: sql`auto`,
-      set: {
-        enabled: true,
-        region: sql`excluded.region`,
-        threshold: sql`excluded.threshold`,
-        channelIds: sql`excluded.channel_ids`,
-        updatedAt: new Date(),
-      },
-    });
 }
 
 export async function usersWithStaleAutoRules(before: Date): Promise<string[]> {

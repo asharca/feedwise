@@ -6,12 +6,9 @@ import {
 import { enqueueNotification } from "@/lib/jobs/queues/notify";
 import { followMessage } from "./event-message";
 
-/** New coverage is collected for this long rather than pushed one report at a time. */
-const NOTIFY_INTERVAL_MS = 30 * 60_000;
-
 /** Push coverage that joined followed events since each follower's last push. */
 export async function notifyEventFollowers(now: Date): Promise<void> {
-  const follows = await readDueFollows(new Date(now.getTime() - NOTIFY_INTERVAL_MS));
+  const follows = await readDueFollows(now);
   const reports = await readCurrentReports([...new Set(follows.map((follow) => follow.eventId))]);
   for (const { userId, eventId, channelIds, notifiedAt, title } of follows) {
     const fresh = reports.filter(

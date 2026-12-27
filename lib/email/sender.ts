@@ -1,31 +1,16 @@
 import nodemailer from "nodemailer";
 import type { Transporter } from "nodemailer";
 
-interface SMTPConfig {
-  host: string;
-  port: number;
-  user: string;
-  pass: string;
-  from: string;
-}
+import type { SMTPConfig } from "./subscription-settings";
 
-export function getEmailTransporter(userSmtp?: SMTPConfig | null): Transporter {
+function getEmailTransporter(userSmtp?: SMTPConfig | null): Transporter {
   const host = userSmtp?.host || process.env.SMTP_HOST;
   const port = userSmtp?.port || parseInt(process.env.SMTP_PORT || "587");
   const user = userSmtp?.user || process.env.SMTP_USER;
   const pass = userSmtp?.pass || process.env.SMTP_PASS;
 
   if (!host || !user || !pass) {
-    if (!userSmtp) {
-      console.warn("Email not configured. SMTP_HOST, SMTP_USER, SMTP_PASS required.");
-    }
-    // Return a mock transporter that doesn't send emails
-    return {
-      sendMail: async () => {
-        console.log("Email not configured - would send email");
-        return { messageId: "mock" };
-      },
-    } as unknown as Transporter;
+    throw new Error("Email not configured. SMTP_HOST, SMTP_USER, SMTP_PASS required.");
   }
 
   return nodemailer.createTransport({
@@ -33,9 +18,6 @@ export function getEmailTransporter(userSmtp?: SMTPConfig | null): Transporter {
     port,
     secure: port === 465,
     auth: { user, pass },
-    tls: {
-      rejectUnauthorized: false,
-    },
     // Add connection timeout
     connectionTimeout: 10000,
     greetingTimeout: 10000,
@@ -43,38 +25,14 @@ export function getEmailTransporter(userSmtp?: SMTPConfig | null): Transporter {
   });
 }
 
-export function getUserSMTPConfig(userId: string): SMTPConfig | null {
-  // This function is deprecated, use getUserSMTPConfig from subscription-settings.ts instead
-  return null;
-}
-
-export interface EmailArticleTag {
-  id: string;
-  name: string;
-}
-
-export interface EmailArticle {
-  id: string;
-  title: string;
-  url: string;
-  summary: string | null;
-  /** LLM-generated summary; when null the article is excluded from digests. */
-  aiSummary: string | null;
-  importance: "high" | "med" | "low" | null;
-  feedTitle: string | null;
-  feedId: string;
-  publishedAt: Date | null;
-  tags: EmailArticleTag[];
-}
-
-export interface DailyDigestSend {
+export interface DigestSend {
   to: string;
   subject: string;
   html: string;
   smtpConfig?: SMTPConfig | null;
 }
 
-export async function sendDailyDigest(email: DailyDigestSend): Promise<void> {
+export async function sendDigest(email: DigestSend): Promise<void> {
   const transporter = getEmailTransporter(email.smtpConfig);
   const smtpUser = email.smtpConfig?.user || process.env.SMTP_USER || "";
   const useStrictFrom = requiresStrictEnvelopeFrom(smtpUser);

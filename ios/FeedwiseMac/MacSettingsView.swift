@@ -15,9 +15,13 @@ struct MacSettingsView: View {
                 .tabItem { Label("阅读", systemImage: "book") }
 
             NavigationStack {
-                NotificationChannelsView(apiClient: workspace.apiClient)
+                if authManager.currentUser != nil {
+                    NotificationChannelsView(apiClient: workspace.apiClient)
+                } else {
+                    Text("请先在主窗口登录。")
+                }
             }
-            .tabItem { Label("通知渠道", systemImage: "bell.and.waves.left.and.right") }
+            .tabItem { Label("即时提醒与渠道", systemImage: "bell.and.waves.left.and.right") }
 
             MacUpdateSettingsTab()
                 .tabItem { Label("更新", systemImage: "arrow.down.circle") }
