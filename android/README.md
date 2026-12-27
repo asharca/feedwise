@@ -29,13 +29,6 @@ cd android
 
 ## 发布
 
-推送 `android-v` 开头的标签，GitHub Actions 会运行测试、构建签名 APK 并发布到 Release，随后更新 `android.json`，版本号取自标签：
-
-```bash
-git tag android-v1.0.0
-git push origin android-v1.0.0
-```
-
-在 Actions 页面手动运行 “Release Android app” 只构建 APK 供下载，不会发布。
+Android 与 macOS 使用同一个日历版本和发布标签，详见[客户端发布](../README.md#客户端发布)。手动运行 `Release apps` 可下载两端的构建产物。
 
 工作流需要两个仓库 Secret：`ANDROID_KEYSTORE_BASE64`（别名为 `feedwise` 的密钥库，base64 编码）和 `ANDROID_KEYSTORE_PASSWORD`。密钥库务必另行备份：丢失后无法再为已安装的用户提供覆盖更新。

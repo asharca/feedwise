@@ -1,0 +1,145 @@
+name: Release apps
+
+on:
+  push:
+    tags: ["app-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      name: ${{ steps.version.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        run: |
+          version=$(awk '$1 == "MARKETING_VERSION" {print $3}' app-version.xcconfig)
+          [[ $version =~ ^[1-9][0-9]{3}\.([1-9]|1[0-2])\.[1-9][0-9]?$ ]] || { echo 'Invalid CalVer'; exit 1; }
+          if [[ $GITHUB_EVENT_NAME == push && $GITHUB_REF_NAME != "app-v$version" ]]; then
+            echo "::error::Expected tag app-v$version"
+            exit 1
+          fi
+          echo "name=$version" >> "$GITHUB_OUTPUT"
+
+  android:
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install the Android platform
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" >/dev/null
+      - name: Test
+        run: ./gradlew :app:testDebugUnitTest
+      - name: Build and verify APK
+        env:
+          VERSION: ${{ needs.version.outputs.name }}
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/release.jks
+        run: |
+          : "${KEYSTORE_BASE64:?}" "${ANDROID_KEYSTORE_PASSWORD:?}"
+          trap 'rm -f "$ANDROID_KEYSTORE_FILE"' EXIT
+          base64 -d <<<"$KEYSTORE_BASE64" > "$ANDROID_KEYSTORE_FILE"
+          ./gradlew --no-configuration-cache :app:assembleRelease
+          apk=app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify "$apk"
+          mkdir -p build
+          mv "$apk" "build/Feedwise-$VERSION.apk"
+          jq -e --arg version "$VERSION" '.elements[0] | select(.versionName == $version) | {versionName, versionCode}' \
+            app/build/outputs/apk/release/output-metadata.json > build/android.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Feedwise-Android
+          overwrite: true
+          path: |
+            android/build/Feedwise-*.apk
+            android/build/android.json
+
+  macos:
+    needs: version
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate the Xcode project
+        env:
+          XCODEGEN_VERSION: 2.49.1
+          XCODEGEN_SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+          echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
+      - name: Test
+        run: |
+          xcodebuild test -quiet -project Feedwise.xcodeproj -scheme FeedwiseMac \
+            -destination platform=macOS -derivedDataPath build/test CODE_SIGN_IDENTITY=-
+      - name: Build and verify DMG
+        env:
+          VERSION: ${{ needs.version.outputs.name }}
+        run: |
+          xcodebuild build -quiet -project Feedwise.xcodeproj -scheme FeedwiseMac -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath build/release CODE_SIGN_IDENTITY=- CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO
+          app=build/release/Build/Products/Release/Feedwise.app
+          codesign --verify --deep --strict "$app"
+          for key in CFBundleShortVersionString CFBundleVersion; do
+            test "$(plutil -extract "$key" raw "$app/Contents/Info.plist")" = "$VERSION"
+          done
+          mkdir build/dmg
+          ditto "$app" build/dmg/Feedwise.app
+          ln -s /Applications build/dmg/Applications
+          hdiutil create -volname Feedwise -srcfolder build/dmg -format UDZO "build/Feedwise-$VERSION.dmg"
+      - name: Sign Sparkle update
+        if: github.event_name == 'push'
+        env:
+          VERSION: ${{ needs.version.outputs.name }}
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          : "${SPARKLE_PRIVATE_KEY:?}"
+          trap 'rm -f "$RUNNER_TEMP/sparkle.key"' EXIT
+          printf %s "$SPARKLE_PRIVATE_KEY" > "$RUNNER_TEMP/sparkle.key"
+          build/release/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update \
+            --ed-key-file "$RUNNER_TEMP/sparkle.key" "build/Feedwise-$VERSION.dmg" > build/signature.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Feedwise-macOS
+          overwrite: true
+          path: |
+            ios/build/*.dmg
+            ios/build/signature.txt
+
+  publish:
+    if: github.event_name == 'push'
+    needs: [version, android, macos]
+    runs-on: ubuntu-latest
+    concurrency: app-release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish both apps and refresh installed clients
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.name }}
+        run: bash scripts/publish-apps.sh

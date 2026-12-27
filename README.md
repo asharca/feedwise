@@ -91,6 +91,20 @@ worker 可以水平扩容：订阅调度用 `FOR UPDATE SKIP LOCKED` 认领，�
 
 生成一次 VAPID 密钥（`npx web-push generate-vapid-keys`），为 Web 和 worker 同时设置 `VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY`、`VAPID_SUBJECT`，然后在「设置 → 通知渠道」为每台设备启用。
 
+## 客户端发布
+
+Android、macOS、iOS 和 Apple 扩展共用 [app-version.xcconfig](app-version.xcconfig) 的 `MARKETING_VERSION`。采用 [CalVer](https://calver.org/overview_zhcn.html) 的 `YYYY.MM.MICRO`，按 UTC 发布月份计，月份不补零，每月从 1 开始编号，最多 99 次。例如 `2026.12.1` → `2026.12.2` → `2027.1.1`。Android 的 `versionCode` 按年月和两位序号编码，Apple 使用三段版本号。
+
+修改并提交版本号后，在该提交推送一个标签：
+
+```bash
+version=$(awk '$1 == "MARKETING_VERSION" {print $3}' app-version.xcconfig)
+git tag "app-v$version"
+git push origin "app-v$version"
+```
+
+`Release apps` 检查标签与版本一致，并行测试和构建 [Android](android/README.md) 与 [macOS](ios/README.md)。两端都通过后，APK 和 DMG 一起发布到同一 GitHub Release，随后更新 `updates` 中的 `android.json` 与 `appcast.xml`。若清单上传失败，工作流会尝试恢复两个旧清单，可仅重跑失败的发布任务。手动运行工作流只构建两端，不发布。iOS 仍通过 Xcode 分发。
+
 ## 第三方客户端
 
 在「设置 → 外部连接 → 第三方客户端」设置独立的 API 密码（不是登录密码），用户名为邮箱：

@@ -22,9 +22,10 @@ import top.ashark.feedwise.system.AppUpdater
 class AppUpdaterTest {
     private var published = 0
     private var status = 200
+    private var publishedName = "1.0.0"
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val http = OkHttpClient.Builder().addInterceptor { chain ->
-        val body = """{"versionCode":$published,"versionName":"1.$published","url":"https://example.com/app.apk"}"""
+        val body = """{"versionCode":$published,"versionName":"$publishedName","url":"https://example.com/app.apk"}"""
         Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
             .code(status).message("").body(body.toResponseBody()).build()
     }.build()
@@ -46,6 +47,15 @@ class AppUpdaterTest {
         published = 6
         updater.check(reportsFailure = true)
         assertEquals(6, updater.offer?.versionCode)
+    }
+
+    @Test
+    fun `a legacy install can upgrade to the shared calendar release`() = runBlocking {
+        published = 20261201
+        publishedName = "2026.12.1"
+        val updater = updater()
+        updater.check(reportsFailure = true)
+        assertEquals(publishedName, updater.offer?.versionName)
     }
 
     @Test

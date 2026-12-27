@@ -1,8 +1,19 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
+}
+
+val appVersion = providers.fileContents(rootProject.layout.projectDirectory.file("../app-version.xcconfig"))
+    .asText.map { text ->
+        val properties = Properties().apply { text.reader().use { load(it) } }
+        properties.getProperty("MARKETING_VERSION")
+    }.get()
+require(appVersion.matches(Regex("""[1-9][0-9]{3}\.([1-9]|1[0-2])\.[1-9][0-9]?"""))) {
+    "Expected YYYY.M.release (1–99) in app-version.xcconfig"
 }
 
 android {
@@ -17,9 +28,8 @@ android {
         applicationId = "top.ashark.feedwise"
         minSdk = 26
         targetSdk = 36
-        // The release workflow sets both from the tag.
-        versionName = providers.gradleProperty("versionName").getOrElse("1.0.0")
-        versionCode = providers.gradleProperty("versionCode").getOrElse("1").toInt()
+        versionName = appVersion
+        versionCode = appVersion.split('.').fold(0) { code, part -> code * 100 + part.toInt() }
         val updates = providers.gradleProperty("updateManifestUrl")
             .getOrElse("https://github.com/asharca/feedwise/releases/download/updates/android.json")
         buildConfigField("String", "UPDATE_MANIFEST_URL", "\"$updates\"")

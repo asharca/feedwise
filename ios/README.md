@@ -23,14 +23,7 @@ open Feedwise.xcodeproj
 
 ## 发布 macOS 版本
 
-推送 `mac-v` 开头的标签，GitHub Actions 会运行测试、构建通用版 DMG 并发布到 Release，随后更新应用读取的 `appcast.xml`，版本号取自标签：
-
-```bash
-git tag mac-v1.2.0
-git push origin mac-v1.2.0
-```
-
-在 Actions 页面手动运行 “Release macOS app” 只构建 DMG 供下载，不会发布。
+macOS 与 Android 使用同一个日历版本和发布标签，详见[客户端发布](../README.md#客户端发布)。手动运行 `Release apps` 可下载两端的构建产物。
 
 自动更新使用 [Sparkle](https://sparkle-project.org)，更新源是 GitHub Release 的 `updates` 页。更新包用仓库 Secret `SPARKLE_PRIVATE_KEY` 签名，对应的公钥是 `FeedwiseMac/Info.plist` 中的 `SUPublicEDKey`。私钥务必另行备份：丢失后，已安装的应用会拒绝之后的所有更新。应用需放在「应用程序」文件夹中才能更新。
 
