@@ -178,6 +178,16 @@ class ApiClient(
 
     suspend fun dailyPicks(): DailyPicks = call("GET", "/api/picks").decode()
 
+    suspend fun highlights(articleId: String? = null, cursor: String? = null): HighlightPage =
+        call("GET", "/api/highlights", "articleId" to articleId, "cursor" to cursor).decode()
+
+    suspend fun saveHighlight(request: HighlightRequest): Highlight =
+        call("POST", "/api/highlights", body = json(request)).decode()
+
+    suspend fun deleteHighlight(id: String) {
+        call("DELETE", "/api/highlights/$id")
+    }
+
     // Feeds
 
     suspend fun subscribe(url: String, folderId: String?): SubscribeResponse = call(

@@ -7,6 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import top.ashark.feedwise.data.HighlightRequest
 import top.ashark.feedwise.reading.FeedDestination
 import top.ashark.feedwise.reading.Page
 
@@ -159,6 +160,46 @@ class WorkspaceTest {
         waitForList(12, 11, 10, 1)
         workspace.endSearch()
         waitForList((12 downTo 1).toList())
+    }
+
+    @Test
+    fun `passages survive reopening and removal updates both views without starring`() = runWorkspace {
+        server.addArticles(2, "news")
+        syncEngine.sync()
+        waitForList(2, 1)
+        val reader = workspace.reader
+        val highlights = reader.highlights
+        workspace.selectArticle("a1")
+        val quote = HighlightRequest("a1", "ody", 1, "B", "")
+        highlights.save(quote)
+        highlights.save(quote)
+        assertEquals("ody", highlights.inArticle.single().text)
+        assertFalse(reader.article!!.isStarred)
+        workspace.selectArticle("a2")
+        waitFor("second article highlights") { !highlights.loadingArticle }
+        assertTrue(highlights.inArticle.isEmpty())
+        highlights.save(quote.copy(articleId = "a2"))
+        highlights.save(HighlightRequest("a2", "B", 0, "", "ody"))
+        workspace.closeArticle()
+        workspace.enter(Page.Highlights)
+        waitFor("first passages") { !highlights.loading }
+        assertEquals(listOf("B", "ody"), highlights.items.map { it.text })
+        highlights.load(highlights.nextCursor)
+        waitFor("next passages") { !highlights.loading }
+        assertEquals(listOf("a2", "a2", "a1"), highlights.items.map { it.articleId })
+        val source = highlights.items.last()
+        workspace.openHighlight(source)
+        waitFor("source") { reader.pendingHighlight == source && !highlights.loadingArticle }
+        assertEquals("a1", workspace.selectedArticleId)
+        assertEquals(source, highlights.inArticle.single())
+        reader.didLocate(source, found = false)
+        assertEquals(source, highlights.items.last())
+        workspace.deleteHighlight(source)
+        waitFor("deletion") { highlights.inArticle.isEmpty() }
+        assertFalse(source in highlights.items)
+        workspace.closeArticle()
+        assertEquals(Page.Highlights, workspace.selection)
+        assertTrue(api.highlights(articleId = "a1").items.isEmpty())
     }
 
     @Test

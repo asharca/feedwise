@@ -20,6 +20,7 @@ import {
   useReaderShortcuts,
 } from "@/components/article/article-list-controls";
 import { ArticleReader } from "@/components/article/article-reader";
+import { HighlightList } from "@/components/article/highlight-list";
 import { DatedArticleListPane } from "@/components/article/dated-article-list-pane";
 import { FeedFetchErrorBanner } from "@/components/article/feed-fetch-error-banner";
 import { ListReaderShell, ReaderPlaceholder } from "@/components/article/list-reader-shell";
@@ -56,6 +57,7 @@ function ReaderContent() {
   const search = searchParams.get("search") ?? undefined;
   const since = searchParams.get("since") ?? undefined;
   const articleId = searchParams.get("articleId") ?? undefined;
+  const clips = navView === "starred" && searchParams.has("highlights");
 
   // True when the open article was launched via an in-app click so "Back" can pop
   // that history entry while still collapsing cleanly on deep links / refreshes.
@@ -92,7 +94,7 @@ function ReaderContent() {
     };
   }, [feedId, folderId, tagId, navView, since, search, effectivePaneSearch, contentView]);
 
-  const listEnabled = !showDashboard && (!inSearchMode || Boolean(search?.trim()));
+  const listEnabled = !clips && !showDashboard && (!inSearchMode || Boolean(search?.trim()));
   const articlesQuery = useArticlesInfinite(listFilter, listEnabled);
   const picksQuery = useDailyPicks(showDashboard);
   const articleList = useMemo<Article[]>(() => {
@@ -143,8 +145,10 @@ function ReaderContent() {
   const markAllReadMutation = useMarkAllReadMutation();
 
   const openArticle = useCallback(
-    (id: string, opts?: { feedId?: string }) => {
+    (id: string, opts?: { feedId?: string; highlight?: string }) => {
       const p = new URLSearchParams(searchParams.toString());
+      if (opts?.highlight) p.set("highlight", opts.highlight);
+      else p.delete("highlight");
       if (opts?.feedId) {
         p.set("feedId", opts.feedId);
         p.set("view", "all");
@@ -171,6 +175,7 @@ function ReaderContent() {
     }
     const p = new URLSearchParams(searchParams.toString());
     p.delete("articleId");
+    p.delete("highlight");
     const qs = p.toString();
     shallowReplaceUrl(qs ? `/reader?${qs}` : "/reader");
   }, [searchParams]);
@@ -262,6 +267,7 @@ function ReaderContent() {
       return (
         <ArticleReader
           article={activeArticle}
+          highlightId={searchParams.get("highlight") ?? undefined}
           onMarkRead={handleMarkRead}
           onStar={handleStar}
           onBack={closeArticle}
@@ -349,6 +355,15 @@ function ReaderContent() {
 
   const headerActions = (
     <>
+      {navView === "starred" && (
+        <button
+          type="button"
+          className="rounded-md bg-muted px-2.5 py-1.5 text-xs font-medium hover:bg-accent"
+          onClick={() => shallowPushUrl("/reader?view=starred&highlights=1")}
+        >
+          收藏片段
+        </button>
+      )}
       {articlesQuery.isFetching && !articlesQuery.isPending && (
         <div className="size-3 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-muted-foreground" />
       )}
@@ -374,33 +389,40 @@ function ReaderContent() {
         hasActive={hasActive}
         wide={isWideList(articleView, contentView)}
         list={
-          <DatedArticleListPane
-            title={viewTitle}
-            headerActions={headerActions}
-            notice={feedId ? <FeedFetchErrorBanner feedId={feedId} /> : undefined}
-            search={paneSearch}
-            onSearchChange={setPaneSearch}
-            searchPlaceholder="在当前视图中筛选…"
-            contentView={contentView}
-            onContentViewChange={handleContentViewChange}
-            articles={articleList}
-            dateField="publishedAt"
-            activeId={articleId}
-            onSelect={openArticle}
-            onStar={handleStar}
-            onMarkRead={handleMarkRead}
-            layout={hasActive ? "compact" : "grid"}
-            loading={articlesQuery.isPending}
-            error={listError}
-            onRetry={() => void articlesQuery.refetch()}
-            hasMore={Boolean(articlesQuery.hasNextPage)}
-            loadingMore={articlesQuery.isFetchingNextPage}
-            onLoadMore={handleLoadMore}
-            emptyTitle={effectivePaneSearch ? "未找到匹配文章" : "暂无文章"}
-            emptyHint={
-              effectivePaneSearch ? "试试更换筛选关键词。" : "当前视图下的新文章会显示在这里。"
-            }
-          />
+          clips ? (
+            <HighlightList
+              selected={searchParams.get("highlight")}
+              onOpen={(item) => openArticle(item.articleId, { highlight: item.id })}
+            />
+          ) : (
+            <DatedArticleListPane
+              title={viewTitle}
+              headerActions={headerActions}
+              notice={feedId ? <FeedFetchErrorBanner feedId={feedId} /> : undefined}
+              search={paneSearch}
+              onSearchChange={setPaneSearch}
+              searchPlaceholder="在当前视图中筛选…"
+              contentView={contentView}
+              onContentViewChange={handleContentViewChange}
+              articles={articleList}
+              dateField="publishedAt"
+              activeId={articleId}
+              onSelect={openArticle}
+              onStar={handleStar}
+              onMarkRead={handleMarkRead}
+              layout={hasActive ? "compact" : "grid"}
+              loading={articlesQuery.isPending}
+              error={listError}
+              onRetry={() => void articlesQuery.refetch()}
+              hasMore={Boolean(articlesQuery.hasNextPage)}
+              loadingMore={articlesQuery.isFetchingNextPage}
+              onLoadMore={handleLoadMore}
+              emptyTitle={effectivePaneSearch ? "未找到匹配文章" : "暂无文章"}
+              emptyHint={
+                effectivePaneSearch ? "试试更换筛选关键词。" : "当前视图下的新文章会显示在这里。"
+              }
+            />
+          )
         }
         reader={renderActiveReader(viewTitle)}
       />

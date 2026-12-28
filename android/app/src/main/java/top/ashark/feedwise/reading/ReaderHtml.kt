@@ -61,6 +61,7 @@ h1.fw-title { font-size: 1.5em; line-height: 1.35; margin: 0 0 8px; }
 h2 { font-size: 1.25em; line-height: 1.4; margin: 1.6em 0 .6em; }
 h3 { font-size: 1.1em; line-height: 1.4; margin: 1.4em 0 .5em; }
 a { color: var(--fw-link); }
+mark.fw-passage { background: rgba(255, 196, 0, .38); color: inherit; }
 .fw-meta { font-size: .8em; color: var(--fw-muted); margin-bottom: 22px; }
 .fw-summary { margin: 0 0 24px; padding: 12px 16px; border-radius: 12px; background: var(--fw-fill); font-size: .92em; }
 .fw-summary strong { font-size: .82em; color: var(--fw-muted); }

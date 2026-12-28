@@ -158,6 +158,7 @@ final class SyncEngine {
     func article(id: String) async throws -> CachedArticle {
         if let cached = cachedArticles(ids: [id])[id] { return cached }
         let detail = try await apiClient.fetchArticleDetail(id: id)
+        try Task.checkCancellation()
         if let cached = cachedArticles(ids: [id])[id] { return cached }
         let article = CachedArticle(from: MobileArticleDTO(detail: detail))
         article.apply(detail)

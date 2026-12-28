@@ -225,6 +225,13 @@
       "when": 1798390517921,
       "tag": "0031_instant_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798433773481,
+      "tag": "0032_article_highlights",
+      "breakpoints": true
     }
   ]
 }

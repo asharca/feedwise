@@ -25,6 +25,7 @@ import { syncReadProgressInCache, useFetchFullContentMutation } from "@/lib/read
 import type { ReaderArticleDetail, TagSuggestion } from "@/lib/reader/types";
 import { readerTypographyStyle, useReaderTypography } from "@/lib/reader/typography";
 import { ArticleBody, prepareArticleBodyHtml } from "./article-body";
+import { ArticleHighlights } from "./article-highlights";
 import { ArticleMediaBlock } from "./article-media-block";
 import { ArticleReaderHeader, type ContentDisplayMode } from "./article-reader-header";
 import { ArticleRelatedPanel } from "./article-related-panel";
@@ -55,6 +56,7 @@ export interface ArticleReaderItem {
 }
 
 interface ArticleReaderProps {
+  highlightId?: string;
   article: ArticleReaderItem | null;
   onMarkRead: (id: string, read: boolean) => void;
   onStar: (id: string, starred: boolean) => void;
@@ -78,6 +80,7 @@ function estimateReadingTime(text: string | null | undefined): number {
 
 export function ArticleReader({
   article,
+  highlightId,
   onMarkRead,
   onStar,
   onBack,
@@ -432,7 +435,7 @@ export function ArticleReader({
       articleId,
       progress: normalizeReadProgress(saved),
     };
-    const resume = getResumeProgress(saved);
+    const resume = highlightId ? 0 : getResumeProgress(saved);
     const scrollEl = scrollRef.current;
 
     if (resume <= 0) {
@@ -519,7 +522,7 @@ export function ArticleReader({
       }
       flushDirtyProgress(false);
     };
-  }, [articleId, applyScrollTop, flushDirtyProgress]);
+  }, [articleId, applyScrollTop, flushDirtyProgress, highlightId]);
 
   useEffect(() => {
     const handleVisibilityChange = () => {
@@ -730,6 +733,13 @@ export function ArticleReader({
             <p className="text-sm text-muted-foreground">暂无正文内容。</p>
           )}
 
+          <ArticleHighlights
+            key={article.id}
+            articleId={article.id}
+            highlightId={highlightId}
+            container={contentRef}
+            html={bodyHtml}
+          />
           <ArticleRelatedPanel articleId={article.id} onSelectArticle={onSelectRelated} />
 
           <div className="h-16" />

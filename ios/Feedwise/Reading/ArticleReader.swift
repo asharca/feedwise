@@ -19,6 +19,9 @@ final class ArticleReader: NSObject {
     private(set) var isLoading = false
     private(set) var isLoadingFullText = false
     private(set) var isSummarizing = false
+    private(set) var highlightDraft: HighlightDraft?
+    private(set) var selectionTooLong = false
+    private(set) var isSavingHighlight = false
     private(set) var progress: Double = 0
     private(set) var resumedPercent: Int?
     private(set) var errorMessage: String?
@@ -50,6 +53,11 @@ final class ArticleReader: NSObject {
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var bannerTask: Task<Void, Never>?
     @ObservationIgnored private var prefetching: Set<String> = []
+    @ObservationIgnored private var highlights: [HighlightDTO] = []
+    @ObservationIgnored private var pendingHighlight: HighlightDTO?
+    @ObservationIgnored private var highlightScriptReady = false
+    @ObservationIgnored private var highlightFetch: Task<Void, Never>?
+    @ObservationIgnored private var highlightSave: Task<Void, Never>?
 
     init(apiClient: APIClient, syncEngine: SyncEngine) {
         self.apiClient = apiClient
@@ -63,9 +71,10 @@ final class ArticleReader: NSObject {
         configuration.allowsInlineMediaPlayback = true
         #endif
         configuration.userContentController.addUserScript(
-            WKUserScript(source: Self.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
+            WKUserScript(source: Self.script + ReaderHighlights.script, injectionTime: .atDocumentEnd,
+                         forMainFrameOnly: true, in: .defaultClient)
         )
-        configuration.userContentController.add(self, name: Self.handlerName)
+        configuration.userContentController.add(self, contentWorld: .defaultClient, name: Self.handlerName)
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = self
         #if os(macOS)
@@ -87,6 +96,7 @@ final class ArticleReader: NSObject {
         guard newArticle.id != article?.id else {
             // Opened again after its body failed to load.
             if !isLoading { loadContentIfNeeded(of: newArticle) }
+            fetchHighlights()
             return
         }
         flushProgress()
@@ -96,6 +106,7 @@ final class ArticleReader: NSObject {
         progress = resume
         render(restoring: resume, notify: true)
         loadContentIfNeeded(of: newArticle)
+        fetchHighlights()
     }
 
     private func loadContentIfNeeded(of target: CachedArticle) {
@@ -124,6 +135,11 @@ final class ArticleReader: NSObject {
     }
 
     private func reset() {
+        highlightFetch?.cancel()
+        highlights = []
+        pendingHighlight = nil
+        highlightDraft = nil
+        selectionTooLong = false
         saveTask?.cancel()
         bannerTask?.cancel()
         showsFullText = false
@@ -166,6 +182,7 @@ final class ArticleReader: NSObject {
             guard article?.id == id else { return }
             isLoading = false
             if target.contentHtml == nil { errorMessage = "正文加载失败：\(error.localizedDescription)" }
+            if !highlights.isEmpty || pendingHighlight != nil { drawHighlights() }
         }
     }
 
@@ -197,6 +214,9 @@ final class ArticleReader: NSObject {
             aiSummary: article.aiSummary,
             articleId: article.id
         )
+        highlightDraft = nil
+        selectionTooLong = false
+        highlightScriptReady = false
         pendingRestore = target > 0 ? (target, notify) : nil
         baseURL = article.url.flatMap(URL.init(string:))
         navigation = webView.loadHTMLString(html, baseURL: baseURL)
@@ -213,6 +233,80 @@ final class ArticleReader: NSObject {
     func changeFontSize(by delta: Double) {
         let sizes = ReaderStyle.fontSizes
         style.fontSize = min(sizes.upperBound, max(sizes.lowerBound, style.fontSize + delta))
+    }
+
+    // MARK: - Highlights
+
+    private func fetchHighlights() {
+        guard let id = article?.id else { return }
+        highlightFetch?.cancel()
+        highlightFetch = Task {
+            defer { if !Task.isCancelled { highlightFetch = nil } }
+            // A failed refresh must not hide a cached article or discard marks already on screen.
+            guard !Task.isCancelled, let page = try? await apiClient.fetchHighlights(articleId: id),
+                  !Task.isCancelled, page.items != highlights else { return }
+            highlights = page.items
+            drawHighlights()
+        }
+    }
+
+    func saveHighlight(_ draft: HighlightDraft) {
+        guard draft.articleId == article?.id, !isSavingHighlight else { return }
+        isSavingHighlight = true
+        highlightSave = Task {
+            guard !Task.isCancelled else { return }
+            defer { if !Task.isCancelled { isSavingHighlight = false } }
+            do {
+                let saved = try await apiClient.saveHighlight(draft)
+                guard !Task.isCancelled, article?.id == saved.articleId else { return }
+                if !highlights.contains(where: { $0.id == saved.id }) { highlights.append(saved) }
+                drawHighlights(clearSelection: highlightDraft == draft)
+                announce("已收藏片段")
+                // Replace only a fetch that could still return the pre-write state.
+                if highlightFetch != nil { fetchHighlights() }
+            } catch {
+                if !Task.isCancelled, article?.id == draft.articleId {
+                    errorMessage = "片段收藏失败：\(error.localizedDescription)"
+                }
+            }
+        }
+    }
+
+    func endSession() {
+        highlightSave?.cancel()
+        isSavingHighlight = false
+        if article != nil { close() }
+    }
+
+    func removeHighlight(_ item: HighlightDTO) {
+        guard article?.id == item.articleId else { return }
+        if pendingHighlight?.id == item.id { pendingHighlight = nil }
+        highlights.removeAll { $0.id == item.id }
+        drawHighlights()
+        if highlightFetch != nil { fetchHighlights() }
+    }
+
+    func revealHighlight(_ item: HighlightDTO) {
+        pendingHighlight = item
+        resumedPercent = nil
+        drawHighlights()
+    }
+
+    private func drawHighlights(clearSelection: Bool = false) {
+        guard highlightScriptReady, !isLoading, let article else { return }
+        // Wait for the final layout before jumping. Ordinary marks need not wait for images.
+        if pendingHighlight != nil && navigation != nil { return }
+        let focus = pendingHighlight
+        pendingHighlight = nil
+        if let focus, !highlights.contains(where: { $0.id == focus.id }) { highlights.append(focus) }
+        let items: [[String: Any]] = highlights.map {
+            ["id": $0.id, "text": $0.text, "start": $0.start, "prefix": $0.prefix, "suffix": $0.suffix]
+        }
+        webView.callAsyncJavaScript(
+            "window.__fwHighlights(id, items, focus, clear)",
+            arguments: ["id": article.id, "items": items, "focus": focus?.id ?? "", "clear": clearSelection],
+            in: nil, in: .defaultClient, completionHandler: nil
+        )
     }
 
     // MARK: - Actions
@@ -286,7 +380,9 @@ final class ArticleReader: NSObject {
     /// Returns false when there is nothing left to scroll in that direction.
     func scrollPage(forward: Bool) async -> Bool {
         if isLoading { return true }
-        let result = try? await webView.evaluateJavaScript("window.__fwPage ? window.__fwPage(\(forward ? 1 : -1)) : true")
+        let result = try? await webView.evaluateJavaScript(
+            "window.__fwPage ? window.__fwPage(\(forward ? 1 : -1)) : true", in: nil, in: .defaultClient
+        )
         return result as? Bool ?? false
     }
 
@@ -296,7 +392,8 @@ final class ArticleReader: NSObject {
         saveTask?.cancel()
         unsavedProgress = nil
         progress = 0
-        webView.evaluateJavaScript("window.__fwScrollToTop && window.__fwScrollToTop()", completionHandler: nil)
+        webView.evaluateJavaScript("window.__fwScrollToTop && window.__fwScrollToTop()",
+                                   in: nil, in: .defaultClient, completionHandler: nil)
         syncEngine.updateArticleState(article, readProgress: 0)
     }
 
@@ -355,6 +452,7 @@ final class ArticleReader: NSObject {
         observer?.disconnect();
         observer = null;
       };
+      window.__fwStopRestoring = stopRestoring;
       for (const event of ["wheel", "pointerdown", "keydown"])
         window.addEventListener(event, stopRestoring, { passive: true });
 
@@ -406,9 +504,14 @@ final class ArticleReader: NSObject {
 
 extension ArticleReader: WKNavigationDelegate, WKScriptMessageHandler {
     func webView(_ webView: WKWebView, didFinish finished: WKNavigation!) {
-        guard finished === navigation, let restore = pendingRestore else { return }
+        guard finished === navigation else { return }
+        navigation = nil
+        if let restore = pendingRestore, pendingHighlight == nil {
+            webView.evaluateJavaScript("window.__fwRestore(\(restore.progress), \(restore.notify))",
+                                       in: nil, in: .defaultClient, completionHandler: nil)
+        }
         pendingRestore = nil
-        webView.evaluateJavaScript("window.__fwRestore(\(restore.progress), \(restore.notify))", completionHandler: nil)
+        if pendingHighlight != nil { drawHighlights() }
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
@@ -416,13 +519,25 @@ extension ArticleReader: WKNavigationDelegate, WKScriptMessageHandler {
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard let body = message.body as? [String: Any],
+        guard message.frameInfo.isMainFrame, let body = message.body as? [String: Any],
               let article, body["article"] as? String == article.id
         else { return }
         let value = ReadProgressPolicy.normalize((body["progress"] as? NSNumber)?.doubleValue)
         switch body["type"] as? String {
         case "scroll": didScroll(to: value)
         case "restored": didRestore(to: value)
+        case "ready":
+            highlightScriptReady = true
+            if !highlights.isEmpty || pendingHighlight != nil { drawHighlights() }
+        case "selection":
+            selectionTooLong = body["tooLong"] as? Bool == true
+            if let text = body["text"] as? String, let start = body["start"] as? Int,
+               let prefix = body["prefix"] as? String, let suffix = body["suffix"] as? String {
+                highlightDraft = HighlightDraft(articleId: article.id, text: text, start: start, prefix: prefix, suffix: suffix)
+            } else {
+                highlightDraft = nil
+            }
+        case "unmatched": announce("当前正文未找到该片段，原文摘录仍在收藏中")
         default: break
         }
     }

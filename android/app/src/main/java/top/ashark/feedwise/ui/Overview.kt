@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.Highlight
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.LocalFireDepartment
@@ -136,6 +137,7 @@ fun OverviewScreen(graph: Graph, showsSelection: Boolean, onOpen: (Page) -> Unit
                 item { PageRow(Page.Picks, Icons.Outlined.WbSunny) }
                 item { PageRow(Page.Reader(FeedDestination.All), Icons.AutoMirrored.Outlined.List) }
                 item { PageRow(Page.Reader(FeedDestination.Starred), Icons.Outlined.StarOutline) }
+                item { PageRow(Page.Highlights, Icons.Outlined.Highlight) }
                 items(mediaViews.filter { it.first in views }) { (view, icon) ->
                     PageRow(Page.Reader(FeedDestination.View(view)), icon)
                 }

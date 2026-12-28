@@ -57,10 +57,11 @@ final class APIClient {
         path: String,
         query: [URLQueryItem] = [],
         body: Data? = nil,
-        authenticated: Bool = true
+        authenticated: Bool = true,
+        cachePolicy: URLRequest.CachePolicy = .useProtocolCachePolicy
     ) async throws -> T {
         let url = try makeURL(path: path, query: query)
-        var req = URLRequest(url: url)
+        var req = URLRequest(url: url, cachePolicy: cachePolicy)
         req.httpMethod = method
         req.timeoutInterval = 45
         req.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -243,6 +244,24 @@ final class APIClient {
 
     func fetchDailyPicks() async throws -> DailyPicksDTO {
         try await request(path: "/api/picks")
+    }
+
+    // MARK: - Highlights
+
+    func fetchHighlights(articleId: String? = nil, cursor: String? = nil) async throws -> HighlightPageDTO {
+        var query: [URLQueryItem] = []
+        if let articleId { query.append(URLQueryItem(name: "articleId", value: articleId)) }
+        if let cursor { query.append(URLQueryItem(name: "cursor", value: cursor)) }
+        return try await request(path: "/api/highlights", query: query, cachePolicy: .reloadIgnoringLocalCacheData)
+    }
+
+    func saveHighlight(_ draft: HighlightDraft) async throws -> HighlightDTO {
+        let body = try JSONEncoder().encode(draft)
+        return try await request(method: "POST", path: "/api/highlights", body: body)
+    }
+
+    func deleteHighlight(id: String) async throws {
+        let _: Bool = try await request(method: "DELETE", path: "/api/highlights/\(id)")
     }
 
     // MARK: - Feeds

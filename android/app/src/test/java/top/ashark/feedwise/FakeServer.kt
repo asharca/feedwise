@@ -33,6 +33,9 @@ import okio.Buffer
 import top.ashark.feedwise.data.ApiClient
 import top.ashark.feedwise.data.CacheDatabase
 import top.ashark.feedwise.data.FeedwiseJson
+import top.ashark.feedwise.data.Highlight
+import top.ashark.feedwise.data.HighlightPage
+import top.ashark.feedwise.data.HighlightRequest
 import top.ashark.feedwise.data.Preferences
 import top.ashark.feedwise.data.SyncEngine
 import top.ashark.feedwise.reading.ReadingWorkspace
@@ -48,6 +51,7 @@ class FakeServer(vararg subscribed: Pair<String, String>) : Interceptor {
     @Volatile private var articles = emptyList<Entry>()
     val markAllReadQueries = mutableListOf<String?>()
     val mutations = mutableListOf<JsonObject>()
+    private val highlights = mutableListOf<Highlight>()
     var firstMutationStoredAt: Instant? = null
     @Volatile var mutationDelay = 0L
     @Volatile var isOffline = false
@@ -81,7 +85,30 @@ class FakeServer(vararg subscribed: Pair<String, String>) : Interceptor {
         if (isOffline) throw java.io.IOException("offline")
         val request = chain.request()
         val body = Buffer().also { request.body?.writeTo(it) }.readUtf8()
-        val data = respond(request.url.encodedPath, request.url::queryParameter, request.url.query, body)
+        val data = when {
+            request.url.encodedPath == "/api/highlights" && request.method == "POST" -> {
+                val input = FeedwiseJson.decodeFromString<HighlightRequest>(body)
+                val saved = highlights.find { it.articleId == input.articleId && it.start == input.start && it.text == input.text }
+                    ?: Highlight(
+                        "${input.articleId}-${input.start}", input.articleId, "Article", input.text,
+                        input.start, input.prefix, input.suffix, START,
+                    ).also { highlights.add(0, it) }
+                FeedwiseJson.encodeToJsonElement(Highlight.serializer(), saved)
+            }
+            request.url.encodedPath == "/api/highlights" -> {
+                val articleId = request.url.queryParameter("articleId")
+                val cursor = request.url.queryParameter("cursor")
+                val page = if (articleId != null) HighlightPage(highlights.filter { it.articleId == articleId })
+                else {
+                    val start = cursor?.removePrefix("after+")?.toInt() ?: 0
+                    HighlightPage(highlights.drop(start).take(2), "after+${start + 2}".takeIf { start + 2 < highlights.size })
+                }
+                FeedwiseJson.encodeToJsonElement(HighlightPage.serializer(), page)
+            }
+            request.url.encodedPath.startsWith("/api/highlights/") && request.method == "DELETE" ->
+                JsonPrimitive(highlights.removeAll { it.id == request.url.pathSegments.last() })
+            else -> respond(request.url.encodedPath, request.url::queryParameter, request.url.query, body)
+        }
         return Response.Builder()
             .request(request)
             .protocol(Protocol.HTTP_1_1)

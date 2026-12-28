@@ -92,11 +92,10 @@ beforeEach(() => {
   routerReplace.mockReset();
   setThemeMock.mockReset();
   fetchMock.mockReset();
-  fetchMock.mockResolvedValue({
-    ok: true,
-    status: 200,
-    json: () => Promise.resolve({ success: true, data: [] }),
-  } as Response);
+  fetchMock.mockImplementation(async (url: string) => {
+    const data = url.startsWith("/api/highlights?") ? { items: [], nextCursor: null } : [];
+    return Response.json({ success: true, data });
+  });
   vi.stubGlobal("fetch", fetchMock);
 });
 

@@ -194,7 +194,7 @@ private fun TabletLayout(graph: Graph, hot: HotModel, market: MarketModel) {
 @Composable
 private fun PageContent(graph: Graph, page: Page, hot: HotModel, market: MarketModel, reading: @Composable () -> Unit) =
     when (page) {
-        is Page.Reader, Page.Picks -> reading()
+        is Page.Reader, Page.Picks, Page.Highlights -> reading()
         Page.Hot -> HotScreen(graph.workspace, hot)
         Page.Ai -> ChatScreen(graph)
         Page.Market -> MarketScreen(graph.workspace, market)

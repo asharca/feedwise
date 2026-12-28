@@ -75,6 +75,7 @@ enum ReaderHTMLBuilder {
             h3 { font-size: 1.1em; line-height: 1.4; margin: 1.4em 0 0.5em; }
             .fw-container { max-width: var(--fw-content-width); margin: 0 auto; }
             a { color: var(--fw-link); text-underline-offset: 2px; }
+            mark.fw-highlight { background: rgba(255, 193, 7, 0.42); color: inherit; border-radius: 2px; }
             .fw-meta { font-size: 0.8em; color: var(--fw-muted); margin-bottom: 22px; }
             .fw-summary { margin: 0 0 24px; padding: 12px 16px; border-radius: 10px; background: rgba(120, 120, 128, 0.12); font-size: 0.92em; }
             .fw-summary strong { font-size: 0.82em; color: var(--fw-muted); }

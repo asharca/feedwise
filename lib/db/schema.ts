@@ -237,6 +237,28 @@ export const articles = pgTable(
 );
 
 // ─── User-Article State ───────────────────────────────────────
+export const articleHighlights = pgTable(
+  "article_highlights",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    articleId: uuid("article_id")
+      .notNull()
+      .references(() => articles.id, { onDelete: "cascade" }),
+    start: integer("start_offset").notNull(),
+    text: text("quote").notNull(),
+    prefix: text("prefix").notNull(),
+    suffix: text("suffix").notNull(),
+    createdAt: timestamp("created_at", { precision: 3 }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("highlight_location_idx").on(t.userId, t.articleId, t.start, sql`md5(${t.text})`),
+    index("highlight_latest_idx").on(t.userId, t.createdAt.desc(), t.id.desc()),
+  ],
+);
+
 export const userArticles = pgTable(
   "user_articles",
   {

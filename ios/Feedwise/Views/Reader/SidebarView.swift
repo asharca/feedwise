@@ -35,6 +35,7 @@ struct SidebarView: View {
                 Label("每日精选", systemImage: "sun.max").tag(WorkspacePage.picks)
                 Label("全部文章", systemImage: "list.bullet").tag(WorkspacePage.reader(.all))
                 Label("星标收藏", systemImage: "star").tag(WorkspacePage.reader(.starred))
+                HighlightsButton(workspace: workspace)
                 ForEach(Self.mediaViews.filter { subscribedViews.contains($0.id) }, id: \.id) { view in
                     let page = WorkspacePage.reader(.view(view.id))
                     Label(page.title, systemImage: view.icon).tag(page)

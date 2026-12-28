@@ -71,6 +71,32 @@ struct MobileMeResponse: Codable, Equatable {
     let features: MobileFeaturesDTO
 }
 
+// MARK: - Highlights
+
+struct HighlightDraft: Encodable, Equatable {
+    let articleId: String
+    let text: String
+    let start: Int
+    let prefix: String
+    let suffix: String
+}
+
+struct HighlightDTO: Decodable, Identifiable, Equatable {
+    let id: String
+    let articleId: String
+    let title: String
+    let text: String
+    let start: Int
+    let prefix: String
+    let suffix: String
+    let createdAt: Date
+}
+
+struct HighlightPageDTO: Decodable {
+    let items: [HighlightDTO]
+    let nextCursor: String?
+}
+
 // MARK: - Mobile Sync
 
 struct MobileSyncResponse: Decodable {

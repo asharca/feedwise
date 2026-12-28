@@ -6,6 +6,10 @@
  * - `article`  = single-article detail and its sub-resources
  */
 export const queryKeys = {
+  highlights: {
+    all: ["highlights"] as const,
+    article: (id: string) => ["highlights", id] as const,
+  },
   articles: {
     all: ["articles"] as const,
     list: (filter: Record<string, unknown>) => ["articles", "list", filter] as const,

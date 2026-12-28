@@ -15,23 +15,26 @@ import top.ashark.feedwise.data.ApiException
 import top.ashark.feedwise.data.Article
 import top.ashark.feedwise.data.CacheEvent
 import top.ashark.feedwise.data.Feed
+import top.ashark.feedwise.data.Highlight
 import top.ashark.feedwise.data.Preferences
 import top.ashark.feedwise.data.SyncEngine
 
 sealed interface Page {
     data class Reader(val destination: FeedDestination) : Page
     data object Picks : Page
+    data object Highlights : Page
     data object Hot : Page
     data object Ai : Page
     data object Market : Page
 
     /** Whether the page is an article list. */
-    val isReading: Boolean get() = this is Reader || this == Picks
+    val isReading: Boolean get() = this is Reader || this == Picks || this == Highlights
 
     val title: String
         get() = when (this) {
             is Reader -> destination.title
             Picks -> "每日精选"
+            Highlights -> "片段收藏"
             Hot -> "热榜"
             Ai -> "AI 助手"
             Market -> "行情"
@@ -89,6 +92,7 @@ class ReadingWorkspace(
 
     /** Where the open article was linked from, to go back there when it closes. */
     private var articleOrigin: Page? = null
+    private var openingHighlight: Job? = null
     private var searching: Job? = null
     private var syncing: Job? = null
 
@@ -103,6 +107,7 @@ class ReadingWorkspace(
                 }
                 CacheEvent.Cleared -> {
                     timeline.clear()
+                    reader.highlights.closeList()
                     reader.close()
                     selectedArticleId = null
                 }
@@ -163,16 +168,20 @@ class ReadingWorkspace(
         isListOpen = true
         if (isSame) {
             endSearch()
-            dropReadArticles()
+            if (page == Page.Highlights) reader.highlights.load() else dropReadArticles()
         }
     }
 
     fun closeList() {
+        openingHighlight?.cancel()
         endSearch()
         isListOpen = false
     }
 
     private fun showReadingPage(page: Page) {
+        openingHighlight?.cancel()
+        val leavingHighlights = readingPage == Page.Highlights
+        if (leavingHighlights) reader.highlights.closeList()
         readingPage = page
         searching?.cancel()
         searchText = ""
@@ -180,7 +189,13 @@ class ReadingWorkspace(
         selectedArticleId = null
         articleOrigin = null
         reader.close()
-        applyQuery()
+        if (page == Page.Highlights) {
+            reader.highlights.load()
+        } else {
+            val previous = timeline.query
+            applyQuery()
+            if (leavingHighlights && previous == timeline.query) timeline.restart()
+        }
     }
 
     fun updateUnreadOnly(value: Boolean) {
@@ -190,13 +205,13 @@ class ReadingWorkspace(
     }
 
     private val isUnreadList get() = readingPage == Page.Reader(FeedDestination.Unread)
-    val canToggleUnreadOnly: Boolean get() = !isUnreadList && readingPage != Page.Picks
+    val canToggleUnreadOnly: Boolean get() = !isUnreadList && readingPage is Page.Reader
 
     /** Whether read articles are left out of the list, by choice or because it is the unread list. */
     val hidesRead: Boolean get() = isUnreadList || (unreadOnly && canToggleUnreadOnly)
 
     fun beginSearch() {
-        if (readingPage == Page.Picks) select(Page.Reader(FeedDestination.All))
+        if (readingPage !is Page.Reader) select(Page.Reader(FeedDestination.All))
         isSearching = true
     }
 
@@ -219,6 +234,7 @@ class ReadingWorkspace(
     private fun applyQuery() {
         val query = when (val page = readingPage) {
             is Page.Reader -> ArticleTimeline.Query(page.destination, unreadOnly, searchText.trim())
+            Page.Highlights -> return
             else -> ArticleTimeline.Query(scope = null)
         }
         timeline.show(query)
@@ -254,16 +270,25 @@ class ReadingWorkspace(
     }
 
     fun openArticle(id: String) {
-        scope.launch {
-            try {
-                val article = syncEngine.article(id)
-                val origin = selection.takeUnless { it.isReading }
-                select(readingPage)
-                show(article)
-                articleOrigin = origin
-            } catch (e: ApiException) {
-                errorMessage = "无法打开文章：${e.message}"
-            }
+        scope.launch { openArticle(id, null) }
+    }
+
+    fun openHighlight(item: Highlight) {
+        openingHighlight?.cancel()
+        openingHighlight = scope.launch { openArticle(item.articleId, item) }
+    }
+
+    private suspend fun openArticle(id: String, highlight: Highlight?) {
+        try {
+            val article = syncEngine.article(id)
+            if (highlight != null && selection != Page.Highlights) return
+            val origin = selection.takeUnless { it.isReading }
+            select(readingPage)
+            show(article)
+            if (highlight != null) reader.locate(highlight)
+            articleOrigin = origin
+        } catch (e: ApiException) {
+            errorMessage = "无法打开文章：${e.message}"
         }
     }
 
@@ -288,7 +313,7 @@ class ReadingWorkspace(
         articleOrigin = null
         selectedArticleId = article.id
         reader.open(article)
-        timeline.articles.getOrNull(currentIndex + 1)?.let(reader::prefetch)
+        if (readingPage != Page.Highlights) timeline.articles.getOrNull(currentIndex + 1)?.let(reader::prefetch)
     }
 
     /** -1 when nothing in the list is open. */
@@ -312,6 +337,8 @@ class ReadingWorkspace(
     fun toggleRead(article: Article) = syncEngine.updateArticleState(article, isRead = !article.isRead)
 
     fun toggleStar(article: Article) = syncEngine.updateArticleState(article, isStarred = !article.isStarred)
+
+    fun deleteHighlight(item: Highlight) = perform("删除片段失败") { reader.highlights.delete(item) }
 
     suspend fun refresh() {
         syncEngine.sync()

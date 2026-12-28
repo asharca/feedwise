@@ -120,11 +120,13 @@ final class ReadingWorkspace {
         PushNotificationManager.shared.stop()
         syncTask?.cancel()
         syncTask = nil
+        reader.endSession()
+        selectedArticleId = nil
+        articleOrigin = nil
     }
 
     func signOut(_ authManager: AuthManager) async {
         stop()
-        reader.flushProgress()
         await syncEngine.flushMutations()
         await PushNotificationManager.shared.unregisterCurrentDevice(apiClient: apiClient)
         syncEngine.clearLocalCache()
@@ -272,6 +274,14 @@ final class ReadingWorkspace {
                 errorMessage = "无法打开文章：\(error.localizedDescription)"
             }
         }
+    }
+
+    func openHighlight(_ item: HighlightDTO) async throws {
+        let article = try await syncEngine.article(id: item.articleId)
+        try Task.checkCancellation()
+        select(readingPage)
+        show(article)
+        reader.revealHighlight(item)
     }
 
     // MARK: - Articles

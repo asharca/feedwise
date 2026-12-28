@@ -65,6 +65,18 @@ struct ReaderView: View {
         .overlay(alignment: .top) { progressBar }
         .overlay(alignment: .bottom) {
             VStack(spacing: 8) {
+                if reader.selectionTooLong {
+                    Banner { Text("请选择不超过 4000 个字符的片段") }
+                } else if let draft = reader.highlightDraft {
+                    Banner {
+                        if reader.isSavingHighlight {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Button("收藏片段", systemImage: "highlighter") { reader.saveHighlight(draft) }
+                                .buttonStyle(.borderedProminent)
+                        }
+                    }
+                }
                 if let error = reader.errorMessage { errorBanner(error) }
                 if let notice = reader.notice { Banner { Text(notice).foregroundStyle(.secondary) } }
                 if let percent = reader.resumedPercent { resumeBanner(percent) }

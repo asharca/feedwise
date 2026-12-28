@@ -2,7 +2,12 @@ package top.ashark.feedwise.ui
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Rect
 import android.os.SystemClock
+import android.view.ActionMode
+import android.view.Menu
+import android.view.MenuItem
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
@@ -68,10 +73,15 @@ import androidx.compose.ui.viewinterop.AndroidView
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import top.ashark.feedwise.Graph
+import top.ashark.feedwise.data.FeedwiseJson
+import top.ashark.feedwise.data.Highlight
+import top.ashark.feedwise.data.HighlightRequest
 import top.ashark.feedwise.data.ReaderStyle
 import top.ashark.feedwise.reading.ArticleReader
+import top.ashark.feedwise.reading.Page
 import top.ashark.feedwise.reading.ReaderColors
 import top.ashark.feedwise.reading.ReaderDocument
+import top.ashark.feedwise.reading.ReaderHighlights
 import top.ashark.feedwise.reading.ReaderHtml
 import top.ashark.feedwise.reading.ReadingWorkspace
 import top.ashark.feedwise.system.SpeechPlayer
@@ -159,6 +169,7 @@ private fun BusyAction() = Box(Modifier.size(48.dp), Alignment.Center) {
 
 @Composable
 private fun NextButton(workspace: ReadingWorkspace) {
+    if (workspace.readingPage == Page.Highlights) return
     val scope = rememberCoroutineScope()
     IconAction("下一篇未读", Icons.Outlined.KeyboardArrowDown) { scope.launch { workspace.selectNextUnread() } }
 }
@@ -170,9 +181,12 @@ private fun ArticleMenu(graph: Graph) {
     val article = reader.article ?: return
     var isOpen by remember { mutableStateOf(false) }
     val close = { isOpen = false }
+    var showHighlights by remember(article.id) { mutableStateOf(false) }
+    if (showHighlights) ArticleHighlights(graph.workspace) { showHighlights = false }
     Box {
         IconAction("更多", Icons.Outlined.MoreVert) { isOpen = true }
         DropdownMenu(isOpen, close) {
+            MenuItem("本文片段", close) { showHighlights = true }
             if (article.url != null) {
                 MenuItem("在浏览器中打开", close) { context.openWeb(article.url) }
                 MenuItem("复制链接", close) { context.copyText(article.url) }
@@ -289,6 +303,9 @@ private fun ArticleWebView(reader: ArticleReader) {
             }
         }
         LaunchedEffect(view, reader.document) { view.show(reader.document, variables) }
+        LaunchedEffect(view, reader.highlights.inArticle, reader.pendingHighlight, reader.isLoading) {
+            view.highlight()
+        }
         LaunchedEffect(view, variables) { view.run(ReaderHtml.styleScript(variables)) }
         val firstRequest = remember { reader.topRequests }
         LaunchedEffect(view, reader.topRequests) { if (reader.topRequests != firstRequest) view.scrollToTop() }
@@ -306,6 +323,8 @@ private class ReaderWebView(context: Context, private val reader: ArticleReader,
     private var isLoaded = false
     private var restoringUntil = 0L
     private var baseUrl: String? = null
+    private var document: ReaderDocument? = null
+    private var rendered = emptyList<Highlight>()
 
     init {
         setBackgroundColor(android.graphics.Color.TRANSPARENT)
@@ -326,9 +345,73 @@ private class ReaderWebView(context: Context, private val reader: ArticleReader,
         }
     }
 
+    override fun startActionMode(callback: ActionMode.Callback, type: Int): ActionMode? {
+        if (type != ActionMode.TYPE_FLOATING) return super.startActionMode(callback, type)
+        return super.startActionMode(SelectionMenu(callback), type)
+    }
+
+    private inner class SelectionMenu(private val original: ActionMode.Callback) : ActionMode.Callback2() {
+        private val saveId = View.generateViewId()
+
+        private fun addAction(menu: Menu) {
+            if (menu.findItem(saveId) == null) {
+                menu.add(Menu.NONE, saveId, Menu.FIRST, "收藏片段").setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+            }
+        }
+
+        override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
+            if (!original.onCreateActionMode(mode, menu)) return false
+            addAction(menu)
+            return true
+        }
+
+        override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean {
+            val changed = original.onPrepareActionMode(mode, menu)
+            addAction(menu)
+            return changed
+        }
+
+        override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
+            if (item.itemId != saveId) return original.onActionItemClicked(mode, item)
+            val current = document ?: return true
+            evaluateJavascript(ReaderHighlights.selection(current.articleId)) { result ->
+                if (current !== reader.document) return@evaluateJavascript
+                when (result) {
+                    "null" -> reader.announce("请在正文中选择文字")
+                    "false" -> reader.announce("每个片段最多 4000 个字符")
+                    else -> reader.saveHighlight(FeedwiseJson.decodeFromString<HighlightRequest>(result))
+                }
+                mode.finish()
+            }
+            return true
+        }
+
+        override fun onDestroyActionMode(mode: ActionMode) = original.onDestroyActionMode(mode)
+
+        override fun onGetContentRect(mode: ActionMode, view: View, outRect: Rect) {
+            if (original is ActionMode.Callback2) original.onGetContentRect(mode, view, outRect)
+            else super.onGetContentRect(mode, view, outRect)
+        }
+    }
+
+    fun highlight() {
+        if (!isLoaded || document !== reader.document || reader.isLoading) return
+        val focus = reader.pendingHighlight
+        val items = reader.highlights.inArticle
+        if (focus == null && rendered == items) return
+        val visible = if (focus != null && items.none { it.id == focus.id }) items + focus else items
+        rendered = visible
+        val expected = page
+        evaluateJavascript(ReaderHighlights.render(visible, focus)) { found ->
+            if (focus != null && page == expected && document === reader.document) reader.didLocate(focus, found == "true")
+        }
+    }
+
     fun show(document: ReaderDocument?, variables: Map<String, String>) {
         page++
         isLoaded = false
+        this.document = document
+        rendered = emptyList()
         baseUrl = document?.baseUrl
         val html = document?.let { ReaderHtml.build(it, variables, page) }.orEmpty()
         loadDataWithBaseURL(baseUrl, html, "text/html", "utf-8", null)
@@ -342,7 +425,8 @@ private class ReaderWebView(context: Context, private val reader: ArticleReader,
             if (isLoaded || page != expected || shown != "\"$expected\"") return@evaluateJavascript
             isLoaded = true
             val progress = reader.progress
-            if (progress > 0) {
+            highlight()
+            if (progress > 0 && reader.pendingHighlight == null) {
                 restoringUntil = SystemClock.uptimeMillis() + ReaderHtml.RESTORE_MILLIS
                 run(ReaderHtml.restoreScript(progress))
             }

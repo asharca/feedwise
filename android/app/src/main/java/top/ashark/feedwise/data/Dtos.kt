@@ -111,6 +111,24 @@ data class ArticleListPage(val items: List<ArticleDto>, val nextCursor: String? 
 data class DailyPicks(val items: List<ArticleDto>)
 
 @Serializable
+data class Highlight(
+    val id: String,
+    val articleId: String,
+    val title: String,
+    val text: String,
+    val start: Int,
+    val prefix: String,
+    val suffix: String,
+    val createdAt: Timestamp,
+)
+
+@Serializable
+data class HighlightPage(val items: List<Highlight>, val nextCursor: String? = null)
+
+@Serializable
+data class HighlightRequest(val articleId: String, val text: String, val start: Int, val prefix: String, val suffix: String)
+
+@Serializable
 data class FullTextResponse(
     val status: String,
     val html: String? = null,

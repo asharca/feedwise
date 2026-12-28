@@ -93,6 +93,10 @@ import top.ashark.feedwise.reading.ReadingWorkspace
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun ArticleListScreen(workspace: ReadingWorkspace, onBack: (() -> Unit)?) {
+    if (workspace.readingPage == Page.Highlights) {
+        HighlightListScreen(workspace, onBack)
+        return
+    }
     val timeline = workspace.timeline
     val isCompact = workspace.preferences.compactList
     // Naming the feed on every row is noise when the list is about a single one.

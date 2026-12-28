@@ -16,6 +16,8 @@ import top.ashark.feedwise.data.ApiClient
 import top.ashark.feedwise.data.ApiException
 import top.ashark.feedwise.data.Article
 import top.ashark.feedwise.data.ArticleContent
+import top.ashark.feedwise.data.Highlight
+import top.ashark.feedwise.data.HighlightRequest
 import top.ashark.feedwise.data.Preferences
 import top.ashark.feedwise.data.SyncEngine
 
@@ -36,6 +38,9 @@ class ArticleReader(
     private val preferences: Preferences,
     private val scope: CoroutineScope,
 ) {
+    val highlights = Highlights(api, scope)
+    var pendingHighlight by mutableStateOf<Highlight?>(null)
+        private set
     var article by mutableStateOf<Article?>(null)
         private set
     var document by mutableStateOf<ReaderDocument?>(null)
@@ -72,6 +77,7 @@ class ArticleReader(
         }
 
     private var content: ArticleContent? = null
+    private var triedOtherBody = false
     private var hasScrolled = false
     private var unsavedProgress: Double? = null
     private var loading: Job? = null
@@ -82,6 +88,8 @@ class ArticleReader(
     // Opening
 
     fun open(newArticle: Article) {
+        highlights.openArticle(newArticle.id)
+        pendingHighlight = null
         if (!newArticle.isRead) syncEngine.updateArticleState(newArticle, isRead = true)
         if (newArticle.id == article?.id) {
             // Opened again after its body failed to load.
@@ -101,12 +109,13 @@ class ArticleReader(
         errorMessage = null
         loading = scope.launch {
             content = syncEngine.read { content(id) }
-            isLoading = content?.html == null
+            val fresh = isFresh(content)
+            isLoading = content?.html == null || (pendingHighlight != null && !fresh)
             if (document == null) {
                 render()
                 announceResume()
             }
-            if (isFresh(content)) return@launch
+            if (fresh) return@launch
             try {
                 val detail = api.article(id)
                 val stored = syncEngine.storeDetail(detail)
@@ -133,6 +142,8 @@ class ArticleReader(
 
     fun close() {
         flushProgress()
+        highlights.openArticle(null)
+        pendingHighlight = null
         reset()
         article = null
         document = null
@@ -194,6 +205,36 @@ class ArticleReader(
     }
 
     // Actions
+
+    fun saveHighlight(request: HighlightRequest) {
+        if (request.articleId != article?.id) return
+        scope.launch {
+            try {
+                highlights.save(request)
+                if (article?.id == request.articleId) announce("已收藏片段")
+            } catch (e: ApiException) {
+                if (article?.id == request.articleId) errorMessage = "收藏失败：${e.message}"
+            }
+        }
+    }
+
+    fun locate(item: Highlight) {
+        triedOtherBody = false
+        pendingHighlight = item
+        resumedPercent = null
+    }
+
+    fun didLocate(item: Highlight, found: Boolean) {
+        if (pendingHighlight != item) return
+        if (!found && !triedOtherBody && content?.fullHtml != null && content?.html != null) {
+            triedOtherBody = true
+            showsFullText = !showsFullText
+            render()
+            return
+        }
+        pendingHighlight = null
+        if (!found) announce("当前正文中未找到片段，收藏的文字仍保留")
+    }
 
     suspend fun toggleFullText() {
         val id = article?.id ?: return
@@ -296,6 +337,7 @@ class ArticleReader(
     }
 
     private fun announceResume() {
+        if (pendingHighlight != null) return
         resumedPercent = ReadProgress.percent(progress)
         if (resumedPercent != null) clearBannersLater()
     }
