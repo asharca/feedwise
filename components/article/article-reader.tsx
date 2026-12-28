@@ -17,7 +17,9 @@ import {
 } from "@/lib/reader/article-api";
 import {
   calculateScrollProgress,
+  READ_PROGRESS_COMPLETE_THRESHOLD,
   getInProgressPercent,
+  isFinished,
   getResumeProgress,
   normalizeReadProgress,
 } from "@/lib/reader/read-progress";
@@ -344,6 +346,7 @@ export function ArticleReader({
     (targetId: string, readProgress: number, opts?: { keepalive?: boolean; force?: boolean }) => {
       const normalized = normalizeReadProgress(readProgress);
       const last = lastSavedProgressRef.current;
+      if (last?.articleId === targetId && last.progress >= READ_PROGRESS_COMPLETE_THRESHOLD) return;
       if (
         !opts?.force &&
         last &&
@@ -407,7 +410,15 @@ export function ArticleReader({
     const progress = calculateScrollProgress(el.scrollTop, el.scrollHeight, el.clientHeight);
     setScrollProgress(progress);
 
-    dirtyProgressRef.current = { articleId, progress };
+    const last = lastSavedProgressRef.current;
+    if (last?.articleId === articleId && last.progress >= READ_PROGRESS_COMPLETE_THRESHOLD) return;
+    const finished = progress >= READ_PROGRESS_COMPLETE_THRESHOLD;
+    dirtyProgressRef.current = { articleId, progress: finished ? 1 : progress };
+    if (finished) {
+      setResumeNotice(null);
+      flushDirtyProgress();
+      return;
+    }
     if (progressSaveRef.current !== undefined) {
       window.clearTimeout(progressSaveRef.current);
     }
@@ -541,6 +552,21 @@ export function ArticleReader({
     };
   }, [flushDirtyProgress]);
 
+  // A list action or a shortcut can change completion while this reader stays mounted.
+  useEffect(() => {
+    const last = lastSavedProgressRef.current;
+    if (
+      !articleId ||
+      last?.articleId !== articleId ||
+      isFinished(last.progress) === isFinished(article?.readProgress)
+    )
+      return;
+    last.progress = normalizeReadProgress(article?.readProgress);
+    dirtyProgressRef.current = null;
+    pendingRestoreRef.current = null;
+    setResumeNotice(null);
+  }, [articleId, article?.readProgress]);
+
   const handleRestartFromTop = useCallback(() => {
     if (!articleId) return;
     pendingRestoreRef.current = null;
@@ -617,6 +643,7 @@ export function ArticleReader({
         articleId={article.id}
         url={article.url}
         isRead={article.isRead}
+        finished={isFinished(article.readProgress)}
         isStarred={article.isStarred}
         scrollProgress={scrollProgress}
         contextLabel={contextLabel}

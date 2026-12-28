@@ -78,7 +78,7 @@ class ArticleReader(
 
     private var content: ArticleContent? = null
     private var triedOtherBody = false
-    private var hasScrolled = false
+    private var progressChanged = false
     private var unsavedProgress: Double? = null
     private var loading: Job? = null
     private var saving: Job? = null
@@ -118,10 +118,10 @@ class ArticleReader(
             if (fresh) return@launch
             try {
                 val detail = api.article(id)
-                val stored = syncEngine.storeDetail(detail)
+                val stored = syncEngine.storeDetail(if (progressChanged) detail.copy(readProgress = null) else detail)
                 content = syncEngine.read { content(id) }
                 isLoading = false
-                if (!hasScrolled) {
+                if (!progressChanged) {
                     // Another device may have read further since the last sync.
                     progress = ReadProgress.resumeFrom(stored.readProgress)
                     announceResume()
@@ -179,7 +179,7 @@ class ArticleReader(
         resumedPercent = null
         errorMessage = null
         notice = null
-        hasScrolled = false
+        progressChanged = false
     }
 
     fun articleDidChange(changed: Article) {
@@ -308,10 +308,17 @@ class ArticleReader(
     // Scrolling
 
     fun didScroll(value: Double) {
-        hasScrolled = true
+        progressChanged = true
         progress = ReadProgress.normalize(value)
-        unsavedProgress = progress
+        if (ReadProgress.normalize(article?.readProgress) >= ReadProgress.COMPLETE) return
         saving?.cancel()
+        if (progress >= ReadProgress.COMPLETE) {
+            resumedPercent = null
+            unsavedProgress = 1.0
+            flushProgress()
+            return
+        }
+        unsavedProgress = progress
         saving = scope.launch {
             delay(900)
             flushProgress()
@@ -322,22 +329,41 @@ class ArticleReader(
         val value = unsavedProgress ?: return
         val article = article ?: return
         unsavedProgress = null
-        if (abs(value - ReadProgress.normalize(article.readProgress)) < 0.005) return
+        val saved = ReadProgress.normalize(article.readProgress)
+        if (saved >= ReadProgress.COMPLETE || abs(value - saved) < 0.005) return
         syncEngine.updateArticleState(article, readProgress = value)
+    }
+
+    fun setFinished(target: Article, finished: Boolean) {
+        val current = article?.takeIf { it.id == target.id }
+        val saved = (current ?: target).readProgress
+        val value = when {
+            finished -> 1.0
+            ReadProgress.isFinished(saved) -> 0.0
+            current != null -> unsavedProgress ?: saved
+            else -> saved
+        }
+        if (current != null) replaceProgress(value)
+        syncEngine.updateArticleState(current ?: target, isRead = finished, readProgress = value)
+    }
+
+    private fun replaceProgress(value: Double) {
+        progressChanged = true
+        resumedPercent = null
+        saving?.cancel()
+        unsavedProgress = null
+        progress = value
     }
 
     fun restartFromTop() {
         val article = article ?: return
-        resumedPercent = null
-        saving?.cancel()
-        unsavedProgress = null
-        progress = 0.0
+        replaceProgress(0.0)
         topRequests++
         syncEngine.updateArticleState(article, readProgress = 0.0)
     }
 
     private fun announceResume() {
-        if (pendingHighlight != null) return
+        if (pendingHighlight != null || progressChanged) return
         resumedPercent = ReadProgress.percent(progress)
         if (resumedPercent != null) clearBannersLater()
     }

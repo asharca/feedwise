@@ -1,5 +1,7 @@
 "use client";
 
+import { manualReadState } from "@/lib/reader/read-progress";
+
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -220,11 +222,14 @@ function ReaderContent() {
   );
 
   const handleMarkRead = useCallback(
-    (id: string, read: boolean) => {
-      const feedForArticle =
-        articleList.find((a) => a.id === id)?.feedId ??
-        (activeArticle?.id === id ? activeArticle.feedId : undefined);
-      toggleMutation.mutate({ id, patch: { isRead: read }, feedId: feedForArticle });
+    (id: string, finished: boolean) => {
+      const item =
+        activeArticle?.id === id ? activeArticle : articleList.find((article) => article.id === id);
+      toggleMutation.mutate({
+        id,
+        patch: manualReadState(finished, item?.readProgress),
+        feedId: item?.feedId,
+      });
     },
     [activeArticle, articleList, toggleMutation],
   );

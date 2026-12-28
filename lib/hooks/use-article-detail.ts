@@ -41,7 +41,7 @@ export function useArticleDetail(
   const callbacksRef = useRef({ onMarkedRead, onMarkReadFailed });
   callbacksRef.current = { onMarkedRead, onMarkReadFailed };
 
-  const attemptedMarkReadRef = useRef<Set<string>>(new Set());
+  const openedArticleRef = useRef<string | undefined>(undefined);
 
   const query = useQuery({
     queryKey: articleId ? queryKeys.article.detail(articleId) : ["article", "__idle__"],
@@ -75,16 +75,18 @@ export function useArticleDetail(
   useEffect(() => {
     if (!articleId) return;
     const data = query.data;
-    if (!markReadOnOpen || !data || data.id !== articleId || data.isRead) return;
-    if (attemptedMarkReadRef.current.has(articleId)) return;
-    attemptedMarkReadRef.current.add(articleId);
+    if (!markReadOnOpen || !data || data.id !== articleId) return;
+    if (openedArticleRef.current === articleId) return;
+    // Only opening the article can auto-read it, never a subsequent manual change.
+    openedArticleRef.current = articleId;
+    if (data.isRead) return;
     triggerMarkRead({ id: articleId, feedId: data.feedId });
   }, [articleId, markReadOnOpen, query.data, triggerMarkRead]);
 
   // Allow re-attempting if the user navigates away and opens the article again later.
   useEffect(() => {
     return () => {
-      if (articleId) attemptedMarkReadRef.current.delete(articleId);
+      openedArticleRef.current = undefined;
     };
   }, [articleId]);
 

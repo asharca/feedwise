@@ -39,6 +39,22 @@ class SyncEngineTest {
     }
 
     @Test
+    fun `reopening offline sends the manual reset before marking read again`() = runApp("news" to "article") {
+        server.addArticles(1, "news")
+        syncEngine.sync()
+        server.isOffline = true
+        syncEngine.updateArticleState(dao.article("a1")!!, isRead = false, readProgress = 0.0)
+        waitFor("reset queued") { dao.pending("a1")?.isRead == false }
+        syncEngine.updateArticleState(dao.article("a1")!!, isRead = true)
+        waitFor("reopened locally") { dao.article("a1")!!.isRead }
+        server.isOffline = false
+        syncEngine.flushMutations()
+        assertEquals(listOf(false, true), server.mutations.map { it["isRead"]!!.jsonPrimitive.boolean })
+        assertEquals("0.0", server.mutations.first()["readProgress"]!!.jsonPrimitive.content)
+        assertNull(server.mutations.last()["readProgress"])
+        assertNull(dao.pending("a1"))
+    }
+    @Test
     fun `marking a view read never touches other feeds`() = runApp("news" to "article", "photos" to "picture") {
         server.addArticles(3, "news")
         server.addArticles(3, "photos")

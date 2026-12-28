@@ -375,6 +375,7 @@ export function DatedArticleListPane({
                               active={selectedId === article.id}
                               onSelect={onSelect}
                               onStar={onStar}
+                              onMarkRead={onMarkRead}
                               displayedAt={pickDate(article, dateField)}
                               searchQuery={search}
                             />
@@ -389,6 +390,7 @@ export function DatedArticleListPane({
                           active={selectedId === row.article.id}
                           onSelect={onSelect}
                           onStar={onStar}
+                          onMarkRead={onMarkRead}
                           displayedAt={pickDate(row.article, dateField)}
                           searchQuery={search}
                         />

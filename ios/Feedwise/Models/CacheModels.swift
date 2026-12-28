@@ -103,6 +103,10 @@ final class CachedArticle {
     var fullContentStatus: String?
     var contentCachedAt: Date?
 
+    var isFinished: Bool {
+        ReadProgressPolicy.normalize(readProgress) >= ReadProgressPolicy.completeThreshold
+    }
+
     init(from dto: MobileArticleDTO) {
         self.id = dto.id
         self.seq = dto.seq
@@ -180,6 +184,8 @@ final class PendingMutation {
     var isStarred: Bool?
     var readProgress: Double?
     var clientUpdatedAt: Date
+    /// An offline reopen must wait for the server to accept the explicit unfinished state.
+    var markReadAfterReset = false
 
     init(
         articleId: String,

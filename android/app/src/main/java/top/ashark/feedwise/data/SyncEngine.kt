@@ -228,10 +228,13 @@ class SyncEngine(
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             val stored = edit {
                 val pending = pending(article.id)
+                // Reopening offline must not erase a queued explicit progress reset.
+                val reopening = isRead == true && readProgress == null &&
+                    pending?.isRead == false && pending.readProgress != null
                 upsertPending(
                     PendingMutation(
                         articleId = article.id,
-                        isRead = isRead ?: pending?.isRead,
+                        isRead = if (reopening) false else isRead ?: pending?.isRead,
                         isStarred = isStarred ?: pending?.isStarred,
                         readProgress = readProgress ?: pending?.readProgress,
                         updatedAt = Instant.now(),
@@ -294,7 +297,12 @@ class SyncEngine(
                 for (sent in batch) {
                     val now = pending(sent.articleId) ?: continue
                     if (now == sent) {
-                        deletePending(sent.articleId)
+                        if (sent.isRead == false && sent.readProgress != null && article(sent.articleId)?.isRead == true) {
+                            // The server has applied the reset. Now sync the subsequent open.
+                            upsertPending(sent.copy(isRead = true, readProgress = null, isStarred = null, updatedAt = Instant.now()))
+                        } else {
+                            deletePending(sent.articleId)
+                        }
                     } else {
                         // Edited meanwhile. Restamp it, or the server sees it as older than what it just stored.
                         upsertPending(now.copy(updatedAt = Instant.now()))

@@ -48,7 +48,7 @@ final class ArticleReader: NSObject {
     @ObservationIgnored private var baseURL: URL?
     @ObservationIgnored private var navigation: WKNavigation?
     @ObservationIgnored private var pendingRestore: (progress: Double, notify: Bool)?
-    @ObservationIgnored private var hasScrolled = false
+    @ObservationIgnored private var hasLocalProgress = false
     @ObservationIgnored private var unsavedProgress: Double?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var bannerTask: Task<Void, Never>?
@@ -151,7 +151,7 @@ final class ArticleReader: NSObject {
         notice = nil
         errorMessage = nil
         pendingRestore = nil
-        hasScrolled = false
+        hasLocalProgress = false
         #if os(macOS)
         webView.magnification = 1
         #endif
@@ -169,8 +169,8 @@ final class ArticleReader: NSObject {
             guard article?.id == id else { return }
             target.apply(detail)
             isLoading = false
-            if hasScrolled {
-                render(restoring: progress, notify: false)
+            if hasLocalProgress {
+                render(restoring: target.isFinished ? 0 : progress, notify: false)
             } else {
                 // Another device may have read further since the last sync.
                 if !syncEngine.hasPendingMutation(for: id) { target.readProgress = detail.readProgress }
@@ -386,12 +386,31 @@ final class ArticleReader: NSObject {
         return result as? Bool ?? false
     }
 
-    func restartFromTop() {
-        guard let article else { return }
+    func setFinished(_ target: CachedArticle, to finished: Bool) {
+        let active = article?.id == target.id
+        let partial = active ? (unsavedProgress ?? target.readProgress) : target.readProgress
+        let value = finished ? 1.0 : (target.isFinished ? 0 : partial)
+        if active {
+            replaceProgress(with: value)
+            // Stop image-driven restoration and any queued scroll report for the old position.
+            webView.evaluateJavaScript("window.__fwMarkProgress?.(\(value == 0))",
+                                       in: nil, in: .defaultClient, completionHandler: nil)
+        }
+        syncEngine.updateArticleState(target, isRead: finished, readProgress: value)
+    }
+
+    private func replaceProgress(with value: Double) {
+        hasLocalProgress = true
+        pendingRestore = nil
         resumedPercent = nil
         saveTask?.cancel()
         unsavedProgress = nil
-        progress = 0
+        progress = value
+    }
+
+    func restartFromTop() {
+        guard let article else { return }
+        replaceProgress(with: 0)
         webView.evaluateJavaScript("window.__fwScrollToTop && window.__fwScrollToTop()",
                                    in: nil, in: .defaultClient, completionHandler: nil)
         syncEngine.updateArticleState(article, readProgress: 0)
@@ -401,13 +420,21 @@ final class ArticleReader: NSObject {
         saveTask?.cancel()
         guard let value = unsavedProgress, let article else { return }
         unsavedProgress = nil
-        guard abs(value - ReadProgressPolicy.normalize(article.readProgress)) >= 0.005 else { return }
+        let saved = ReadProgressPolicy.normalize(article.readProgress)
+        guard saved < ReadProgressPolicy.completeThreshold, abs(value - saved) >= 0.005 else { return }
         syncEngine.updateArticleState(article, readProgress: value)
     }
 
-    private func didScroll(to value: Double) {
-        hasScrolled = true
+    func didScroll(to value: Double) {
+        hasLocalProgress = true
         progress = value
+        guard let article, !article.isFinished else { return }
+        if value >= ReadProgressPolicy.completeThreshold {
+            resumedPercent = nil
+            unsavedProgress = 1
+            flushProgress()
+            return
+        }
         unsavedProgress = value
         saveTask?.cancel()
         saveTask = Task {
@@ -417,7 +444,7 @@ final class ArticleReader: NSObject {
     }
 
     private func didRestore(to value: Double) {
-        guard let percent = ReadProgressPolicy.inProgressPercent(from: value) else { return }
+        guard !hasLocalProgress, let percent = ReadProgressPolicy.inProgressPercent(from: value) else { return }
         resumedPercent = percent
         clearBannersLater()
     }
@@ -478,6 +505,13 @@ final class ArticleReader: NSObject {
         observer.observe(document.body);
         setTimeout(stopRestoring, 2500);
         if (notify && limit() > 0) post("restored", target);
+      };
+
+      window.__fwMarkProgress = (reset) => {
+        stopRestoring();
+        if (frame !== null) cancelAnimationFrame(frame);
+        frame = null;
+        if (reset) window.scrollTo({ top: 0, behavior: "instant" });
       };
 
       window.__fwScrollToTop = () => {

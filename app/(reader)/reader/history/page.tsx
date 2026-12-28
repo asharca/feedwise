@@ -1,5 +1,7 @@
 "use client";
 
+import { manualReadState } from "@/lib/reader/read-progress";
+
 import { Suspense, useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { CircleAlert, Clock, RefreshCw } from "lucide-react";
@@ -79,10 +81,13 @@ function HistoryPageInner() {
   );
 
   const handleMarkRead = useCallback(
-    (id: string, read: boolean) => {
-      const feedId =
-        items.find((a) => a.id === id)?.feedId ?? (active?.id === id ? active.feedId : undefined);
-      toggleMutation.mutate({ id, patch: { isRead: read }, feedId });
+    (id: string, finished: boolean) => {
+      const item = active?.id === id ? active : items.find((article) => article.id === id);
+      toggleMutation.mutate({
+        id,
+        patch: manualReadState(finished, item?.readProgress),
+        feedId: item?.feedId,
+      });
     },
     [active, items, toggleMutation],
   );

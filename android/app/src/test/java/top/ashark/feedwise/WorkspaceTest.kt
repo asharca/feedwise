@@ -86,7 +86,7 @@ class WorkspaceTest {
         workspace.select(Page.Reader(FeedDestination.View("picture")))
         waitFor("photos") { listed.firstOrNull() == 201 }
         workspace.selectArticle("a199")
-        workspace.toggleRead(workspace.timeline.articles[3])
+        workspace.toggleFinished(workspace.timeline.articles[3])
         workspace.selectNextUnread()
         assertEquals("a197", workspace.selectedArticleId)
     }
@@ -142,11 +142,52 @@ class WorkspaceTest {
         waitForList(1)
         workspace.selectArticle("a1")
         workspace.closeArticle()
-        workspace.toggleRead(workspace.timeline.articles[0])
+        workspace.reader.setFinished(workspace.timeline.articles[0], false)
         assertFalse(workspace.timeline.articles[0].isRead)
         workspace.selectArticle("a1")
         assertTrue(workspace.timeline.articles[0].isRead)
         waitFor("the edits to be stored") { dao.article("a1")!!.isRead && dao.pendingIds().isEmpty() }
+    }
+
+    @Test
+    fun `manual completion wins over pending scroll and can be undone offline`() = runWorkspace {
+        server.addArticles(1, "news")
+        syncEngine.sync()
+        waitForList(1)
+        server.isOffline = true
+        workspace.selectArticle("a1")
+        val reader = workspace.reader
+        assertTrue(reader.article!!.isRead)
+        assertEquals(0.0, reader.article!!.readProgress, 0.0)
+        reader.didScroll(0.38)
+        workspace.toggleFinished(workspace.timeline.articles.single())
+        assertEquals(1.0, reader.progress, 0.0)
+        waitFor("queued completion") { dao.pending("a1")?.let { it.isRead == true && it.readProgress == 1.0 } == true }
+        workspace.toggleFinished(reader.article!!)
+        reader.flushProgress()
+        assertEquals(0.0, reader.progress, 0.0)
+        waitFor("queued reset") { dao.pending("a1")?.let { it.isRead == false && it.readProgress == 0.0 } == true }
+        assertFalse(workspace.timeline.articles.single().isRead)
+        assertEquals(0.0, dao.article("a1")!!.readProgress, 0.0)
+    }
+
+    @Test
+    fun `marking unfinished keeps pending partial progress and dismisses resume`() = runWorkspace {
+        server.addArticles(1, "news")
+        syncEngine.sync()
+        waitForList(1)
+        server.isOffline = true
+        val reader = workspace.reader
+        workspace.selectArticle("a1")
+        reader.didScroll(0.25)
+        reader.close()
+        workspace.selectArticle("a1")
+        waitFor("resume banner") { reader.resumedPercent == 25 }
+        reader.didScroll(0.62)
+        reader.setFinished(reader.article!!, false)
+        assertNull(reader.resumedPercent)
+        waitFor("queued partial progress") { dao.pending("a1")?.let { it.isRead == false && it.readProgress == 0.62 } == true }
+        assertEquals(0.62, reader.progress, 0.0)
     }
 
     @Test
@@ -160,6 +201,27 @@ class WorkspaceTest {
         waitForList(12, 11, 10, 1)
         workspace.endSearch()
         waitForList((12 downTo 1).toList())
+    }
+
+    @Test
+    fun `reviewing a finished article does not return it to the unfinished list`() = runWorkspace {
+        server.addArticles(2, "news")
+        syncEngine.sync()
+        waitForList(2, 1)
+        val reader = workspace.reader
+        workspace.selectArticle("a1")
+        reader.didScroll(0.95)
+        reader.didScroll(0.18)
+        reader.flushProgress()
+        assertEquals(0.18, reader.progress, 0.0)
+        waitFor("completion saved") { dao.article("a1")?.readProgress == 1.0 }
+        workspace.selectArticle("a2")
+        reader.didScroll(0.69)
+        reader.didScroll(0.30)
+        reader.flushProgress()
+        waitFor("partial progress saved") { dao.article("a2")?.readProgress == 0.30 }
+        workspace.selectArticle("a1")
+        assertNull(reader.resumedPercent)
     }
 
     @Test

@@ -1,5 +1,7 @@
 "use client";
 
+import { manualReadState } from "@/lib/reader/read-progress";
+
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -194,11 +196,13 @@ function TagsPageInner() {
   );
 
   const handleMarkRead = useCallback(
-    (id: string, read: boolean) => {
-      const feedId =
-        articles.find((a) => a.id === id)?.feedId ??
-        (active?.id === id ? active.feedId : undefined);
-      toggleMutation.mutate({ id, patch: { isRead: read }, feedId });
+    (id: string, finished: boolean) => {
+      const item = active?.id === id ? active : articles.find((article) => article.id === id);
+      toggleMutation.mutate({
+        id,
+        patch: manualReadState(finished, item?.readProgress),
+        feedId: item?.feedId,
+      });
     },
     [active, articles, toggleMutation],
   );

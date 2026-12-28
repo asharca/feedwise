@@ -334,7 +334,7 @@ class ReadingWorkspace(
         if (first != null) show(first) else reader.announce("没有更多未读文章")
     }
 
-    fun toggleRead(article: Article) = syncEngine.updateArticleState(article, isRead = !article.isRead)
+    fun toggleFinished(article: Article) = reader.setFinished(article, !ReadProgress.isFinished(article.readProgress))
 
     fun toggleStar(article: Article) = syncEngine.updateArticleState(article, isStarred = !article.isStarred)
 

@@ -3,6 +3,10 @@ import { db } from "@/lib/db";
 import { articles, userArticles, subscriptions, feeds, tags, articleTags } from "@/lib/db/schema";
 import type { ContentView } from "@/lib/db/schema-types";
 import { articlePage, type ArticleCursor } from "@/lib/search/article-cursor";
+import { READ_PROGRESS_COMPLETE_THRESHOLD } from "@/lib/reader/read-progress";
+
+/** A late sync from another reader must not reopen a finished article. */
+export const savedProgressUpdate = sql<number>`case when ${userArticles.readProgress} >= ${READ_PROGRESS_COMPLETE_THRESHOLD}::real then ${userArticles.readProgress} else excluded.read_progress end`;
 
 const view = sql<ContentView>`coalesce(${subscriptions.view}, ${feeds.defaultView}, 'article')`;
 export const visibleState = sql`${userArticles.isHidden} is not true`;
@@ -396,6 +400,8 @@ export async function markArticle(
       target: [userArticles.userId, userArticles.articleId],
       set: {
         ...data,
+        ...(data.readProgress !== undefined &&
+          data.isRead !== false && { readProgress: savedProgressUpdate }),
         ...(data.isRead
           ? { readAt: now }
           : // Archived by expiry, but now it is really being read.

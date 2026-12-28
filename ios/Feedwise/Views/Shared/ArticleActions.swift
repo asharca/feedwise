@@ -1,5 +1,22 @@
 import SwiftUI
 
+/// Opening an article clears its unread dot but does not finish it. Offer both actions in that state.
+struct ArticleCompletionActions: View {
+    let reader: ArticleReader
+    let article: CachedArticle
+
+    var body: some View {
+        if !article.isFinished {
+            Button("标为读完", systemImage: "checkmark.circle") { reader.setFinished(article, to: true) }
+                .tint(.blue)
+        }
+        if article.isFinished || article.isRead {
+            Button("标为未读完", systemImage: "circle") { reader.setFinished(article, to: false) }
+                .tint(.indigo)
+        }
+    }
+}
+
 /// Toolbar buttons that act on the open article.
 struct ArticleActions: View {
     let workspace: ReadingWorkspace
@@ -8,13 +25,13 @@ struct ArticleActions: View {
     var body: some View {
         let article = reader.article
         Group {
-            Button { if let article { workspace.toggleRead(article) } } label: {
+            Button { if let article { workspace.toggleFinished(article) } } label: {
                 Label(
-                    article?.isRead == false ? "标为已读" : "标为未读",
-                    systemImage: article?.isRead == false ? "circle.fill" : "circle"
+                    article?.isFinished == true ? "标为未读完" : "标为读完",
+                    systemImage: article?.isFinished == true ? "checkmark.circle.fill" : "checkmark.circle"
                 )
             }
-            .help(article?.isRead == false ? "标为已读（M）" : "标为未读（M）")
+            .help(article?.isFinished == true ? "标为未读完（M）" : "标为读完（M）")
 
             Button { if let article { workspace.toggleStar(article) } } label: {
                 Label(
@@ -79,6 +96,8 @@ struct ArticleMenu: View {
     var body: some View {
         Menu {
             if let article = reader.article {
+                ArticleCompletionActions(reader: reader, article: article)
+                Divider()
                 Button("在浏览器中打开", systemImage: "safari") { workspace.openInBrowser(article) }
                     .disabled(article.url == nil)
                 if let raw = article.url, let url = URL(string: raw) {

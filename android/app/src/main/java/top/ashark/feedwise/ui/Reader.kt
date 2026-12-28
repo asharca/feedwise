@@ -28,7 +28,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.filled.Circle
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Circle
@@ -79,6 +79,7 @@ import top.ashark.feedwise.data.HighlightRequest
 import top.ashark.feedwise.data.ReaderStyle
 import top.ashark.feedwise.reading.ArticleReader
 import top.ashark.feedwise.reading.Page
+import top.ashark.feedwise.reading.ReadProgress
 import top.ashark.feedwise.reading.ReaderColors
 import top.ashark.feedwise.reading.ReaderDocument
 import top.ashark.feedwise.reading.ReaderHighlights
@@ -143,8 +144,11 @@ private fun ArticleActions(workspace: ReadingWorkspace) {
     val reader = workspace.reader
     val article = reader.article ?: return
     val scope = rememberCoroutineScope()
-    if (article.isRead) IconAction("标为未读", Icons.Outlined.Circle) { workspace.toggleRead(article) }
-    else IconAction("标为已读", Icons.Filled.Circle, tint = MaterialTheme.colorScheme.primary) { workspace.toggleRead(article) }
+    if (ReadProgress.isFinished(article.readProgress)) {
+        IconAction("标为未读完", Icons.Filled.CheckCircle, tint = MaterialTheme.colorScheme.primary) { workspace.toggleFinished(article) }
+    } else {
+        IconAction("标为读完", Icons.Outlined.Circle) { workspace.toggleFinished(article) }
+    }
     if (article.isStarred) IconAction("取消星标", Icons.Filled.Star, tint = Starred) { workspace.toggleStar(article) }
     else IconAction("加星标", Icons.Outlined.StarOutline) { workspace.toggleStar(article) }
     if (reader.isLoadingFullText) {
@@ -186,6 +190,7 @@ private fun ArticleMenu(graph: Graph) {
     Box {
         IconAction("更多", Icons.Outlined.MoreVert) { isOpen = true }
         DropdownMenu(isOpen, close) {
+            CompletionMenuItems(graph.workspace, article, close)
             MenuItem("本文片段", close) { showHighlights = true }
             if (article.url != null) {
                 MenuItem("在浏览器中打开", close) { context.openWeb(article.url) }

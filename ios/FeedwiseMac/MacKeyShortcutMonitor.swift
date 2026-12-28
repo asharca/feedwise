@@ -44,7 +44,12 @@ final class MacKeyShortcutMonitor {
             }
             guard let article = workspace.reader.article else { return false }
             switch key {
-            case "m": workspace.toggleRead(article)
+            case "m":
+                if event.modifierFlags.contains(.shift) {
+                    workspace.reader.setFinished(article, to: false)
+                } else {
+                    workspace.toggleFinished(article)
+                }
             case "s": workspace.toggleStar(article)
             case "o": workspace.openInBrowser(article)
             default: Task { await workspace.reader.toggleFullText() }

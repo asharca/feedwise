@@ -54,8 +54,12 @@ struct ReadingCommands: Commands {
                 .disabled(!workspace.isReading)
             Divider()
             Group {
-                Button(article?.isRead == false ? "标为已读" : "标为未读") { article.map(workspace.toggleRead) }
+                Button(article?.isFinished == true ? "标为未读完" : "标为读完") { article.map(workspace.toggleFinished) }
                     .keyboardShortcut("m", modifiers: [.command, .shift])
+                if let article, article.isRead && !article.isFinished {
+                    Button("标为未读完") { workspace.reader.setFinished(article, to: false) }
+                        .keyboardShortcut("m", modifiers: [.command, .option, .shift])
+                }
                 Button(article?.isStarred == true ? "取消星标" : "加星标") { article.map(workspace.toggleStar) }
                     .keyboardShortcut("s", modifiers: [.command, .shift])
                 Button("显示 / 隐藏全文") { Task { await workspace.reader.toggleFullText() } }

@@ -316,7 +316,12 @@ final class SyncEngine {
         let articleId = article.id
         let pendingDescriptor = FetchDescriptor<PendingMutation>(predicate: #Predicate { $0.articleId == articleId })
         if let existing = try? modelContext.fetch(pendingDescriptor).first {
-            if let isRead { existing.isRead = isRead }
+            if let isRead {
+                // Coalescing an automatic open into an unfinished mutation would lose the
+                // isRead=false + progress pair that unlocks a previously finished article.
+                existing.markReadAfterReset = isRead && readProgress == nil && existing.isRead == false && existing.readProgress != nil
+                if !existing.markReadAfterReset { existing.isRead = isRead }
+            }
             if let isStarred { existing.isStarred = isStarred }
             if let readProgress { existing.readProgress = readProgress }
             existing.clientUpdatedAt = now
@@ -417,11 +422,17 @@ final class SyncEngine {
             for item in (try? modelContext.fetch(FetchDescriptor<PendingMutation>())) ?? [] {
                 guard let sentAt = sent[item.articleId] else { continue }
                 if item.clientUpdatedAt == sentAt {
-                    modelContext.delete(item)
-                } else {
-                    // Edited meanwhile. Restamp it, or the server sees it as older than what it just stored.
-                    item.clientUpdatedAt = Date()
+                    guard item.markReadAfterReset else {
+                        modelContext.delete(item)
+                        continue
+                    }
+                    item.markReadAfterReset = false
+                    item.isRead = true
+                    item.isStarred = nil
+                    item.readProgress = nil
                 }
+                // A follow-up open or an edit made during the push must be newer than the stored row.
+                item.clientUpdatedAt = Date()
             }
             try? modelContext.save()
         }

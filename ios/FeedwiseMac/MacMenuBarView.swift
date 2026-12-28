@@ -269,6 +269,7 @@ struct MacMenuBarView: View {
                             .padding(.vertical, 6)
                         }
                         .buttonStyle(MenuRowStyle())
+                        .contextMenu { ArticleCompletionActions(reader: workspace.reader, article: article) }
                     }
                 }
                 .padding(4)

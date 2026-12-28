@@ -66,7 +66,9 @@ struct ArticleRow: View {
                 Text(feed).lineLimit(1)
             }
             Text(time).monospacedDigit().layoutPriority(1)
-            if let percent = ReadProgressPolicy.inProgressPercent(from: article.readProgress) {
+            if article.isFinished {
+                Label("已读完", systemImage: "checkmark.circle.fill").labelStyle(.iconOnly)
+            } else if let percent = ReadProgressPolicy.inProgressPercent(from: article.readProgress) {
                 Text("读到 \(percent)%").monospacedDigit().layoutPriority(1)
             }
             if article.isStarred {

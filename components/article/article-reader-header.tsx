@@ -59,6 +59,7 @@ export interface ArticleReaderHeaderProps {
   articleId: string;
   url: string | null;
   isRead: boolean;
+  finished: boolean;
   isStarred: boolean;
   scrollProgress: number;
   contextLabel?: string;
@@ -88,6 +89,7 @@ export function ArticleReaderHeader({
   articleId,
   url,
   isRead,
+  finished,
   isStarred,
   scrollProgress,
   contextLabel,
@@ -115,6 +117,16 @@ export function ArticleReaderHeader({
   // The menu holds what the toolbar has no room for, never a second copy of it.
   const compact = useMediaQuery("(max-width: 767px)");
   const moreItems: AnimatedDropdownItem[] = [
+    ...(isRead && !finished
+      ? [
+          {
+            id: "unfinished",
+            label: "标为未读完",
+            textValue: "标为未读完",
+            onSelect: () => onMarkRead(articleId, false),
+          },
+        ]
+      : []),
     ...(url
       ? ([
           {
@@ -250,12 +262,12 @@ export function ArticleReaderHeader({
           <ReaderTypographyPopover />
 
           <ActionButton
-            title={isRead ? "标为未读" : "标为已读"}
-            pressed={isRead}
-            onClick={() => onMarkRead(articleId, !isRead)}
+            title={finished ? "标为未读完" : "标为读完"}
+            pressed={finished}
+            onClick={() => onMarkRead(articleId, !finished)}
           >
             <CheckCheck
-              className={cn("size-4", isRead ? "text-primary" : "text-muted-foreground")}
+              className={cn("size-4", finished ? "text-primary" : "text-muted-foreground")}
             />
           </ActionButton>
 

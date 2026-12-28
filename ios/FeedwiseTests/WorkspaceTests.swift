@@ -92,7 +92,7 @@ final class WorkspaceTests: XCTestCase {
 
         workspace.select(.reader(.view("picture")))
         workspace.selectArticle(id: "a199")
-        workspace.toggleRead(workspace.timeline.articles[3])
+        workspace.toggleFinished(workspace.timeline.articles[3])
         await workspace.selectNextUnread()
         XCTAssertEqual(workspace.selectedArticleId, "a197")
     }
@@ -143,10 +143,77 @@ final class WorkspaceTests: XCTestCase {
         workspace.selectArticle(id: "a1")
         workspace.closeArticle()
         let article = workspace.timeline.articles[0]
-        workspace.toggleRead(article)
+        workspace.reader.setFinished(article, to: false)
         XCTAssertFalse(article.isRead)
         workspace.selectArticle(id: "a1")
         XCTAssertTrue(article.isRead)
+        XCTAssertEqual(article.readProgress, 0)
+    }
+
+    func testCompletionOverridesPendingScrollAndOpeningAloneNeverFinishes() async throws {
+        server.addArticles(1, feed: "news")
+        await workspace.syncEngine.sync()
+        let article = try XCTUnwrap(workspace.timeline.articles.first)
+        article.readProgress = 0.42
+        workspace.selectArticle(id: article.id)
+        XCTAssertTrue(article.isRead)
+        XCTAssertEqual(article.readProgress, 0.42)
+        workspace.reader.didScroll(to: 0.65)
+        workspace.toggleFinished(article)
+        workspace.reader.flushProgress()
+        XCTAssertTrue(article.isRead)
+        XCTAssertEqual(article.readProgress, 1)
+        XCTAssertEqual(workspace.reader.progress, 1)
+        XCTAssertEqual(workspace.syncEngine.totalUnreadCount, 0)
+
+        await workspace.syncEngine.flushMutations()
+        XCTAssertEqual(server.mutations.last?["isRead"] as? Bool, true)
+        XCTAssertEqual(server.mutations.last?["readProgress"] as? Double, 1)
+        workspace.toggleFinished(article)
+        workspace.closeArticle()
+        XCTAssertFalse(article.isRead)
+        XCTAssertEqual(article.readProgress, 0)
+        XCTAssertEqual(workspace.reader.progress, 0)
+        XCTAssertEqual(workspace.syncEngine.totalUnreadCount, 1)
+        await workspace.syncEngine.flushMutations()
+        XCTAssertEqual(server.mutations.last?["isRead"] as? Bool, false)
+        XCTAssertEqual(server.mutations.last?["readProgress"] as? Double, 0)
+    }
+
+    func testMarkUnfinishedPreservesCurrentPositionAndListEditsLeaveReaderAlone() async throws {
+        server.addArticles(2, feed: "news")
+        await workspace.syncEngine.sync()
+        let current = workspace.timeline.articles[0]
+        let other = workspace.timeline.articles[1]
+        workspace.selectArticle(id: current.id)
+        workspace.reader.didScroll(to: 0.63)
+        workspace.toggleFinished(other)
+        XCTAssertEqual(other.readProgress, 1)
+        XCTAssertEqual(workspace.reader.progress, 0.63)
+        workspace.reader.setFinished(current, to: false)
+        workspace.closeArticle()
+        XCTAssertFalse(current.isRead)
+        XCTAssertEqual(current.readProgress, 0.63)
+        await workspace.syncEngine.flushMutations()
+        let sent = try XCTUnwrap(server.mutations.last { $0["articleId"] as? String == current.id })
+        XCTAssertEqual(sent["isRead"] as? Bool, false)
+        XCTAssertEqual(sent["readProgress"] as? Double, 0.63)
+    }
+
+    func testReopeningBeforeSyncSendsProgressResetBeforeAutomaticRead() async throws {
+        server.addArticles(1, feed: "news")
+        await workspace.syncEngine.sync()
+        let article = try XCTUnwrap(workspace.timeline.articles.first)
+        article.readProgress = Double(Float(0.95))
+        workspace.toggleFinished(article)
+        XCTAssertFalse(article.isRead)
+        XCTAssertEqual(article.readProgress, 0)
+        workspace.selectArticle(id: article.id)
+        XCTAssertTrue(article.isRead)
+        await workspace.syncEngine.flushMutations()
+        XCTAssertEqual(server.mutations.compactMap { $0["isRead"] as? Bool }, [false, true])
+        XCTAssertEqual(server.mutations.first?["readProgress"] as? Double, 0)
+        XCTAssertNil(server.mutations.last?["readProgress"])
     }
 
     func testClearingTheCacheReleasesEveryArticle() async throws {

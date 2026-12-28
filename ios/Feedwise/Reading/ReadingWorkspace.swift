@@ -353,8 +353,8 @@ final class ReadingWorkspace {
         if await !reader.scrollPage(forward: true) { await selectNextUnread() }
     }
 
-    func toggleRead(_ article: CachedArticle) {
-        syncEngine.updateArticleState(article, isRead: !article.isRead)
+    func toggleFinished(_ article: CachedArticle) {
+        reader.setFinished(article, to: !article.isFinished)
     }
 
     func toggleStar(_ article: CachedArticle) {

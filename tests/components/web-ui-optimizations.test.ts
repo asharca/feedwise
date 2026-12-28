@@ -243,6 +243,45 @@ describe("ArticleReader typography, deduplicated full-text button, and prev/next
     expect(onNext).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    [0.949, 950, 1],
+    [0.43, 1000, 1],
+    [0.43, 800, 0.18],
+    [1, 690, null],
+  ])("keeps completion after scrolling from %s through %s and back", (saved, peak, expected) => {
+    const { container, unmount } = render(
+      createElement(ArticleReader, {
+        article: {
+          id: "review",
+          feedTitle: "Feed",
+          title: "Review",
+          author: null,
+          url: null,
+          contentHtml: "<p>Read</p>",
+          publishedAt: null,
+          createdAt: null,
+          isRead: true,
+          isStarred: false,
+          readProgress: saved,
+        },
+        onMarkRead: vi.fn(),
+        onStar: vi.fn(),
+      }),
+      { wrapper: createQueryWrapper() },
+    );
+    const el = container.querySelector<HTMLElement>("[data-article-scroll]")!;
+    Object.defineProperties(el, { scrollHeight: { value: 1500 }, clientHeight: { value: 500 } });
+    fireEvent.scroll(el, { target: { scrollTop: peak } });
+    fireEvent.scroll(el, { target: { scrollTop: 180 } });
+    unmount();
+    const writes = fetchMock.mock.calls.filter(
+      ([url, init]) => url === "/api/articles/review" && init?.method === "PATCH",
+    );
+    expect(writes.map(([, init]) => JSON.parse(init.body).readProgress)).toEqual(
+      expected === null ? [] : [expected],
+    );
+  });
+
   it("persists typography choices from ReaderTypographyPopover and updates CSS vars", async () => {
     const { container } = render(
       createElement(ArticleReader, {

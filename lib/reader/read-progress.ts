@@ -8,6 +8,16 @@ export function normalizeReadProgress(value: number | null | undefined): number 
   return Math.round(clamped * 1000) / 1000;
 }
 
+export function isFinished(progress: number | null | undefined) {
+  return normalizeReadProgress(progress) >= READ_PROGRESS_COMPLETE_THRESHOLD;
+}
+
+/** Explicit completion is independent of the automatic read-on-open flag. */
+export function manualReadState(finished: boolean, progress: number | undefined) {
+  if (finished) return { isRead: true, readProgress: 1 };
+  return { isRead: false, readProgress: getResumeProgress(progress) };
+}
+
 /** Return the normalized ratio to restore on open, or 0 when unopened or >= 95% complete. */
 export function getResumeProgress(savedProgress: number | null | undefined): number {
   const normalized = normalizeReadProgress(savedProgress);

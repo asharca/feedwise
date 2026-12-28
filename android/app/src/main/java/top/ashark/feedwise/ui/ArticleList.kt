@@ -25,7 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Circle
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material.icons.outlined.Close
@@ -258,7 +258,7 @@ private fun SearchBar(workspace: ReadingWorkspace) {
     )
 }
 
-/** Drag right to change the read state, left to change the star. The row always slides back. */
+/** Drag right to change completion, left to change the star. The row always slides back. */
 @Composable
 private fun SwipeableRow(workspace: ReadingWorkspace, article: Article, isCompact: Boolean, showsFeed: Boolean) {
     val scope = rememberCoroutineScope()
@@ -282,7 +282,7 @@ private fun SwipeableRow(workspace: ReadingWorkspace, article: Article, isCompac
             drag,
             Orientation.Horizontal,
             onDragStopped = {
-                if (offset.value >= threshold) workspace.toggleRead(article)
+                if (offset.value >= threshold) workspace.toggleFinished(article)
                 if (offset.value <= -threshold) workspace.toggleStar(article)
                 offset.animateTo(0f)
             },
@@ -301,9 +301,10 @@ private fun SwipeableRow(workspace: ReadingWorkspace, article: Article, isCompac
                 Alignment.CenterVertically,
             ) {
                 val tint = if (!isArmed) colors.onSurfaceVariant else if (isRight) colors.onPrimary else Color.Black
+                val finished = ReadProgress.isFinished(article.readProgress)
                 Icon(
                     when {
-                        isRight -> if (article.isRead) Icons.Filled.Circle else Icons.Outlined.Circle
+                        isRight -> if (finished) Icons.Outlined.Circle else Icons.Filled.CheckCircle
                         else -> if (article.isStarred) Icons.Outlined.StarOutline else Icons.Filled.Star
                     },
                     null,
@@ -311,7 +312,7 @@ private fun SwipeableRow(workspace: ReadingWorkspace, article: Article, isCompac
                 )
                 Text(
                     when {
-                        isRight -> if (article.isRead) "未读" else "已读"
+                        isRight -> if (finished) "未读完" else "读完"
                         else -> if (article.isStarred) "取消" else "星标"
                     },
                     color = tint,
@@ -380,7 +381,7 @@ private fun ArticleRow(workspace: ReadingWorkspace, article: Article, isCompact:
         }
         DropdownMenu(isMenuOpen, { isMenuOpen = false }) {
             val close = { isMenuOpen = false }
-            MenuItem(if (article.isRead) "标为未读" else "标为已读", close) { workspace.toggleRead(article) }
+            CompletionMenuItems(workspace, article, close)
             MenuItem(if (article.isStarred) "取消星标" else "加星标", close) { workspace.toggleStar(article) }
             if (article.url != null) {
                 MenuItem("在浏览器中打开", close) { context.openWeb(article.url) }
@@ -388,6 +389,16 @@ private fun ArticleRow(workspace: ReadingWorkspace, article: Article, isCompact:
                 MenuItem("分享…", close) { context.shareText(article.url) }
             }
         }
+    }
+}
+
+@Composable
+fun CompletionMenuItems(workspace: ReadingWorkspace, article: Article, close: () -> Unit) {
+    if (!ReadProgress.isFinished(article.readProgress)) {
+        MenuItem("标为读完", close) { workspace.reader.setFinished(article, true) }
+    }
+    if (article.isRead || ReadProgress.isFinished(article.readProgress)) {
+        MenuItem("标为未读完", close) { workspace.reader.setFinished(article, false) }
     }
 }
 

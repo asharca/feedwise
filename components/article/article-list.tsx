@@ -173,6 +173,7 @@ export function ArticleList({
                           active={selectedId === article.id}
                           onSelect={onSelect}
                           onStar={onStar}
+                          onMarkRead={onMarkRead}
                           searchQuery={searchQuery}
                         />
                       </CardEnter>
@@ -186,6 +187,7 @@ export function ArticleList({
                       active={selectedId === row.article.id}
                       onSelect={onSelect}
                       onStar={onStar}
+                      onMarkRead={onMarkRead}
                       searchQuery={searchQuery}
                     />
                   </div>

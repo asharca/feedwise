@@ -131,6 +131,21 @@ describe("useArticleDetail", () => {
     );
   });
 
+  it("respects a manual unread change while a previously read article is still open", async () => {
+    fetchMock
+      .mockReturnValueOnce(detailResponse({ isRead: true, readProgress: 1 }))
+      .mockReturnValue(patchResponse());
+    const { result } = renderHook(() => useArticleDetail("a1", { markReadOnOpen: true }), {
+      wrapper: createQueryWrapper(),
+    });
+    await waitFor(() => expect(result.current.detail?.isRead).toBe(true));
+    act(() =>
+      result.current.setDetail((prev) => prev && { ...prev, isRead: false, readProgress: 0 }),
+    );
+    await waitFor(() => expect(result.current.detail?.isRead).toBe(false));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("exposes a recoverable error when detail loading fails", async () => {
     fetchMock.mockResolvedValueOnce(
       jsonResponse({ success: false, error: "文章加载失败" }, false, 500),
@@ -256,11 +271,29 @@ describe("ArticleReader", () => {
       wrapper: createQueryWrapper(),
     });
 
-    for (const name of ["返回文章列表", "标为未读", "收藏文章", "更多操作"]) {
+    for (const name of ["返回文章列表", "标为读完", "收藏文章", "更多操作"]) {
       expect(screen.getByRole("button", { name }).className).toContain("size-11");
     }
   });
 
+  it("finishes a partially read article, cancels pending progress and allows undo", () => {
+    const onMarkRead = vi.fn();
+    const article = readerArticle("a1", { isRead: true, readProgress: 0.69 });
+    const { container, rerender, unmount } = render(readerElement(article, { onMarkRead }), {
+      wrapper: createQueryWrapper(),
+    });
+    const el = container.querySelector<HTMLElement>("[data-article-scroll]")!;
+    Object.defineProperties(el, { scrollHeight: { value: 1500 }, clientHeight: { value: 500 } });
+    fireEvent.scroll(el, { target: { scrollTop: 500 } });
+    fireEvent.click(screen.getByRole("button", { name: "标为读完" }));
+    expect(onMarkRead).toHaveBeenLastCalledWith("a1", true);
+    rerender(readerElement({ ...article, readProgress: 1 }, { onMarkRead }));
+    fireEvent.click(screen.getByRole("button", { name: "标为未读完" }));
+    expect(onMarkRead).toHaveBeenLastCalledWith("a1", false);
+    rerender(readerElement({ ...article, isRead: false, readProgress: 0 }, { onMarkRead }));
+    unmount();
+    expect(fetchMock.mock.calls.some(([, options]) => options?.method === "PATCH")).toBe(false);
+  });
   it("toggles between 原文 and 全文 when fullContentHtml exists", () => {
     render(
       readerElement(
@@ -562,29 +595,27 @@ describe("ArticleReader", () => {
       const scrollEl = container.querySelector<HTMLElement>("[data-article-scroll]")!;
       mockScrollMetrics(scrollEl, 2000, 1000);
 
-      // Overscroll past bottom clamps to 1
-      scrollEl.scrollTop = 1200;
+      // Partial progress is debounced. Crossing the finish line is saved immediately.
+      scrollEl.scrollTop = 350;
       fireEvent.scroll(scrollEl);
       expect(patchCalls()).toHaveLength(0);
 
       await act(async () => {
         vi.advanceTimersByTime(850);
       });
-      expect(patchCalls()).toHaveLength(1);
-      expect(patchCalls()[0]?.[1]?.body).toBe(JSON.stringify({ readProgress: 1 }));
+      expect(patchCalls()[0]?.[1]?.body).toBe(JSON.stringify({ readProgress: 0.35 }));
+      scrollEl.scrollTop = 1200;
+      fireEvent.scroll(scrollEl);
+      expect(patchCalls()[1]?.[1]?.body).toBe(JSON.stringify({ readProgress: 1 }));
       expect(
         client.getQueryData<ReaderArticleDetail>(queryKeys.article.detail("a1"))?.readProgress,
       ).toBe(1);
 
-      // Scroll again then switch article before debounce expires -> flushes immediately
+      // Reviewing a finished article must not overwrite completion on navigation.
       scrollEl.scrollTop = 300;
       fireEvent.scroll(scrollEl);
-      expect(patchCalls()).toHaveLength(1);
-
       rerender(readerElement(readerArticle("a2", { readProgress: 0 })));
       expect(patchCalls()).toHaveLength(2);
-      expect(patchCalls()[1]?.[0]).toBe("/api/articles/a1");
-      expect(patchCalls()[1]?.[1]?.body).toBe(JSON.stringify({ readProgress: 0.3 }));
 
       // Scroll on a2 then trigger pagehide -> flushes with keepalive: true
       scrollEl.scrollTop = 600;

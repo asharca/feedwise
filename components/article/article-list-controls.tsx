@@ -6,6 +6,7 @@ import { LayoutGrid, List } from "lucide-react";
 import { AnimatedDropdown } from "@/components/motion/animated-dropdown";
 import type { ContentView } from "@/lib/db/schema-types";
 import { cn } from "@/lib/utils";
+import { isFinished } from "@/lib/reader/read-progress";
 
 const VIEW_KEY = "feedwise:article-view";
 const VIEW_EVENT = "feedwise:article-view-change";
@@ -183,7 +184,7 @@ export function useArticleSelection(
   articles: readonly {
     id: string;
     url?: string | null;
-    isRead?: boolean;
+    readProgress?: number;
     isStarred?: boolean;
   }[],
   activeId: string | undefined,
@@ -267,7 +268,7 @@ export function useArticleSelection(
         onStar(targetArticle.id, !targetArticle.isStarred);
       } else if (event.key === "m" && onMarkRead) {
         event.preventDefault();
-        onMarkRead(targetArticle.id, !targetArticle.isRead);
+        onMarkRead(targetArticle.id, !isFinished(targetArticle.readProgress));
       } else if (event.key === "o" && targetArticle.url) {
         event.preventDefault();
         window.open(targetArticle.url, "_blank", "noopener,noreferrer");
@@ -284,7 +285,7 @@ export function useArticleSelection(
  * Page-level reader shortcuts when an article is open:
  * - `j` / `k`: next / previous article
  * - `s`: toggle star
- * - `m`: toggle read/unread
+ * - `m`: toggle finished/unfinished
  * - `o`: open original URL in a new tab
  * - `Escape`: close active article
  */
@@ -296,7 +297,13 @@ export function useReaderShortcuts({
   onPrev,
   onNext,
 }: {
-  article: { id: string; url?: string | null; isRead: boolean; isStarred: boolean } | null;
+  article: {
+    id: string;
+    url?: string | null;
+    isRead: boolean;
+    isStarred: boolean;
+    readProgress?: number;
+  } | null;
   onStar: (id: string, starred: boolean) => void;
   onMarkRead: (id: string, read: boolean) => void;
   onClose: () => void;
@@ -337,7 +344,7 @@ export function useReaderShortcuts({
         onStar(current.id, !current.isStarred);
       } else if (event.key === "m") {
         event.preventDefault();
-        onMarkRead(current.id, !current.isRead);
+        onMarkRead(current.id, !isFinished(current.readProgress));
       } else if (event.key === "o" && current.url) {
         event.preventDefault();
         window.open(current.url, "_blank", "noopener,noreferrer");

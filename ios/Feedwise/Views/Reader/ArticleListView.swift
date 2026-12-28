@@ -76,10 +76,7 @@ struct ArticleListView: View {
             .tag(article.id)
             .id(article.id)
             .swipeActions(edge: .leading) {
-                Button { workspace.toggleRead(article) } label: {
-                    Label(article.isRead ? "未读" : "已读", systemImage: article.isRead ? "circle.fill" : "circle")
-                }
-                .tint(.blue)
+                ArticleCompletionActions(reader: workspace.reader, article: article)
             }
             .swipeActions(edge: .trailing) {
                 Button { workspace.toggleStar(article) } label: {
@@ -88,9 +85,7 @@ struct ArticleListView: View {
                 .tint(.orange)
             }
             .contextMenu {
-                Button(article.isRead ? "标为未读" : "标为已读", systemImage: article.isRead ? "circle.fill" : "circle") {
-                    workspace.toggleRead(article)
-                }
+                ArticleCompletionActions(reader: workspace.reader, article: article)
                 Button(article.isStarred ? "取消星标" : "加星标", systemImage: article.isStarred ? "star.slash" : "star") {
                     workspace.toggleStar(article)
                 }

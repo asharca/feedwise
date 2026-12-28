@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gt, gte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { getUserTagsWithCounts } from "@/lib/db/queries/articles";
+import { getUserTagsWithCounts, savedProgressUpdate } from "@/lib/db/queries/articles";
 import { getFolders, getSubscriptions } from "@/lib/db/queries/feeds";
 import { articles, feeds, subscriptions, userArticles } from "@/lib/db/schema";
 import type { ContentView } from "@/lib/db/schema-types";
@@ -234,7 +234,6 @@ export async function applyMobileMutations(
       insertValues.isStarred = m.isStarred;
     }
     if (m.readProgress !== undefined) {
-      updates.readProgress = m.readProgress;
       insertValues.readProgress = m.readProgress;
     }
 
@@ -247,7 +246,13 @@ export async function applyMobileMutations(
       .values(insertValues)
       .onConflictDoUpdate({
         target: [userArticles.userId, userArticles.articleId],
-        set: updates,
+        set: {
+          ...updates,
+          readProgress:
+            m.isRead === false || m.readProgress === undefined
+              ? m.readProgress
+              : savedProgressUpdate,
+        },
         setWhere: whereCond,
       })
       .returning({ articleId: userArticles.articleId });

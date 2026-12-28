@@ -118,7 +118,7 @@ export function useRelatedArticlesQuery(articleId: string | undefined) {
 
 interface ToggleArticleVars {
   id: string;
-  patch: { isRead?: boolean; isStarred?: boolean };
+  patch: { isRead?: boolean; isStarred?: boolean; readProgress?: number };
   feedId?: string;
 }
 
@@ -136,7 +136,7 @@ export function useArticleToggleMutation() {
   const queryClient = useQueryClient();
 
   return useMutation<void, Error, ToggleArticleVars, ToggleArticleContext>({
-    mutationFn: ({ id, patch }) => patchArticle(id, patch),
+    mutationFn: ({ id, patch }) => patchArticle(id, patch, { keepalive: true }),
     onMutate: async ({ id, patch, feedId }) => {
       await queryClient.cancelQueries({ queryKey: queryKeys.articles.all });
       await queryClient.cancelQueries({ queryKey: queryKeys.article.detail(id) });
