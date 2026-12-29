@@ -21,10 +21,15 @@ const kindLabels = {
   article: "订阅文章",
   search: "外部检索",
 };
+const profileLabels: Record<string, string> = {
+  "deep-dive": "技术深度",
+  security: "安全漏洞",
+};
 const sections = [
   ["background", "背景"],
   ["change", "最新变化"],
   ["impact", "可能影响"],
+  ["discussion", "社区讨论"],
   ["uncertainty", "尚待确认"],
 ] as const;
 
@@ -35,6 +40,8 @@ function Story({ card, detail }: { card: RadarCard; detail: boolean }) {
   const [expanded, setExpanded] = useState(detail);
   const detailsId = useId();
   const { key, reports, insight } = card;
+  const articleId = card.kind === "article" && key.startsWith("article:") ? key.slice(8) : null;
+  const profileLabel = insight?.profile ? profileLabels[insight.profile] : undefined;
   const feedback = useMutation({
     mutationFn: (action: Action) =>
       apiFetch<true>("/api/radar", { method: "POST", json: { key, action } }),
@@ -70,6 +77,11 @@ function Story({ card, detail }: { card: RadarCard; detail: boolean }) {
           {card.topic}
         </span>
         <span>{kindLabels[card.kind]}</span>
+        {profileLabel && (
+          <span className="rounded-md bg-muted/70 px-1.5 py-0.5 text-foreground/80">
+            {profileLabel}
+          </span>
+        )}
         {card.rising && <span className="text-orange-700 dark:text-orange-400">热度上升</span>}
         <time dateTime={card.updatedAt} className="ml-auto">
           {formatDistanceToNowStrict(card.updatedAt, { locale: zhCN, addSuffix: true })}
@@ -77,7 +89,15 @@ function Story({ card, detail }: { card: RadarCard; detail: boolean }) {
         {card.opened && <span>已读</span>}
       </div>
       <h2 className="text-base font-semibold leading-snug">
-        {reports[0] ? (
+        {articleId ? (
+          <Link
+            href={`/reader?articleId=${encodeURIComponent(articleId)}`}
+            onClick={markOpened}
+            className="hover:underline"
+          >
+            {card.title}
+          </Link>
+        ) : reports[0] ? (
           <a
             href={reports[0].url}
             target="_blank"

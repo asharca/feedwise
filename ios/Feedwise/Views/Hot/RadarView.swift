@@ -105,10 +105,19 @@ struct RadarView: View {
                 insightField("背景", insight.background)
                 insightField("最新变化", insight.change)
                 insightField("对你的影响", insight.impact)
+                insightField("社区讨论", insight.discussion ?? "")
                 insightField("尚不确定", insight.uncertainty)
                 insightField("相关话题", insight.related.joined(separator: " · "))
             }
             .textSelection(.enabled)
+        }
+        if card.key.hasPrefix("article:") {
+            let articleId = String(card.key.dropFirst("article:".count))
+            if !articleId.isEmpty {
+                Button("在阅读器中打开") {
+                    DeepLinkRouter.shared.handle(FeedwiseDeepLink.article(id: articleId).url)
+                }
+            }
         }
         ForEach(card.reports.indices, id: \.self) { index in
             let report = card.reports[index]

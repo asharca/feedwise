@@ -124,7 +124,15 @@ fun RadarScreen(graph: Graph, batch: String?, onBack: () -> Unit) {
                             Text(card.reason, style = MaterialTheme.typography.bodySmall)
                             Text(if (expanded) "收起" else "查看详情 · ${card.reports.size} 条来源")
                         }
-                        if (expanded) RadarDetails(card)
+                        if (expanded) {
+                            RadarDetails(
+                                card,
+                                onOpenArticle = { articleId ->
+                                    onBack()
+                                    graph.workspace.openArticle(articleId)
+                                },
+                            )
+                        }
                         Row {
                             TextButton({ scope.launch { model.feedback(card, if (card.reduced) "restore" else "reduce") } }, enabled = !model.busy) {
                                 Text(if (card.reduced) "恢复推荐" else "不感兴趣")
@@ -145,7 +153,7 @@ fun RadarScreen(graph: Graph, batch: String?, onBack: () -> Unit) {
 }
 
 @Composable
-private fun RadarDetails(card: RadarCard) {
+private fun RadarDetails(card: RadarCard, onOpenArticle: (String) -> Unit) {
     val context = LocalContext.current
     card.insight?.let { insight ->
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -153,8 +161,15 @@ private fun RadarDetails(card: RadarCard) {
             if (insight.background.isNotBlank()) Text("背景：${insight.background}")
             if (insight.change.isNotBlank()) Text("变化：${insight.change}")
             if (insight.impact.isNotBlank()) Text("影响：${insight.impact}")
+            if (insight.discussion.isNotBlank()) Text("社区讨论：${insight.discussion}")
             if (insight.uncertainty.isNotBlank()) Text("尚不确定：${insight.uncertainty}")
             if (insight.related.isNotEmpty()) Text(insight.related.joinToString(" · "))
+        }
+    }
+    if (card.key.startsWith("article:")) {
+        val articleId = card.key.removePrefix("article:")
+        if (articleId.isNotBlank()) {
+            ActionRow("在阅读器中打开") { onOpenArticle(articleId) }
         }
     }
     card.reports.forEachIndexed { index, report ->

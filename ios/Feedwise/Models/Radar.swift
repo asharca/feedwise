@@ -23,6 +23,8 @@ struct RadarCardDTO: Decodable {
 
     struct Insight: Decodable {
         let summary, background, change, impact, uncertainty: String
+        let discussion: String?
+        let profile: String?
         let citations: [Int]
         let urgent, material: Bool
         let importance: Int

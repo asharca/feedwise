@@ -44,6 +44,7 @@ export interface ChatCompletionInput {
   system: string;
   user: string;
   jsonSchema: { name: string; schema: unknown };
+  temperature?: number;
 }
 
 function buildOpenAiBody(config: LlmClientConfig, input: ChatCompletionInput) {
@@ -57,7 +58,7 @@ function buildOpenAiBody(config: LlmClientConfig, input: ChatCompletionInput) {
       type: "json_schema",
       json_schema: { name: input.jsonSchema.name, schema: input.jsonSchema.schema, strict: false },
     },
-    temperature: 0.2,
+    temperature: input.temperature ?? 0.2,
   };
 }
 
@@ -68,7 +69,7 @@ function buildAnthropicBody(config: LlmClientConfig, input: ChatCompletionInput)
     max_tokens: 4096,
     system,
     messages: [{ role: "user", content: input.user }],
-    temperature: 0.2,
+    temperature: input.temperature ?? 0.2,
   };
 }
 

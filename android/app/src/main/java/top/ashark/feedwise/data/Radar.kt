@@ -25,6 +25,8 @@ data class RadarInsight(
     val change: String,
     val impact: String,
     val uncertainty: String,
+    val discussion: String = "",
+    val profile: String? = null,
     val citations: List<Int>,
     val related: List<String>,
 )

@@ -70,6 +70,27 @@ it("opens a single notification directly in its archived analysis", async () => 
   expect(actions).toEqual([{ key: story.key, action: "open" }]);
 });
 
+it("renders community discussion, profile badge, and links subscribed article cards to the built-in reader", async () => {
+  showFeed(
+    {
+      ...story,
+      key: "article:art-42",
+      kind: "article",
+      insight: {
+        ...story.insight!,
+        profile: "deep-dive",
+        discussion: "社区实测显示冷启动缩短一半。",
+      },
+    },
+    "edition",
+  );
+  await screen.findByText("技术深度");
+  expect(screen.getByText("社区讨论")).toBeTruthy();
+  expect(screen.getByText("社区实测显示冷启动缩短一半。")).toBeTruthy();
+  const titleLink = screen.getByRole("link", { name: story.title });
+  expect(titleLink.getAttribute("href")).toBe("/reader?articleId=art-42");
+});
+
 it("marks an expanded insight as opened and attributes the second citation to its original report", async () => {
   const actions = showFeed(story);
   const expand = await screen.findByRole("button", { name: /展开解读/ });

@@ -39,6 +39,7 @@ vi.mock("@/lib/radar/discover", () => ({
   recommendSources: spies.recommend,
 }));
 vi.mock("@/lib/radar/analyze", () => ({ analyze: spies.analyze }));
+vi.mock("@/lib/radar/history", () => ({ findRadarHistory: async () => [] }));
 vi.mock("@/lib/radar/candidates", () => ({
   boardCandidates: spies.boards,
   articleCandidates: async () => [],

@@ -10,6 +10,7 @@ import { analyze } from "./analyze";
 import { articleCandidates, boardCandidates, embedLeads } from "./candidates";
 import { planDispatch, radarMessage } from "./delivery";
 import { discover, recommendSources } from "./discover";
+import { findRadarHistory } from "./history";
 import { buildProfile } from "./profile";
 import { combine, rankStories } from "./rank";
 import { DAY, HOUR } from "./state";
@@ -91,12 +92,9 @@ export async function refreshRadar(userId: string, now = new Date()) {
       changed = true;
       story.attempted = +now;
       state.attempts.push(+now);
-      card.insight = await analyze(
-        { ...candidate, reports: card.reports },
-        card.topic,
-        previous,
-        config,
-      );
+      const enrichedCandidate = { ...candidate, reports: card.reports };
+      const history = await findRadarHistory(enrichedCandidate, state, now);
+      card.insight = await analyze(enrichedCandidate, card.topic, previous, config, { history });
       if (card.insight) {
         story.analyzed = story.version;
         story.compared = previous !== null;

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ContentProfileId } from "@/lib/digest/content-profile";
 
 export const radarSettings = z.strictObject({
   topics: z.array(z.string().trim().min(1).max(80)).max(12),
@@ -35,6 +36,9 @@ export interface Insight {
   change: string;
   impact: string;
   uncertainty: string;
+  discussion?: string;
+  profile?: ContentProfileId;
+  historyRefs?: string[];
   citations: number[];
   urgent: boolean;
   material: boolean;

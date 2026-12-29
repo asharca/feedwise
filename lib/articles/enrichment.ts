@@ -1,3 +1,5 @@
+import { classifyContentProfile, EDITORIAL_PROFILES } from "@/lib/digest/content-profile";
+import { sampleContent } from "@/lib/digest/content-sampling";
 import { callChatCompletion, withLlmRetry } from "@/lib/digest/llm-client";
 import type { LlmConfig } from "@/lib/digest/llm-config";
 
@@ -12,6 +14,7 @@ export interface TagSuggestion {
 
 interface EnrichableArticle {
   title: string | null;
+  url?: string | null;
   summary: string | null;
   aiSummary?: string | null;
   contentText: string | null;
@@ -53,16 +56,28 @@ export async function generateArticleSummary(
     return { kind: "too-short", sourceChars: sourceText.length };
   }
 
-  const truncated = sourceText.slice(0, MAX_SUMMARY_INPUT_CHARS);
+  const profileId = classifyContentProfile({
+    kind: "article",
+    title: article.title ?? "",
+    urls: article.url ? [article.url] : [],
+    textLength: sourceText.length,
+  });
+  const profile = EDITORIAL_PROFILES[profileId];
+  const sampled = sampleContent(
+    sourceText,
+    MAX_SUMMARY_INPUT_CHARS,
+    sourceText.length >= 2_500 ? "head-middle-tail" : profile.sampling,
+    "en",
+  );
   const titleHint = article.title ?? "(no title)";
 
   const response = (await withLlmRetry(() =>
     callChatCompletion(llmConfig, {
       system:
-        'You analyse news articles. Reply with JSON: { "summary": string, "importance": "high"|"med"|"low" }. ' +
-        "summary: 3-5 sentences, neutral, factual, no marketing language, do not start with 'This article...'. " +
-        "importance: 'high' for breaking news / major announcements / safety issues; 'med' for noteworthy updates; 'low' for routine, niche, or marketing-heavy content.",
-      user: `Title: ${titleHint}\n\nArticle:\n${truncated}`,
+        'You analyse articles. Reply with JSON: { "summary": string, "importance": "high"|"med"|"low" }. ' +
+        `summary: 3-5 complete sentences, neutral, factual, no marketing language, do not start with 'This article...'. ${profile.articleSummaryGuidance} ` +
+        "importance: 'high' for breaking news / major announcements / security advisories / high-leverage engineering deep dives; 'med' for noteworthy updates; 'low' for routine, niche, or marketing-heavy content.",
+      user: `Title: ${titleHint}\n\nArticle:\n${sampled}`,
       jsonSchema: {
         name: "article_summary",
         schema: {
@@ -118,7 +133,7 @@ export async function generateTagsForArticle(
   const sourceText = pickSourceText(article);
   if (!sourceText) return [];
 
-  const truncated = sourceText.slice(0, MAX_TAG_INPUT_CHARS);
+  const truncated = sampleContent(sourceText, MAX_TAG_INPUT_CHARS, "head-middle-tail", "en");
   const titleHint = article.title ?? "(no title)";
   const tagNamesList = userTags.map((t) => t.name).join(", ");
 
