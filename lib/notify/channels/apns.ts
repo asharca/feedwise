@@ -121,11 +121,15 @@ function getCachedApnsJwt(config: ApnsEnvConfig): string {
 }
 
 export function buildApnsPayload(message: NotifyMessage): string {
-  const alert: Record<string, string> = {
-    title: truncateText(message.title, MAX_TITLE_CHARS),
-    body: truncateText(message.body, MAX_BODY_CHARS),
-  };
-  if (message.source) {
+  const alert: Record<string, string> = message.body
+    ? {
+        title: truncateText(message.title, MAX_TITLE_CHARS),
+        body: truncateText(message.body, MAX_BODY_CHARS),
+      }
+    : {
+        body: truncateText(message.title, MAX_BODY_CHARS),
+      };
+  if (message.body && message.source) {
     alert.subtitle = truncateText(message.source, 80);
   }
   const feedwise: Record<string, string> = {};

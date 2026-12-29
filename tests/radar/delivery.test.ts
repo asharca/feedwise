@@ -48,9 +48,33 @@ it("preserves archived details and rechecks explicit feedback before remote deli
   state.history.push(a, b);
   expect(radarMessage(a)).toMatchObject({
     title: "Rust a",
+    body: "",
     deepLink: `feedwise://radar/${a.id}`,
     radarSlot: "instant",
   });
+  expect(
+    radarMessage({
+      ...a,
+      cards: [
+        {
+          ...a.cards![0],
+          reason: "标题提到你常读的「Rust」",
+          insight: {
+            summary: "版本发布",
+            background: "",
+            change: "",
+            impact: "建议升级",
+            uncertainty: "",
+            citations: [],
+            urgent: false,
+            material: false,
+            importance: 80,
+            related: [],
+          },
+        },
+      ],
+    }).body,
+  ).toBe("版本发布\n建议升级");
   expect(radarMessage(a).url).toContain(`tab=radar&batch=${a.id}`);
   expect(edition(initialState(), a.id, +midnight)).toBeNull();
   expect(edition(state, a.id, +midnight + 14 * DAY)).toBeNull();

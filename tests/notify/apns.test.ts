@@ -65,6 +65,26 @@ describe("apns channel", () => {
         source: "AI 热点",
       },
     });
+
+    const compact = JSON.parse(
+      buildApnsPayload({
+        title: "仅标题热点",
+        body: "",
+        deepLink: "feedwise://radar/b1",
+        source: "兴趣推送",
+      }),
+    );
+    expect(compact).toEqual({
+      aps: {
+        alert: { body: "仅标题热点" },
+        sound: "default",
+        "mutable-content": 1,
+      },
+      feedwise: {
+        deepLink: "feedwise://radar/b1",
+        source: "兴趣推送",
+      },
+    });
   });
 
   it("routes sandbox/production hosts and removes invalid tokens on 410 or BadDeviceToken", async () => {

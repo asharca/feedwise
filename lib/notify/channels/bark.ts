@@ -9,10 +9,13 @@ export const bark = defineChannel(
   }),
   async ({ serverUrl, deviceKey, openInApp }, { title, body, url, deepLink }, ctx) => {
     const targetUrl = openInApp === "true" && deepLink ? deepLink : url;
+    const payload = body
+      ? { device_key: deviceKey, title, body, url: targetUrl }
+      : { device_key: deviceKey, body: title, url: targetUrl };
     await postJson(
       ctx,
       `${serverUrl.replace(/\/$/, "")}/push`,
-      { device_key: deviceKey, title, body, url: targetUrl },
+      payload,
       (data) => data.code === 200,
     );
   },

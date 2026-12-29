@@ -76,6 +76,26 @@ describe("outbound notification requests", () => {
     await channels.bark.send({ deviceKey: "device", openInApp: "true" }, message, t2.ctx);
     expect(JSON.parse(t2.sent().body).url).toBe(message.url);
   });
+  it("omits empty body cleanly for bark, ntfy and text channels", async () => {
+    const titleOnly = { title: "热点标题", body: "", url: message.url };
+    const barkT = transport({ code: 200 });
+    await channels.bark.send({ deviceKey: "device" }, titleOnly, barkT.ctx);
+    expect(JSON.parse(barkT.sent().body)).toEqual({
+      device_key: "device",
+      body: "热点标题",
+      url: message.url,
+    });
+    const ntfyT = transport({});
+    await channels.ntfy.send({ topic: "feed" }, titleOnly, ntfyT.ctx);
+    expect(ntfyT.sent()).toEqual({
+      url: "https://ntfy.sh/feed",
+      body: "热点标题",
+      headers: { Click: message.url },
+    });
+    const tgT = transport({ ok: true });
+    await channels.telegram.send({ botToken: "123:token", chatId: "chat" }, titleOnly, tgT.ctx);
+    expect(JSON.parse(tgT.sent().body).text).toBe(`热点标题\n${message.url}`);
+  });
   it("ntfy posts the text body, including a safe UTF-8 Title and optional bearer", async () => {
     const t = transport({});
     await channels.ntfy.send({ topic: "feed", token: "abc" }, message, t.ctx);

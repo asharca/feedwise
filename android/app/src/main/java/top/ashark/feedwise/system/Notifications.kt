@@ -43,14 +43,19 @@ object Notifications {
         val pending = PendingIntent.getActivity(
             context, tag.hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val notification = NotificationCompat.Builder(context, channel.id)
+        val builder = NotificationCompat.Builder(context, channel.id)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(pending)
             .setAutoCancel(true)
-            .build()
+        if (body.isBlank()) {
+            builder.setContentText(title)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(title))
+        } else {
+            builder.setContentTitle(title)
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+        }
+        val notification = builder.build()
         @Suppress("MissingPermission")
         NotificationManagerCompat.from(context).notify(tag, 0, notification)
     }

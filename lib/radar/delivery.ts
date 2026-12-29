@@ -61,7 +61,7 @@ export function radarMessage(batch: Dispatch): NotifyMessage {
     title: card.title.slice(0, 100),
     body: card.insight
       ? [card.insight.summary, card.insight.impact].filter(Boolean).join("\n").slice(0, 500)
-      : card.reason,
+      : "",
     radarSlot: "instant",
     source: "兴趣推送",
     deepLink: `feedwise://radar/${batch.id}`,
