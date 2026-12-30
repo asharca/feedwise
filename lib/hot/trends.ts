@@ -42,6 +42,7 @@ export async function refreshHotTrends(embed = embedTexts, now = new Date()): Pr
     const embeddingKey = digest(`${EMBEDDING_MODEL_ID}\n${subject}`);
     return {
       ...row,
+      url: source.identity === "url" && !source.keywords ? row.url : null,
       region: source.region,
       lang: source.lang,
       chronological: source.chronological,

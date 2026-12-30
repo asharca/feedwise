@@ -230,6 +230,7 @@ export async function readHotSubjects(snapshotIds: string[], maxRank: number) {
       id: hotItems.id,
       sourceKey: hotItems.sourceKey,
       title: hotItems.title,
+      url: hotItems.url,
       desc: hotItems.desc,
       firstSeenAt: hotItems.firstSeenAt,
       rank: hotRanks.rank,

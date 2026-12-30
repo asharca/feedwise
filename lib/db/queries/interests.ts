@@ -27,7 +27,10 @@ export async function readTitles(userId: string, since: Date): Promise<ReadTitle
           count(*) over (partition by read_at) as batch,
           lead(read_at) over (order by read_at) - read_at as dwell
         from user_articles
-        where user_id = ${userId} and read_at >= ${since}
+        where user_id = ${userId} and is_hidden is not true and (
+          read_at >= ${since}
+          or (is_starred and updated_at >= ${since})
+        )
       )
       select a.title, a.feed_id::text as source,
         case when s.is_starred then 3 when s.read_progress > 0 then 2 else 1 end as weight

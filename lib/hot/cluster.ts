@@ -1,3 +1,4 @@
+import { canonicalizeUrl } from "@/lib/digest/normalize-url";
 import type { HotLang } from "./types";
 
 export interface ClusterEntry {
@@ -6,9 +7,46 @@ export interface ClusterEntry {
   /** What the entry is about; may carry more context than the title. */
   subject: string;
   title: string;
+  /** Canonical article URL when the board links directly to the underlying item. */
+  url?: string | null;
+  /** Optional summary text used only for extracting standardized external IDs. */
+  desc?: string | null;
   rank: number;
   /** Unit-length sentence vector; null falls back to comparing words. */
   vector: ArrayLike<number> | null;
+}
+
+const IDENTIFIER_PATTERNS = [
+  /\bcve-\d{4}-\d{4,}\b/gi,
+  /\bghsa-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}\b/gi,
+  /\barxiv:\s*\d{4}\.\d{4,5}\b/gi,
+];
+
+/** Standardized globally unique identifiers (CVE, GHSA, arXiv) shared across reports. */
+export function extractIdentifiers(text: string): Set<string> {
+  const ids = new Set<string>();
+  const normalized = text.normalize("NFKC");
+  for (const pattern of IDENTIFIER_PATTERNS) {
+    for (const match of normalized.matchAll(pattern)) {
+      ids.add(match[0].toLowerCase().replace(/\s+/g, ""));
+    }
+  }
+  return ids;
+}
+
+function canonicalArticleUrl(raw: string | null | undefined): string | null {
+  if (!raw?.trim()) return null;
+  const parsed = URL.parse(raw);
+  if (!parsed || (parsed.protocol !== "http:" && parsed.protocol !== "https:")) return null;
+  if (parsed.pathname === "/" && !parsed.search) return null;
+  return canonicalizeUrl(parsed.toString());
+}
+
+function hasOverlap(a: Set<string>, b: Set<string>): boolean {
+  if (!a.size || !b.size) return false;
+  const [small, large] = a.size <= b.size ? [a, b] : [b, a];
+  for (const value of small) if (large.has(value)) return true;
+  return false;
 }
 
 /**
@@ -95,6 +133,10 @@ export function clusterHotItems<T extends ClusterEntry>(input: T[]): T[][] {
   );
   const count = entries.length;
   const tokens = entries.map((entry) => titleTokens(entry.subject));
+  const urls = entries.map((entry) => canonicalArticleUrl(entry.url));
+  const identifiers = entries.map((entry) =>
+    extractIdentifiers(`${entry.subject} ${entry.desc ?? ""}`),
+  );
   const vectors = centerByLanguage(entries);
 
   // Similarity above the threshold for that pair; >= 0 is a match.
@@ -109,6 +151,10 @@ export function clusterHotItems<T extends ClusterEntry>(input: T[]): T[][] {
         va && vb ? dot(va, vb) - (sameLang ? SAME_LANG_SIMILARITY : CROSS_LANG_SIMILARITY) : -1;
       if (sameLang && tokens[a].size && tokens[b].size && wordsMatch(tokens[a], tokens[b])) {
         margin = Math.max(margin, 0) + 1;
+      }
+      const sameUrl = Boolean(urls[a] && urls[a] === urls[b]);
+      if (sameUrl || hasOverlap(identifiers[a], identifiers[b])) {
+        margin = Math.max(margin, 0) + 2;
       }
       margins[a * count + b] = margins[b * count + a] = margin;
       if (margin >= 0 && entries[a].sourceKey !== entries[b].sourceKey) {

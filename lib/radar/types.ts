@@ -20,6 +20,10 @@ export interface Report {
   description?: string | null;
   publisherUrl?: string;
 }
+export interface CandidateVector {
+  lang?: string;
+  vector: number[];
+}
 export interface Candidate {
   key: string;
   title: string;
@@ -27,7 +31,9 @@ export interface Candidate {
   heat: number;
   rising: boolean;
   kind: "event" | "board" | "article" | "search";
+  lang?: string;
   vector?: number[] | null;
+  vectors?: CandidateVector[];
   createdAt: Date;
 }
 export interface Insight {

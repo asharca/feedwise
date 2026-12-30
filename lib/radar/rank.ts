@@ -33,6 +33,13 @@ export function combine(candidates: Candidate[]) {
       byTitle.get(title) ?? reports.map((r) => byUrl.get(canonicalizeUrl(r.url))).find(Boolean);
     const group = existing ?? { ...candidate, reports: [] };
     if (!existing) groups.push(group);
+    else if (candidate.vectors?.length) {
+      group.vectors ??= group.vector ? [{ lang: group.lang, vector: group.vector }] : [];
+      for (const entry of candidate.vectors) {
+        if (group.vectors.length >= 8) break;
+        group.vectors.push(entry);
+      }
+    }
     byTitle.set(title, group);
     for (const report of reports) {
       const url = canonicalizeUrl(report.url);

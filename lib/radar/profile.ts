@@ -1,6 +1,10 @@
-import { radarActivity, radarVectorMean, type RadarActivity } from "@/lib/db/queries/radar-profile";
+import {
+  radarActivity,
+  radarVectorMeans,
+  type RadarActivity,
+} from "@/lib/db/queries/radar-profile";
 import { embedTexts } from "@/lib/hot/embeddings";
-import type { Candidate } from "./types";
+import type { Candidate, CandidateVector } from "./types";
 
 const DAY = 86_400_000;
 const BROAD = new Set(
@@ -24,6 +28,7 @@ export interface Profile {
   keywords: string[];
   excluded: string[];
   mean: number[] | null;
+  means?: Record<string, number[]> | null;
   directions: Direction[];
 }
 
@@ -32,6 +37,23 @@ type Match = { topic: string; reason: string; relevance: number };
 function normalize(text: string) {
   return text.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
 }
+
+export function detectLang(text: string): string {
+  if (/[\u3040-\u30ff]/.test(text)) return "ja";
+  if (/[\uac00-\ud7af]/.test(text)) return "ko";
+  if (/\p{Script=Han}/u.test(text)) return "zh";
+  if (/[a-z]/i.test(text)) return "en";
+  return "";
+}
+
+function meanFor(
+  means: Record<string, number[]> | null | undefined,
+  fallback: number[] | null,
+  lang?: string,
+): number[] | null {
+  return (lang && means?.[lang]) || means?.[""] || fallback || null;
+}
+
 
 /** Chinese names need substring matches, but AI in Mail and Rust in Trust are noise. */
 function mentions(text: string, term: string) {
@@ -76,9 +98,10 @@ function addExample(
   activity: RadarActivity,
   vector: number[],
   mean: number[] | null,
+  perLanguage: boolean,
 ) {
   let best: Group | undefined;
-  let threshold = 0.44;
+  let threshold = perLanguage ? 0.34 : 0.44;
   for (const group of groups) {
     const score = similarity(group.vector, vector, mean);
     if (score > threshold) {
@@ -105,7 +128,7 @@ function learnedDirections(groups: Group[], keywords: string[]): Direction[] {
         members.length > 1 || members[0].kind === "star" || members[0].kind === "follow",
     )
     .sort((a, b) => b.weight - a.weight)
-    .slice(0, 4)
+    .slice(0, 6)
     .map(({ members, vector }) => {
       const { recent, kind } = members[0];
       const support = members.length;
@@ -158,6 +181,7 @@ export async function buildProfile(
     keywords: terms(keywords, false),
     excluded: blocked,
     mean: null,
+    means: null,
     directions: [],
   };
   const activity = await radarActivity(userId, since, recent, now);
@@ -165,7 +189,7 @@ export async function buildProfile(
   const examples: RadarActivity[] = [];
   let recentCount = 0;
   for (const entry of activity) {
-    if (entry.recent ? recentCount >= 20 : examples.length - recentCount >= 28) continue;
+    if (entry.recent ? recentCount >= 24 : examples.length - recentCount >= 48) continue;
     const key = normalize(entry.title);
     if (!key || seen.has(key) || blocked.some((term) => mentions(key, term))) continue;
     seen.add(key);
@@ -184,16 +208,20 @@ export async function buildProfile(
   const explicit = profile.topics.filter((topic) => !BROAD.has(normalize(topic)));
   const texts = [...explicit, ...examples.map(({ title }) => title.slice(0, 256))];
   if (!texts.length) return profile;
-  const [mean, vectors] = await Promise.all([
-    radarVectorMean(recent),
+  const [means, vectors] = await Promise.all([
+    radarVectorMeans(recent),
     embedTexts(texts).catch((error) => {
       console.error("[radar] 兴趣向量计算失败，本次仅匹配主题和关键词", error);
       return null;
     }),
   ]);
   if (!vectors) return profile;
-  profile.mean = mean;
+  const fallbackMean = means?.[""] ?? null;
+  const perLanguage = Boolean(means && Object.keys(means).some((key) => key !== ""));
+  profile.mean = fallbackMean;
+  profile.means = means;
   explicit.forEach((topic, i) => {
+    const mean = meanFor(means, fallbackMean, detectLang(topic));
     const vector = centered(vectors[i], mean);
     if (!vector) return;
     profile.directions.push({
@@ -207,14 +235,54 @@ export async function buildProfile(
   const short: Group[] = [];
   const long: Group[] = [];
   examples.forEach((entry, i) => {
+    const mean = meanFor(means, fallbackMean, detectLang(entry.title));
     const vector = centered(vectors[explicit.length + i], mean);
-    if (vector) addExample(entry.recent ? short : long, entry, vector, mean);
+    if (vector) addExample(entry.recent ? short : long, entry, vector, mean, perLanguage);
   });
   profile.directions.push(
     ...learnedDirections(short, profile.keywords),
     ...learnedDirections(long, profile.keywords),
   );
   return profile;
+}
+
+function candidateVectors(candidate: Candidate): CandidateVector[] {
+  if (candidate.vectors?.length) return candidate.vectors;
+  if (!candidate.vector) return [];
+  return [{ lang: candidate.lang ?? detectLang(candidate.title), vector: candidate.vector }];
+}
+
+function semanticFloor(
+  source: Direction["source"],
+  perLanguage: boolean,
+  hasMean: boolean,
+  candidate: Candidate,
+): number {
+  const base = perLanguage
+    ? source === "explicit"
+      ? 0.38
+      : source === "recent"
+        ? 0.38
+        : 0.4
+    : source === "explicit"
+      ? 0.4
+      : source === "recent"
+        ? 0.47
+        : 0.52;
+  // Multi-source editorial consensus lowers the false-positive prior compared to a single board item.
+  if (!hasMean || candidate.kind !== "event" || candidate.reports.length < 2) return base;
+  const slack = perLanguage
+    ? candidate.heat >= 12 || candidate.reports.length >= 3
+      ? source === "explicit"
+        ? 0.04
+        : 0.1
+      : source === "explicit"
+        ? 0.03
+        : 0.06
+    : candidate.heat >= 12 || candidate.reports.length >= 3
+      ? 0.05
+      : 0.03;
+  return base - slack;
 }
 
 export function matchCandidate(profile: Profile, candidate: Candidate): Match | null {
@@ -240,16 +308,22 @@ export function matchCandidate(profile: Profile, candidate: Candidate): Match | 
   }
   const keyword = profile.keywords.find((word) => hits(normalize(word)));
   if (keyword) best = { topic: keyword, reason: `标题提到你常读的「${keyword}」`, relevance: 76 };
-  if (!candidate.vector || !profile.directions.length) return best;
-  const vector = centered(candidate.vector, profile.mean);
-  if (!vector) return best;
-  for (const { topic, reason, vector: direction, source, support } of profile.directions) {
-    const score = similarity(direction, vector, profile.mean);
-    const floor = source === "explicit" ? 0.4 : source === "recent" ? 0.47 : 0.52;
-    if (score < floor) continue;
-    const cap = source === "explicit" ? 94 : support >= 3 ? 89 : 84;
-    const relevance = Math.min(cap, Math.round(60 + (score - floor) * 100));
-    if (!best || relevance > best.relevance) best = { topic, reason, relevance };
+  const rawVectors = candidateVectors(candidate);
+  if (!rawVectors.length || !profile.directions.length) return best;
+
+  const perLanguage = Boolean(profile.means && Object.keys(profile.means).some((key) => key !== ""));
+  for (const entry of rawVectors) {
+    const mean = meanFor(profile.means, profile.mean, entry.lang);
+    const vector = centered(entry.vector, mean);
+    if (!vector) continue;
+    for (const { topic, reason, vector: direction, source, support } of profile.directions) {
+      const score = similarity(direction, vector, mean);
+      const floor = semanticFloor(source, perLanguage, Boolean(mean), candidate);
+      if (score < floor) continue;
+      const cap = source === "explicit" ? 94 : support >= 3 ? 89 : 84;
+      const relevance = Math.min(cap, Math.round(60 + (score - floor) * 100));
+      if (!best || relevance > best.relevance) best = { topic, reason, relevance };
+    }
   }
   return best;
 }

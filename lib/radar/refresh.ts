@@ -22,7 +22,7 @@ export async function refreshRadar(userId: string, now = new Date()) {
   state.history = state.history.filter((batch) => +now - batch.at < 14 * DAY);
   state.attempts = state.attempts.filter((at) => +now - at < DAY);
   const keywords = rule.interests.map((term) => term.label);
-  const stamp = JSON.stringify([settings.topics, keywords, rule.excluded]);
+  const stamp = JSON.stringify([2, settings.topics, keywords, rule.excluded]);
   if (state.profile?.stamp !== stamp || +now - state.profile.at >= DAY) {
     const value = await buildProfile(userId, settings.topics, keywords, rule.excluded, now);
     state.profile = { stamp, value, at: +now };

@@ -23,7 +23,9 @@ export async function boardCandidates(now: Date) {
         title: row.eventTitle ?? row.title,
         kind: row.eventId ? "event" : "board",
         reports: [],
+        lang: source.lang,
         vector: row.vector,
+        vectors: [],
         createdAt: row.createdAt,
         heat,
         rising: row.previous !== null && heat - row.previous >= 10,
@@ -31,7 +33,13 @@ export async function boardCandidates(now: Date) {
       candidates.set(key, item);
     }
     if (item.createdAt < row.createdAt) item.createdAt = row.createdAt;
-    if (row.title === item.title && row.vector) item.vector = row.vector;
+    if (row.title === item.title && row.vector) {
+      item.vector = row.vector;
+      item.lang = source.lang;
+    }
+    if (row.vector && item.vectors && item.vectors.length < 8) {
+      item.vectors.push({ lang: source.lang, vector: row.vector });
+    }
     item.reports.push({
       source: source.name,
       title: row.title,

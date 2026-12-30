@@ -71,6 +71,37 @@ describe("overseas hot sources", () => {
     ]);
   });
 
+  it("tolerates individual Hacker News item failures and falls back to Algolia when Firebase fails", async () => {
+    const api = "https://hacker-news.firebaseio.com/v0";
+    const partial = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      if (url === `${api}/topstories.json`) return Response.json([1, 2, 3]);
+      if (url === `${api}/item/2.json`) throw new Error("fetch failed");
+      if (url === `${api}/item/1.json`)
+        return Response.json({ id: 1, title: "First", url: "https://example.com/1", score: 12 });
+      if (url === `${api}/item/3.json`)
+        return Response.json({ id: 3, title: "Third", url: "https://example.com/3", score: 8 });
+      return new Response("", { status: 404 });
+    });
+    expect(await fetchOverseasHotSource("hackernews", partial, 5000, now)).toEqual([
+      { title: "First", url: "https://example.com/1", hot: 12 },
+      { title: "Third", url: "https://example.com/3", hot: 8 },
+    ]);
+
+    const fallback = upstream({
+      "https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=30": {
+        hits: [
+          { objectID: "42", title: "Algolia Story", url: "https://example.com/42", points: 99 },
+          { objectID: "43", title: "Ask HN Fallback", url: null, points: 10 },
+        ],
+      },
+    });
+    expect(await fetchOverseasHotSource("hackernews", fallback, 5000, now)).toEqual([
+      { title: "Algolia Story", url: "https://example.com/42", hot: 99 },
+      { title: "Ask HN Fallback", url: "https://news.ycombinator.com/item?id=43", hot: 10 },
+    ]);
+  });
+
   it("uses yesterday's Wikipedia ranking until today's is published, without evergreen pages", async () => {
     const base = "https://en.wikipedia.org/api/rest_v1/feed/featured/2026/12";
     const fetcher = upstream({

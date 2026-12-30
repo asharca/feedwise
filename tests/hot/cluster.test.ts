@@ -72,6 +72,58 @@ describe("cross-platform hot event clustering", () => {
       ]),
     ).toEqual([]);
   });
+
+  it("merges entries sharing a canonical article URL or global identifier, but not bare homepages", () => {
+    const merged = clusterHotItems([
+      ...board("hn", ["A 26-year-old bug lets users escalate"], 1, {
+        lang: "en",
+        url: "https://example.org/research/bug?utm_source=hn",
+      }),
+      ...board("lobsters", ["Local escalation details"], 2, {
+        lang: "en",
+        url: "https://example.org/research/bug",
+      }),
+      ...board("advisory", ["CVE-2026-157840 ipv4: ignore ICMP errors"], 3, {
+        lang: "en",
+        url: "https://advisory.example/vuln/CVE-2026-157840",
+      }),
+      ...board("forum", ["oss-security - CVE-2026-157840 remote memory corruption"], 4, {
+        lang: "en",
+        url: "https://lists.example/2026/12/29/9",
+      }),
+      ...board("homeA", ["Unrelated project alpha"], 5, {
+        lang: "en",
+        url: "https://github.com/",
+      }),
+      ...board("homeB", ["Completely different beta"], 6, {
+        lang: "en",
+        url: "https://github.com/",
+      }),
+    ]);
+    expect(merged.map((group) => group.map((entry) => entry.sourceKey).sort())).toEqual([
+      ["hn", "lobsters"],
+      ["advisory", "forum"],
+    ]);
+  });
+
+  it("bridges a three-way cluster when two entries share a URL and another shares a CVE ID", () => {
+    const merged = clusterHotItems([
+      ...board("hn", ["ConfusedTCP kernel flaw"], 1, {
+        lang: "en",
+        url: "https://lists.example/2026/12/29/9",
+      }),
+      ...board("lobsters", ["CVE-2026-157840 ConfusedTCP kernel flaw"], 2, {
+        lang: "en",
+        url: "https://lists.example/2026/12/29/9",
+      }),
+      ...board("cve", ["CVE-2026-157840 ipv4: ignore ICMP errors"], 3, {
+        lang: "en",
+        url: "https://advisory.example/vuln/CVE-2026-157840",
+      }),
+    ]);
+    expect(merged).toHaveLength(1);
+    expect(merged[0].map((entry) => entry.sourceKey)).toEqual(["hn", "lobsters", "cve"]);
+  });
 });
 
 describe("vector matching", () => {

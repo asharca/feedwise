@@ -17,10 +17,16 @@ import { readEventMemberships, saveHotEvents } from "@/lib/db/queries/hot-events
 import { refreshHotTrends } from "@/lib/hot/trends";
 
 const now = new Date("2026-12-22T00:00:00Z");
-const row = (sourceKey: string, title: string, desc: string | null = null) => ({
+const row = (
+  sourceKey: string,
+  title: string,
+  desc: string | null = null,
+  url = `https://example.com/${sourceKey}`,
+) => ({
   id: `${sourceKey}-id`,
   sourceKey,
   title,
+  url,
   desc,
   rank: 1,
   firstSeenAt: now,

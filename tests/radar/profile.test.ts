@@ -1,13 +1,13 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { radarActivity, radarVectorMean } from "@/lib/db/queries/radar-profile";
+import { radarActivity, radarVectorMeans } from "@/lib/db/queries/radar-profile";
 import { embedTexts } from "@/lib/hot/embeddings";
 import { buildProfile, matchCandidate } from "@/lib/radar/profile";
 import type { Candidate } from "@/lib/radar/types";
 
 vi.mock("@/lib/db/queries/radar-profile", () => ({
   radarActivity: vi.fn(),
-  radarVectorMean: vi.fn(),
+  radarVectorMeans: vi.fn(),
 }));
 vi.mock("@/lib/hot/embeddings", () => ({ embedTexts: vi.fn() }));
 
@@ -28,7 +28,7 @@ const space = [0.96, 0, 0.28];
 
 beforeEach(() => {
   vi.mocked(radarActivity).mockResolvedValue([]);
-  vi.mocked(radarVectorMean).mockResolvedValue(mean);
+  vi.mocked(radarVectorMeans).mockResolvedValue({ "": mean });
   vi.mocked(embedTexts).mockImplementation(async (texts) =>
     texts.map((text) => (text.includes("火箭") ? space : programming)),
   );
@@ -56,7 +56,7 @@ describe("radar profile", () => {
   });
 
   it("requires strong raw similarity when too few boards have embeddings to center", async () => {
-    vi.mocked(radarVectorMean).mockResolvedValue(null);
+    vi.mocked(radarVectorMeans).mockResolvedValue(null);
     const profile = await buildProfile("u", ["编程工具"], [], [], now);
     const unrelated = [0.8, 0.45, Math.sqrt(1 - 0.8 ** 2 - 0.45 ** 2)];
     expect(matchCandidate(profile, { ...candidate, vector: unrelated })).toBeNull();
@@ -165,5 +165,95 @@ describe("radar profile", () => {
       matchCandidate(profile, { ...candidate, title: "编辑器更新" })?.relevance,
     ).toBeGreaterThanOrEqual(85);
     expect(matchCandidate(profile, { ...candidate, vector: programming })).toBeNull();
+  });
+
+  it("centers directions and candidates per language so cross-lingual matches survive language bias", async () => {
+    // Dimension 0 is Chinese offset, dimension 1 is English offset, dimension 2 is shared topic, dimension 3 is noise.
+    const zhMean = [0.9, 0, 0, 0];
+    const enMean = [0, 0.9, 0, 0];
+    const zhTopic = [0.9, 0, 0.435, 0];
+    const enTopic = [0, 0.9, 0.435, 0];
+    const zhNoise = [0.9, 0, 0, 0.435];
+    vi.mocked(radarVectorMeans).mockResolvedValue({ zh: zhMean, en: enMean, "": [0.45, 0.45, 0, 0] });
+    vi.mocked(radarActivity).mockResolvedValue([
+      { title: "深度技术文章甲", recent: true, weight: 2, kind: "read" },
+      { title: "深度技术文章乙", recent: true, weight: 2, kind: "read" },
+    ]);
+    vi.mocked(embedTexts).mockResolvedValue([zhTopic, zhTopic]);
+
+    const profile = await buildProfile("u", [], [], [], now);
+    expect(
+      matchCandidate(profile, {
+        ...candidate,
+        kind: "board",
+        title: "English technical report",
+        lang: "en",
+        vector: enTopic,
+      }),
+    ).not.toBeNull();
+    expect(
+      matchCandidate(profile, {
+        ...candidate,
+        kind: "board",
+        title: "无关的中文热搜",
+        lang: "zh",
+        vector: zhNoise,
+      }),
+    ).toBeNull();
+  });
+
+  it("evaluates all member vectors on multi-source events and applies consensus slack without matching unrelated events", async () => {
+    const zhMean = [0.9, 0, 0, 0];
+    const enMean = [0, 0.9, 0, 0];
+    const enStar = [0, 0.9, 0.435, 0];
+    // Centered dot against enStar is 0.34: below single-board history floor (0.40), above corroborated event floor (0.30).
+    const moderateEn = [0, 0.9, 0.435 * 0.34, 0.435 * Math.sqrt(1 - 0.34 ** 2)];
+    const unrelatedZh = [0.9, 0, 0, 0.435];
+    vi.mocked(radarVectorMeans).mockResolvedValue({ zh: zhMean, en: enMean, "": [0.45, 0.45, 0, 0] });
+    vi.mocked(radarActivity).mockResolvedValue([
+      { title: "Starred English deep dive", recent: false, weight: 3, kind: "star" },
+    ]);
+    vi.mocked(embedTexts).mockResolvedValue([enStar]);
+
+    const profile = await buildProfile("u", [], [], [], now);
+    const reports = [
+      { source: "Board A", title: "中文报道", url: "https://a.example/1" },
+      { source: "Board B", title: "English coverage", url: "https://b.example/2" },
+    ];
+    expect(
+      matchCandidate(profile, {
+        ...candidate,
+        kind: "board",
+        heat: 5,
+        reports: [reports[1]],
+        lang: "en",
+        vector: moderateEn,
+      }),
+    ).toBeNull();
+    expect(
+      matchCandidate(profile, {
+        ...candidate,
+        kind: "event",
+        heat: 20,
+        reports,
+        lang: "zh",
+        vector: unrelatedZh,
+        vectors: [
+          { lang: "zh", vector: unrelatedZh },
+          { lang: "en", vector: moderateEn },
+        ],
+      }),
+    ).not.toBeNull();
+    expect(
+      matchCandidate(profile, {
+        ...candidate,
+        kind: "event",
+        heat: 100,
+        reports,
+        lang: "zh",
+        vector: unrelatedZh,
+        vectors: [{ lang: "zh", vector: unrelatedZh }],
+      }),
+    ).toBeNull();
   });
 });

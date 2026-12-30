@@ -66,18 +66,38 @@ interface HackerNewsStory {
   score?: number;
 }
 
-const hackerNews: Adapter = async (load) => {
+interface HackerNewsAlgoliaResponse {
+  hits?: Array<{
+    objectID: string;
+    title?: string | null;
+    url?: string | null;
+    points?: number | null;
+  }>;
+}
+
+const HN_ITEM_CONCURRENCY = 6;
+
+async function fetchHackerNewsFirebase(load: Load): Promise<ProviderEntry[]> {
   const api = "https://hacker-news.firebaseio.com/v0";
-  const ids = (await (await load(`${api}/topstories.json`)).json()) as number[];
-  const stories = await Promise.all(
-    ids
-      .slice(0, LIMIT)
-      .map(
-        async (id) =>
-          (await (await load(`${api}/item/${id}.json`)).json()) as HackerNewsStory | null,
-      ),
+  const ids = ((await (await load(`${api}/topstories.json`)).json()) as number[]).slice(0, LIMIT);
+  if (!ids.length) return [];
+  const stories = Array.from<HackerNewsStory | null>({ length: ids.length }).fill(null);
+  let cursor = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(HN_ITEM_CONCURRENCY, ids.length) }, async () => {
+      while (cursor < ids.length) {
+        const index = cursor++;
+        try {
+          stories[index] = (await (
+            await load(`${api}/item/${ids[index]}.json`)
+          ).json()) as HackerNewsStory | null;
+        } catch {
+          // Tolerate individual item failures rather than failing the whole board.
+        }
+      }
+    }),
   );
-  return stories.flatMap((story) =>
+  const entries = stories.flatMap((story) =>
     story?.title
       ? [
           {
@@ -88,6 +108,42 @@ const hackerNews: Adapter = async (load) => {
         ]
       : [],
   );
+  const minimum = Math.min(10, Math.ceil(ids.length / 2));
+  if (entries.length < minimum) {
+    throw new Error(`Hacker News 仅获取到 ${entries.length}/${ids.length} 条`);
+  }
+  return entries;
+}
+
+async function fetchHackerNewsAlgolia(load: Load): Promise<ProviderEntry[]> {
+  const payload = (await (
+    await load(`https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=${LIMIT}`)
+  ).json()) as HackerNewsAlgoliaResponse;
+  return (payload.hits ?? []).flatMap((hit) =>
+    hit.title
+      ? [
+          {
+            title: hit.title,
+            url: hit.url || `https://news.ycombinator.com/item?id=${hit.objectID}`,
+            hot: hit.points ?? null,
+          },
+        ]
+      : [],
+  );
+}
+
+const hackerNews: Adapter = async (load) => {
+  try {
+    return await fetchHackerNewsFirebase(load);
+  } catch (firebaseError) {
+    try {
+      const entries = await fetchHackerNewsAlgolia(load);
+      if (entries.length) return entries;
+    } catch {
+      // Surface the primary upstream error when fallback also fails.
+    }
+    throw firebaseError;
+  }
 };
 
 interface LobstersStory {
