@@ -351,6 +351,7 @@ struct HotSourceDTO: Decodable, Identifiable, Hashable {
     let key: String
     let name: String
     let category: String
+    let region: String?
     let homeUrl: String?
 }
 
@@ -392,7 +393,62 @@ struct HotClusterDTO: Decodable, Identifiable {
     let id: String
     let title: String
     let sources: [HotClusterSourceDTO]
+    let score: Double?
+    let delta: Double?
+    let firstSeenAt: Date?
     var followed: Bool
+}
+
+struct HotRisingItemDTO: Decodable, Identifiable {
+    var id: String { "\(source.key)-\(itemId)" }
+    let itemId: String
+    let title: String
+    let url: String
+    let rank: Int
+    let rankDelta: Int?
+    let isNew: Bool
+    let source: HotSourceDTO
+
+    enum CodingKeys: String, CodingKey {
+        case itemId = "id"
+        case title, url, rank, rankDelta, isNew, source
+    }
+}
+
+struct HotTrendingResponseDTO: Decodable {
+    let rising: [HotRisingItemDTO]
+}
+
+struct HotEventReportDTO: Decodable, Identifiable {
+    let id: String
+    let source: HotSourceDTO
+    let title: String
+    let url: String
+    let rank: Int?
+    let peakRank: Int
+    let firstSeenAt: Date?
+}
+
+struct HotEventArticleDTO: Decodable, Identifiable {
+    let id: String
+    let title: String
+    let feedTitle: String?
+    let publishedAt: Date?
+}
+
+struct HotEventFollowDTO: Decodable {
+    let channelIds: [String]
+}
+
+struct HotEventDetailDTO: Decodable, Identifiable {
+    let id: String
+    let title: String
+    let score: Double
+    let peakScore: Double
+    let firstSeenAt: Date?
+    let reports: [HotEventReportDTO]
+    let articles: [HotEventArticleDTO]
+    let follow: HotEventFollowDTO?
 }
 
 // MARK: - Market

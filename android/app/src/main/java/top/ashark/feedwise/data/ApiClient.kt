@@ -228,6 +228,14 @@ class ApiClient(
 
     suspend fun hotTrending(): HotTrendingResponse = call("GET", "/api/hot/trending").decode()
 
+    suspend fun hotEvents(): HotEventsResponse = call("GET", "/api/hot/events").decode()
+
+    suspend fun hotEvent(id: String): HotEventDetail = call("GET", "/api/hot/events/$id").decode()
+
+    suspend fun setHotEventFollowed(id: String, followed: Boolean) {
+        call(if (followed) "PUT" else "DELETE", "/api/hot/events/$id/follow")
+    }
+
     suspend fun marketOverview(category: String, region: String): MarketOverview =
         call("GET", "/api/market/overview", "category" to category, "region" to region).decode()
 

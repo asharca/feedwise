@@ -158,7 +158,12 @@ data class SubscribeResult(val url: String, val feedId: String? = null, val erro
 data class HotBoardsResponse(val boards: List<HotBoard>)
 
 @Serializable
-data class HotSource(val key: String, val name: String)
+data class HotSource(
+    val key: String,
+    val name: String,
+    val category: String = "",
+    val region: String = "cn",
+)
 
 @Serializable
 data class HotItem(
@@ -180,13 +185,75 @@ data class HotBoard(
 )
 
 @Serializable
-data class HotTrendingResponse(val crossPlatform: List<HotCluster>)
+data class HotRisingItem(
+    val id: String,
+    val title: String,
+    val url: String,
+    val rank: Int,
+    val rankDelta: Int? = null,
+    val isNew: Boolean = false,
+    val source: HotSource,
+)
 
 @Serializable
-data class HotCluster(val title: String, val sources: List<HotClusterSource>)
+data class HotTrendingResponse(
+    val crossPlatform: List<HotCluster> = emptyList(),
+    val rising: List<HotRisingItem> = emptyList(),
+)
+
+@Serializable
+data class HotCluster(val id: String = "", val title: String, val sources: List<HotClusterSource>)
 
 @Serializable
 data class HotClusterSource(val source: HotSource, val title: String, val url: String, val rank: Int)
+
+@Serializable
+data class HotEventsResponse(val events: List<HotEventSummary>)
+
+@Serializable
+data class HotEventSummary(
+    val id: String,
+    val title: String,
+    val sources: List<HotClusterSource>,
+    val score: Double = 0.0,
+    val delta: Double = 0.0,
+    val firstSeenAt: String = "",
+    val followed: Boolean = false,
+)
+
+@Serializable
+data class HotEventReport(
+    val id: String,
+    val source: HotSource,
+    val title: String,
+    val url: String,
+    val rank: Int? = null,
+    val peakRank: Int = 0,
+    val firstSeenAt: String = "",
+)
+
+@Serializable
+data class HotEventArticle(
+    val id: String,
+    val title: String,
+    val feedTitle: String? = null,
+    val publishedAt: String = "",
+)
+
+@Serializable
+data class HotEventFollow(val channelIds: List<String> = emptyList())
+
+@Serializable
+data class HotEventDetail(
+    val id: String,
+    val title: String,
+    val score: Double = 0.0,
+    val peakScore: Double = 0.0,
+    val firstSeenAt: String = "",
+    val reports: List<HotEventReport> = emptyList(),
+    val articles: List<HotEventArticle> = emptyList(),
+    val follow: HotEventFollow? = null,
+)
 
 // Market
 

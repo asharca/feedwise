@@ -329,6 +329,14 @@ final class APIClient {
         try await request(path: "/api/hot/events")
     }
 
+    func fetchHotEvent(id: String) async throws -> HotEventDetailDTO {
+        try await request(path: "/api/hot/events/\(id)")
+    }
+
+    func fetchHotTrending() async throws -> HotTrendingResponseDTO {
+        try await request(path: "/api/hot/trending")
+    }
+
     func setHotEventFollowed(_ followed: Bool, id: String) async throws {
         let _: EmptyData = try await request(
             method: followed ? "PUT" : "DELETE",

@@ -12,9 +12,20 @@ struct RadarFeedDTO: Decodable {
 
 struct RadarCardDTO: Decodable {
     let key, title, topic, reason: String
+    let kind: String?
+    let heat: Double?
+    let rising: Bool?
+    let updatedAt: Date?
     let reports: [Report]
     let insight: Insight?
     var opened, reduced: Bool
+
+    var isHighlight: Bool {
+        kind == "event"
+            || rising == true
+            || (heat ?? 0) >= 15
+            || (insight.map { $0.urgent || $0.importance >= 70 } ?? false)
+    }
 
     struct Report: Decodable {
         let title, url, source: String

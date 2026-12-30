@@ -16,6 +16,9 @@ data class RadarCard(
     val rising: Boolean,
     val reports: List<RadarReport>,
     val insight: RadarInsight? = null,
+    val kind: String = "board",
+    val heat: Double = 0.0,
+    val updatedAt: String = "",
 )
 
 @Serializable
@@ -29,6 +32,8 @@ data class RadarInsight(
     val profile: String? = null,
     val citations: List<Int>,
     val related: List<String>,
+    val urgent: Boolean = false,
+    val importance: Int = 0,
 )
 
 @Serializable
