@@ -8,11 +8,13 @@ import { Segmented } from "@/components/ui/segmented";
 import { TooltipProvider } from "@/components/motion/tooltip";
 import { HotBoardsView } from "@/components/hot/hot-boards-view";
 import { HotEventsView } from "@/components/hot/hot-events-view";
+import { HotSecurityView } from "@/components/hot/hot-security-view";
 import { RadarView } from "@/components/hot/radar-view";
 import { shallowReplaceUrl } from "@/lib/reader/shallow-nav";
 
-const tabs: Array<{ value: "events" | "radar" | "boards"; label: string }> = [
+const tabs: Array<{ value: "events" | "security" | "radar" | "boards"; label: string }> = [
   { value: "events", label: "今日焦点" },
+  { value: "security", label: "漏洞热点" },
   { value: "radar", label: "为你精选" },
   { value: "boards", label: "各站榜单" },
 ];
@@ -20,7 +22,8 @@ const tabs: Array<{ value: "events" | "radar" | "boards"; label: string }> = [
 function HotPageContent() {
   const params = useSearchParams();
   const value = params.get("tab");
-  const tab = value === "boards" || value === "radar" ? value : "events";
+  const tab =
+    value === "security" || value === "boards" || value === "radar" ? value : "events";
   return (
     <TooltipProvider>
       <div className="flex h-full min-h-0 min-w-0 flex-col">
@@ -49,7 +52,9 @@ function HotPageContent() {
         </header>
         <main className="relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto scrollbar-thin">
           <div className="mx-auto min-w-0 max-w-[92rem] p-4 md:p-6">
-            {tab === "radar" ? (
+            {tab === "security" ? (
+              <HotSecurityView />
+            ) : tab === "radar" ? (
               <RadarView batch={params.get("batch")} />
             ) : tab === "boards" ? (
               <HotBoardsView />

@@ -35,6 +35,8 @@ describe("hot API", () => {
     );
     expect(await response.json()).toEqual({ success: true, data: { boards: [] } });
     expect(getHotBoards).toHaveBeenCalledWith("tech");
+    await getBoards(new Request("https://test.local/api/hot?category=security"), context);
+    expect(getHotBoards).toHaveBeenCalledWith("security");
     expect(
       (await getBoards(new Request("https://test.local/api/hot?category=invalid"), context)).status,
     ).toBe(400);

@@ -160,6 +160,111 @@ describe("overseas hot sources", () => {
     expect(JSON.parse(String(fetcher.mock.calls[1][1]?.body)).ids).toHaveLength(3);
   });
 
+  it("sorts CISA KEV entries newest first, notes ransomware use, and prefers advisory links", async () => {
+    const fetcher = upstream({
+      "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json": {
+        vulnerabilities: [
+          {
+            cveID: "CVE-2026-1",
+            vendorProject: "OldVendor",
+            product: "App",
+            vulnerabilityName: "Older flaw",
+            dateAdded: "2026-12-20",
+            shortDescription: "Old description",
+            knownRansomwareCampaignUse: "Unknown",
+          },
+          {
+            cveID: "CVE-2026-2",
+            vendorProject: "NewVendor",
+            product: "Server",
+            vulnerabilityName: "Remote code execution",
+            dateAdded: "2026-12-22",
+            shortDescription: "Actively exploited RCE",
+            knownRansomwareCampaignUse: "Known",
+            notes: "https://vendor.example/advisory ; https://nvd.nist.gov/vuln/detail/CVE-2026-2",
+          },
+        ],
+      },
+    });
+    const entries = await fetchOverseasHotSource("cisa-kev", fetcher, 5000, now);
+    expect(entries).toEqual([
+      {
+        title: "CVE-2026-2 Remote code execution",
+        url: "https://vendor.example/advisory",
+        desc: "[勒索软件利用] Actively exploited RCE",
+      },
+      {
+        title: "CVE-2026-1 Older flaw",
+        url: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog?search_api_fulltext=CVE-2026-1",
+        desc: "Old description",
+      },
+    ]);
+  });
+
+  it("parses GitHub critical advisories with CVE + GHSA identifiers and CVSS score", async () => {
+    const fetcher = upstream({
+      "https://api.github.com/advisories?severity=critical&type=reviewed&per_page=30": [
+        {
+          ghsa_id: "GHSA-aaaa-bbbb-cccc",
+          cve_id: "CVE-2026-9999",
+          summary: "Critical RCE in parser",
+          description: "Detailed advisory text",
+          html_url: "https://github.com/advisories/GHSA-aaaa-bbbb-cccc",
+          cvss: { score: 9.8 },
+        },
+        {
+          ghsa_id: "GHSA-dddd-eeee-ffff",
+          cve_id: null,
+          summary: "Memory corruption without CVE",
+          description: null,
+          html_url: "https://github.com/advisories/GHSA-dddd-eeee-ffff",
+          cvss: null,
+        },
+      ],
+    });
+    expect(await fetchOverseasHotSource("ghsa", fetcher, 5000, now)).toEqual([
+      {
+        title: "CVE-2026-9999 / GHSA-AAAA-BBBB-CCCC Critical RCE in parser",
+        url: "https://github.com/advisories/GHSA-aaaa-bbbb-cccc",
+        desc: "Detailed advisory text",
+        hot: 9.8,
+      },
+      {
+        title: "GHSA-DDDD-EEEE-FFFF Memory corruption without CVE",
+        url: "https://github.com/advisories/GHSA-dddd-eeee-ffff",
+        desc: null,
+        hot: null,
+      },
+    ]);
+  });
+
+  it("parses oss-security disclosures newest first, skips replies, and rolls over into the prior month", async () => {
+    const fetcher = upstream({
+      "https://www.openwall.com/lists/oss-security/2026/12/": `<ul>
+        <li><a href="21/1">CVE-2026-1000 First disclosure</a></li>
+        <li><a href="22/1">Re: CVE-2026-1000 First disclosure</a></li>
+        <li><a href="22/2">CVE-2026-2000 Second disclosure</a></li>
+      </ul>`,
+      "https://www.openwall.com/lists/oss-security/2026/11/": `<ul>
+        <li><a href="30/4">CVE-2026-0999 Prior month flaw</a></li>
+      </ul>`,
+    });
+    expect(await fetchOverseasHotSource("oss-security", fetcher, 5000, now)).toEqual([
+      {
+        title: "CVE-2026-2000 Second disclosure",
+        url: "https://www.openwall.com/lists/oss-security/2026/12/22/2",
+      },
+      {
+        title: "CVE-2026-1000 First disclosure",
+        url: "https://www.openwall.com/lists/oss-security/2026/12/21/1",
+      },
+      {
+        title: "CVE-2026-0999 Prior month flaw",
+        url: "https://www.openwall.com/lists/oss-security/2026/11/30/4",
+      },
+    ]);
+  });
+
   it("takes only the latest hour of X trends, with or without a post count", async () => {
     const list = (...items: string[]) => `<ol class=trend-card__list>${items.join("")}</ol>`;
     const trend = (name: string, count: string) =>

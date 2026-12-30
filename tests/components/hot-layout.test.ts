@@ -80,7 +80,12 @@ import {
   HotEventLeadCard,
   HotEventSecondaryCard,
 } from "@/components/hot/hot-event-card";
-import { selectEvents } from "@/components/hot/hot-filters";
+import {
+  extractVulnIds,
+  isSecurityEvent,
+  selectEvents,
+  stripVulnIdPrefix,
+} from "@/components/hot/hot-filters";
 import { HotRising } from "@/components/hot/hot-rising";
 import { TooltipProvider } from "@/components/motion/tooltip";
 import { WorkspaceSidebarShell } from "@/components/workspace/workspace-sidebar-shell";
@@ -154,6 +159,7 @@ describe("/hot layout containment", () => {
 
   it.each([
     ["", "测试事件"],
+    ["tab=security", "漏洞披露与官方通告"],
     ["tab=boards", "测试热榜条目"],
   ])("prevents horizontal overflow on HotPage (%s)", (params, text) => {
     search.value = params;
@@ -220,5 +226,29 @@ describe("event filters", () => {
     expect(ids({})).toEqual(["cn", "both", "us"]);
     expect(ids({ sort: "delta" })).toEqual(["both", "us", "cn"]);
     expect(ids({ sort: "newest" })).toEqual(["us", "cn", "both"]);
+  });
+
+  it("extracts vulnerability identifiers and detects security events across boards", () => {
+    expect(extractVulnIds("CVE-2026-157840 / ghsa-aaaa-bbbb-cccc flaw")).toEqual([
+      "CVE-2026-157840",
+      "GHSA-AAAA-BBBB-CCCC",
+    ]);
+    expect(stripVulnIdPrefix("CVE-2026-157840 Linux kernel flaw")).toBe("Linux kernel flaw");
+    expect(
+      isSecurityEvent(
+        sampleEvent({
+          title: "ConfusedTCP",
+          sources: [
+            {
+              source: { ...sampleSource, key: "lobsters", category: "tech" },
+              title: "CVE-2026-157840 ConfusedTCP",
+              url: "https://example.com",
+              rank: 1,
+            },
+          ],
+        }),
+      ),
+    ).toBe(true);
+    expect(isSecurityEvent(sampleEvent())).toBe(false);
   });
 });

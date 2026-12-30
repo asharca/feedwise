@@ -3,7 +3,10 @@ import { parseFeed } from "@/lib/feeds/parser";
 import { htmlToText } from "@/lib/utils";
 import type { ProviderEntry } from "./dailyhot";
 
-type Load = (url: string, init?: { method: string; body: string }) => Promise<Response>;
+type Load = (
+  url: string,
+  init?: { method?: string; body?: string; headers?: Record<string, string> },
+) => Promise<Response>;
 type Adapter = (load: Load, now: Date) => Promise<ProviderEntry[]>;
 
 const LIMIT = 30;
@@ -312,6 +315,120 @@ const cve: Adapter = async (load, now) => {
   });
 };
 
+interface CisaKevCatalog {
+  vulnerabilities?: Array<{
+    cveID: string;
+    vendorProject?: string;
+    product?: string;
+    vulnerabilityName?: string;
+    dateAdded?: string;
+    shortDescription?: string;
+    knownRansomwareCampaignUse?: string;
+    notes?: string;
+  }>;
+}
+
+/** Official CISA catalog of vulnerabilities confirmed actively exploited in the wild. */
+const cisaKev: Adapter = async (load) => {
+  const catalog = (await (
+    await load("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json")
+  ).json()) as CisaKevCatalog;
+  const entries = (catalog.vulnerabilities ?? []).map((item, index) => ({ item, index }));
+  entries.sort(
+    (a, b) =>
+      (b.item.dateAdded ?? "").localeCompare(a.item.dateAdded ?? "") || b.index - a.index,
+  );
+  return entries.slice(0, LIMIT).map(({ item }) => {
+    const id = item.cveID.toUpperCase();
+    const label =
+      text(item.vulnerabilityName) ??
+      [item.vendorProject, item.product].filter(Boolean).join(" ");
+    const advisoryUrl = item.notes
+      ?.split(/\s*;\s*/)
+      .map((part) => part.trim())
+      .find((part) => /^https?:\/\/\S+$/i.test(part));
+    const descText = text(item.shortDescription);
+    const ransomware = item.knownRansomwareCampaignUse === "Known";
+    return {
+      title: `${id} ${label}`.trim(),
+      url:
+        advisoryUrl ??
+        `https://www.cisa.gov/known-exploited-vulnerabilities-catalog?search_api_fulltext=${encodeURIComponent(id)}`,
+      desc: ransomware && descText ? `[勒索软件利用] ${descText}` : descText,
+    };
+  });
+};
+
+interface GhsaAdvisory {
+  ghsa_id: string;
+  cve_id?: string | null;
+  summary?: string | null;
+  description?: string | null;
+  html_url?: string | null;
+  cvss?: { score?: number | null } | null;
+}
+
+/** GitHub-reviewed critical advisories across open-source ecosystems. */
+const ghsa: Adapter = async (load) => {
+  const list = (await (
+    await load(
+      `https://api.github.com/advisories?severity=critical&type=reviewed&per_page=${LIMIT}`,
+      { headers: { Accept: "application/vnd.github+json" } },
+    )
+  ).json()) as GhsaAdvisory[];
+  return list.slice(0, LIMIT).flatMap((advisory) => {
+    const summary = text(advisory.summary);
+    const url = advisory.html_url;
+    if (!summary || !url) return [];
+    const ids = [advisory.cve_id?.toUpperCase(), advisory.ghsa_id.toUpperCase()]
+      .filter(Boolean)
+      .join(" / ");
+    return [
+      {
+        title: `${ids} ${summary}`.trim(),
+        url,
+        desc: text(advisory.description),
+        hot: typeof advisory.cvss?.score === "number" ? advisory.cvss.score : null,
+      },
+    ];
+  });
+};
+
+const OSS_SEC_MESSAGE_HREF = /^\d{1,2}\/\d+$/;
+const OSS_SEC_REPLY = /^re:\s*/i;
+
+async function fetchOssSecurityMonth(load: Load, year: number, month: number): Promise<ProviderEntry[]> {
+  const mm = String(month).padStart(2, "0");
+  const base = `https://www.openwall.com/lists/oss-security/${year}/${mm}/`;
+  const { document } = parseHTML(await (await load(base)).text());
+  const rows: ProviderEntry[] = [];
+  for (const anchor of Array.from(document.querySelectorAll("a"))) {
+    const href = anchor.getAttribute("href")?.trim();
+    if (!href || !OSS_SEC_MESSAGE_HREF.test(href)) continue;
+    const title = text(anchor.textContent);
+    if (!title || OSS_SEC_REPLY.test(title)) continue;
+    rows.push({ title, url: new URL(href, base).toString() });
+  }
+  return rows.reverse();
+}
+
+/** Primary open-source security disclosure mailing list (often hours ahead of press coverage). */
+const ossSecurity: Adapter = async (load, now) => {
+  const year = now.getUTCFullYear();
+  const month = now.getUTCMonth() + 1;
+  const entries = await fetchOssSecurityMonth(load, year, month);
+  if (entries.length < 15) {
+    const prevYear = month === 1 ? year - 1 : year;
+    const prevMonth = month === 1 ? 12 : month - 1;
+    try {
+      entries.push(...(await fetchOssSecurityMonth(load, prevYear, prevMonth)));
+    } catch {
+      // Current month already returned valid disclosures.
+    }
+  }
+  return entries.slice(0, LIMIT);
+};
+
 const ADAPTERS: Record<string, Adapter> = {
   bbc: feed("https://feeds.bbci.co.uk/news/world/rss.xml"),
   nytimes: feed("https://rss.nytimes.com/services/xml/rss/nyt/MostViewed.xml"),
@@ -329,7 +446,10 @@ const ADAPTERS: Record<string, Adapter> = {
   lobsters,
   producthunt: feed("https://www.producthunt.com/feed"),
   hatena: feed("https://b.hatena.ne.jp/hotentry.rss"),
+  "cisa-kev": cisaKev,
   cve,
+  ghsa,
+  "oss-security": ossSecurity,
   thehackernews: feed("https://feeds.feedburner.com/TheHackersNews"),
   bleepingcomputer: feed("https://www.bleepingcomputer.com/feed/"),
   "x-us": xTrends("united-states"),
@@ -359,7 +479,8 @@ export function fetchOverseasHotSource(
       ...init,
       headers: {
         "User-Agent": USER_AGENT,
-        ...(init && { "Content-Type": "application/json" }),
+        ...(init?.body && { "Content-Type": "application/json" }),
+        ...init?.headers,
       },
       signal,
       cache: "no-store",

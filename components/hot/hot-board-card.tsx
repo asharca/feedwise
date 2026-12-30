@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 const categoryColors = {
   news: "bg-orange-500",
   tech: "bg-blue-500",
+  security: "bg-rose-500",
   community: "bg-emerald-500",
   entertainment: "bg-violet-500",
 };

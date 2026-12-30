@@ -117,17 +117,40 @@ export const HOT_SOURCES: readonly HotSource[] = [
   overseas("hackernews", "Hacker News", "tech", "us", "en", "https://news.ycombinator.com"),
   overseas("lobsters", "Lobsters", "tech", "us", "en", "https://lobste.rs"),
   overseas("producthunt", "Product Hunt", "tech", "us", "en", "https://www.producthunt.com"),
-  overseas("cve", "CVE 热议", "tech", "global", "en", "https://vulnerability.circl.lu", {
+  overseas(
+    "cisa-kev",
+    "CISA 在野利用",
+    "security",
+    "us",
+    "en",
+    "https://www.cisa.gov/known-exploited-vulnerabilities-catalog",
+    { intervalMinutes: 120, chronological: true, standalone: true },
+  ),
+  overseas("cve", "CVE 热议", "security", "global", "en", "https://vulnerability.circl.lu", {
     intervalMinutes: 60,
     standalone: true,
   }),
-  overseas("thehackernews", "The Hacker News", "tech", "us", "en", "https://thehackernews.com", {
+  overseas("ghsa", "GitHub 严重通告", "security", "global", "en", "https://github.com/advisories", {
+    intervalMinutes: 60,
+    chronological: true,
+    standalone: true,
+  }),
+  overseas(
+    "oss-security",
+    "oss-security",
+    "security",
+    "global",
+    "en",
+    "https://www.openwall.com/lists/oss-security/",
+    { intervalMinutes: 60, chronological: true },
+  ),
+  overseas("thehackernews", "The Hacker News", "security", "us", "en", "https://thehackernews.com", {
     chronological: true,
   }),
   overseas(
     "bleepingcomputer",
     "BleepingComputer",
-    "tech",
+    "security",
     "us",
     "en",
     "https://www.bleepingcomputer.com",

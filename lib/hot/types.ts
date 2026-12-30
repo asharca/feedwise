@@ -1,4 +1,4 @@
-export type HotCategory = "news" | "tech" | "community" | "entertainment";
+export type HotCategory = "news" | "tech" | "security" | "community" | "entertainment";
 export type HotRegion =
   | "cn"
   | "us"

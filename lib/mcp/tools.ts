@@ -161,7 +161,7 @@ export function createToolServer(
     {
       description: "List public hot boards by category.",
       inputSchema: {
-        category: z.enum(["all", "news", "tech", "community", "entertainment"]).optional(),
+        category: z.enum(["all", "news", "tech", "security", "community", "entertainment"]).optional(),
       },
     },
     (args) => result("hot_boards", args, q.hotBoards(args.category)),
