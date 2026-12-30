@@ -4,22 +4,28 @@ import { TrendingUp } from "lucide-react";
 import { RankChange } from "@/components/hot/hot-board-card";
 import { useHotTrending } from "@/lib/hooks/use-hot";
 
-const MAX_ITEMS = 12;
+const MAX_ITEMS = 10;
 
 /** Single entries climbing their board, including those no other source has picked up. */
 export function HotRising() {
   const { data } = useHotTrending();
   if (!data) return null;
   return (
-    <section className="min-w-0 rounded-xl border bg-card p-4" aria-labelledby="rising-heading">
-      <h2 id="rising-heading" className="mb-3 flex items-center gap-2 text-sm font-semibold">
-        <TrendingUp aria-hidden="true" className="size-4 text-emerald-700 dark:text-emerald-400" />
-        榜单飙升
-      </h2>
+    <section
+      className="min-w-0 rounded-2xl border bg-card p-4"
+      aria-labelledby="rising-heading"
+    >
+      <div className="mb-3 flex items-baseline justify-between gap-2">
+        <h2 id="rising-heading" className="flex items-center gap-2 text-sm font-semibold">
+          <TrendingUp aria-hidden="true" className="size-4 text-emerald-700 dark:text-emerald-400" />
+          正在升温
+        </h2>
+        <span className="text-[11px] text-muted-foreground">单榜快速飙升</span>
+      </div>
       {data.rising.length ? (
-        <ol className="space-y-3">
+        <ol className="divide-y divide-border/50">
           {data.rising.slice(0, MAX_ITEMS).map((item) => (
-            <li key={`${item.source.key}:${item.id}`} className="flex items-start gap-2">
+            <li key={`${item.source.key}:${item.id}`} className="flex items-start gap-2 py-2.5 first:pt-0 last:pb-0">
               <div className="min-w-0 flex-1">
                 <a
                   href={item.url}
@@ -30,11 +36,13 @@ export function HotRising() {
                   {item.title}
                   <span className="sr-only">（在新标签页打开）</span>
                 </a>
-                <span className="text-[11px] text-muted-foreground">
-                  {item.source.name} · 第 {item.rank} 名
+                <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                  {item.source.name} · #{item.rank}
                 </span>
               </div>
-              <RankChange item={item} />
+              <div className="shrink-0 pt-0.5">
+                <RankChange item={item} />
+              </div>
             </li>
           ))}
         </ol>

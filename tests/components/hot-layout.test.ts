@@ -75,7 +75,11 @@ vi.mock("@/components/layout/sidebar-toggle", () => ({
 }));
 
 import { HotBoardCard } from "@/components/hot/hot-board-card";
-import { HotEventCard } from "@/components/hot/hot-event-card";
+import {
+  HotEventCard,
+  HotEventLeadCard,
+  HotEventSecondaryCard,
+} from "@/components/hot/hot-event-card";
 import { selectEvents } from "@/components/hot/hot-filters";
 import { HotRising } from "@/components/hot/hot-rising";
 import { TooltipProvider } from "@/components/motion/tooltip";
@@ -125,7 +129,9 @@ describe("/hot layout containment", () => {
         createElement(
           TooltipProvider,
           null,
-          createElement(HotEventCard, { event: sampleEvent(), position: 1 }),
+          createElement(HotEventLeadCard, { event: sampleEvent() }),
+          createElement(HotEventSecondaryCard, { event: sampleEvent(), position: 2 }),
+          createElement(HotEventCard, { event: sampleEvent(), position: 4 }),
           createElement(HotRising),
           createElement(HotBoardCard, { board: sampleBoard, onRefresh: vi.fn() }),
         ),

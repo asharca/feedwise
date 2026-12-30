@@ -148,3 +148,28 @@ it("keeps a failed recommendation retryable and updates the reader only after a 
   expect(changed.mock.calls[0][0].detail.feedId).toBe("weekly");
   expect(subscriptions).toEqual([source.url, source.url]);
 });
+
+it("separates high-priority events from routine updates and filters by unread/focus", async () => {
+  const routine: RadarCard = {
+    ...story,
+    key: "board:minor",
+    title: "单榜常规动态",
+    kind: "board",
+    heat: 4,
+    rising: false,
+    opened: true,
+    insight: null,
+  };
+  vi.stubGlobal("fetch", async () =>
+    Response.json({ success: true, data: { cards: [story, routine], recommendations: [] } }),
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(createElement(QueryClientProvider, { client }, createElement(RadarView)));
+  await screen.findByText("重点关注");
+  expect(screen.getByText("其他相关动态")).toBeTruthy();
+  expect(screen.getByText("1 条重点 · 1 条未读")).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("tab", { name: "未读" }));
+  expect(screen.getByText(story.title)).toBeTruthy();
+  expect(screen.queryByText("单榜常规动态")).toBeNull();
+});

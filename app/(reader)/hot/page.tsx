@@ -11,10 +11,10 @@ import { HotEventsView } from "@/components/hot/hot-events-view";
 import { RadarView } from "@/components/hot/radar-view";
 import { shallowReplaceUrl } from "@/lib/reader/shallow-nav";
 
-const tabs: Array<{ value: "events" | "boards" | "radar"; label: string }> = [
-  { value: "events", label: "热点事件" },
+const tabs: Array<{ value: "events" | "radar" | "boards"; label: string }> = [
+  { value: "events", label: "今日焦点" },
+  { value: "radar", label: "为你精选" },
   { value: "boards", label: "各站榜单" },
-  { value: "radar", label: "个性化" },
 ];
 
 function HotPageContent() {
@@ -37,21 +37,18 @@ function HotPageContent() {
             className="max-sm:[&_[role=tab]]:px-2"
             aria-label="热点视图"
           />
-          <span className="ml-auto hidden text-xs text-muted-foreground lg:block">
-            {tab === "radar" ? "根据关注方向和阅读兴趣筛选" : "聚合全球热门话题，追踪事件进展"}
-          </span>
           <Link
             href={`/hot?${new URLSearchParams({ ...Object.fromEntries(params), settings: "interests" })}`}
             aria-label="兴趣推送"
             title="设置关注方向和即时提醒"
-            className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-lg:ml-auto"
+            className="ml-auto flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <BellRing aria-hidden="true" className="size-4" />
             <span className="hidden sm:inline">兴趣推送</span>
           </Link>
         </header>
         <main className="relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto scrollbar-thin">
-          <div className="mx-auto min-w-0 max-w-[100rem] p-4 md:p-6">
+          <div className="mx-auto min-w-0 max-w-[92rem] p-4 md:p-6">
             {tab === "radar" ? (
               <RadarView batch={params.get("batch")} />
             ) : tab === "boards" ? (
